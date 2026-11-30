@@ -1,6 +1,7 @@
 import { defineConfig, type DefaultTheme } from "vitepress";
 import { withMermaid } from "vitepress-plugin-mermaid";
 import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -57,7 +58,7 @@ export default withMermaid(
     ],
 
     vite: {
-      plugins: [tailwindcss()],
+      plugins: [tailwindcss(), react()],
       ssr: {
         noExternal: ["motion-v", "reka-ui", "lucide-vue-next"],
       },
@@ -73,6 +74,16 @@ export default withMermaid(
           output: {
             manualChunks(id: string) {
               if (!id.includes("node_modules")) return;
+              if (
+                id.includes("/react/") ||
+                id.includes("/react-dom/") ||
+                id.includes("/scheduler/") ||
+                id.includes("/motion/") ||
+                id.includes("/framer-motion/") ||
+                id.includes("/lucide-react/")
+              ) {
+                return "vendor-react-demo";
+              }
               if (id.includes("/@scalar/")) return "vendor-api-reference";
               if (id.includes("/minisearch/")) return "vendor-search";
               if (id.includes("/vitepress/")) return "vendor-vitepress";

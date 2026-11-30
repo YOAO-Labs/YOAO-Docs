@@ -165,6 +165,36 @@
   --vp-code-copy-code-hover-bg: var(--yoao-surface-hover);
   --vp-code-copy-code-hover-border-color: var(--yoao-border-strong);
   --vp-code-copy-code-active-text: var(--yoao-fg);
+
+  /* Homepage scoped monochrome tokens — Light (Vercel paper terminal) */
+  --yoao-home-canvas: #fafafa;
+  --yoao-home-surface: #ffffff;
+  --yoao-home-elevated: #f3f3f4;
+  --yoao-home-subtle: rgba(0, 0, 0, 0.035);
+  --yoao-home-nav: rgba(250, 250, 250, 0.84);
+  --yoao-home-veil: rgba(250, 250, 250, 0.48);
+
+  --yoao-home-inverted-bg: #171717;
+  --yoao-home-inverted-hover: #2c2c2c;
+  --yoao-home-inverted-fg: #ffffff;
+
+  --yoao-home-ink-1: #171717;
+  --yoao-home-ink-2: #4d4d4d;
+  --yoao-home-ink-3: #666666;
+  --yoao-home-ink-4: #8f8f8f;
+
+  --yoao-home-hairline: #ebebeb;
+  --yoao-home-hairline-strong: #d4d4d4;
+  --yoao-home-card-ring: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 0 0 2px #fafafa;
+  --yoao-home-stage-ring: 0 0 0 1px rgba(0, 0, 0, 0.09);
+  --yoao-home-ghost-ring: 0 0 0 1px #ebebeb;
+  --yoao-home-ghost-ring-hover: 0 0 0 1px #c9c9c9;
+
+  --yoao-home-signal: #297a3a;
+  --yoao-home-signal-soft: rgba(41, 122, 58, 0.1);
+  --yoao-home-grid-dot: rgba(23, 23, 23, 0.12);
+  --yoao-home-canvas-line: rgba(23, 23, 23, 0.16);
+  --yoao-home-canvas-fill: rgba(23, 23, 23, 0.05);
 }
 
 .dark {
@@ -187,4 +217,34 @@
 
   --vp-c-gutter: #08090b;
   --vp-code-block-bg: var(--yoao-surface);
+
+  /* Homepage scoped monochrome tokens — Dark (Linear precision instrument) */
+  --yoao-home-canvas: #08090a;
+  --yoao-home-surface: #0f1011;
+  --yoao-home-elevated: #161718;
+  --yoao-home-subtle: rgba(255, 255, 255, 0.045);
+  --yoao-home-nav: rgba(8, 9, 10, 0.82);
+  --yoao-home-veil: rgba(8, 9, 10, 0.46);
+
+  --yoao-home-inverted-bg: #ffffff;
+  --yoao-home-inverted-hover: #e5e5e6;
+  --yoao-home-inverted-fg: #08090a;
+
+  --yoao-home-ink-1: #ffffff;
+  --yoao-home-ink-2: #d0d6e0;
+  --yoao-home-ink-3: #8a8f98;
+  --yoao-home-ink-4: #62666d;
+
+  --yoao-home-hairline: #23252a;
+  --yoao-home-hairline-strong: #383b3f;
+  --yoao-home-card-ring: 0 0 0 1px #23252a inset;
+  --yoao-home-stage-ring: 0 0 0 1px #23252a inset, 0 0 0 1px rgba(255, 255, 255, 0.03);
+  --yoao-home-ghost-ring: 0 0 0 1px #23252a;
+  --yoao-home-ghost-ring-hover: 0 0 0 1px #383b3f;
+
+  --yoao-home-signal: #27a644;
+  --yoao-home-signal-soft: rgba(39, 166, 68, 0.14);
+  --yoao-home-grid-dot: rgba(255, 255, 255, 0.14);
+  --yoao-home-canvas-line: rgba(255, 255, 255, 0.2);
+  --yoao-home-canvas-fill: rgba(255, 255, 255, 0.06);
 }

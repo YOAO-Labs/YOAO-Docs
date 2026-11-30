@@ -20,12 +20,17 @@
 }
 
 .docs-home-page {
-  overflow-x: hidden;
-  background-color: var(--yoao-bg);
+  overflow-x: clip;
+  background-color: var(--yoao-home-canvas);
+  color: var(--yoao-home-ink-1);
 }
 
 .docs-home-page .VPFooter {
   display: none;
+}
+
+.docs-home-page .VPNavScreen {
+  background-color: var(--yoao-home-canvas) !important;
 }
 
 .docs-home-page .VPNavScreen .container {
@@ -35,12 +40,34 @@
 }
 
 .docs-home-page .VPNavBar {
-  background-color: color-mix(in srgb, var(--yoao-bg) 86%, transparent) !important;
-  border-bottom: 1px solid var(--yoao-rail) !important;
-  backdrop-filter: blur(12px);
-  transition:
-    background-color 0.25s ease,
-    border-color 0.25s ease;
+  background-color: var(--yoao-home-nav) !important;
+  border-bottom: 0 !important;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  transition: background-color 0.2s ease;
+}
+
+.docs-home-page .VPNavBar .divider,
+.docs-home-page .VPNavBar .divider-line {
+  display: none !important;
+}
+
+.docs-home-page .VPNavBar > .wrapper > .container {
+  max-width: 1440px !important;
+  margin: 0 auto !important;
+  padding: 0 16px !important;
+}
+
+@media (min-width: 640px) {
+  .docs-home-page .VPNavBar > .wrapper > .container {
+    padding: 0 24px !important;
+  }
+}
+
+@media (min-width: 1024px) {
+  .docs-home-page .VPNavBar > .wrapper > .container {
+    padding: 0 40px !important;
+  }
 }
 
 .docs-home-page .VPNavBar.has-sidebar .content,
@@ -49,37 +76,148 @@
   background: transparent !important;
 }
 
-.yoao-dash-flow {
-  stroke-dasharray: 5 5;
-  animation: yoao-dash-flow 0.9s linear infinite;
+.docs-home {
+  background-color: var(--yoao-home-canvas);
+  color: var(--yoao-home-ink-1);
+  font-family: var(--docs-font-sans);
+  font-feature-settings:
+    "cv01" on,
+    "ss03" on,
+    "zero" on;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-@keyframes yoao-dash-flow {
-  to {
-    stroke-dashoffset: -20;
-  }
+.yoao-home-mono {
+  font-family: var(--docs-font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
-.yoao-pulse-ring {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: yoao-pulse-ring 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+.yoao-home-eyebrow {
+  font-family: var(--docs-font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+  color: var(--yoao-home-ink-3);
 }
 
-@keyframes yoao-pulse-ring {
-  0% {
-    opacity: 0.75;
-    transform: scale(0.7);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(2.1);
-  }
+.yoao-home-display {
+  font-weight: 450;
+  line-height: 1.1;
+  letter-spacing: -0.024em;
+  color: var(--yoao-home-ink-1);
+}
+
+.yoao-home-heading {
+  font-weight: 450;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  color: var(--yoao-home-ink-1);
+}
+
+.yoao-home-card {
+  background-color: var(--yoao-home-surface);
+  box-shadow: var(--yoao-home-card-ring);
+  border-radius: 6px;
+}
+
+.yoao-home-stage {
+  background-color: var(--yoao-home-surface);
+  box-shadow: var(--yoao-home-stage-ring);
+  border-radius: 12px;
+}
+
+.yoao-home-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 6px;
+  background-color: var(--yoao-home-inverted-bg);
+  color: var(--yoao-home-inverted-fg);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.011em;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    transform 120ms ease;
+}
+
+.yoao-home-btn-primary:hover {
+  background-color: var(--yoao-home-inverted-hover);
+  color: var(--yoao-home-inverted-fg);
+}
+
+.yoao-home-btn-primary:active {
+  transform: scale(0.985);
+}
+
+.yoao-home-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 6px;
+  background-color: transparent;
+  color: var(--yoao-home-ink-2);
+  box-shadow: var(--yoao-home-ghost-ring);
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: -0.011em;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    box-shadow 150ms ease,
+    color 150ms ease,
+    background-color 150ms ease;
+}
+
+.yoao-home-btn-ghost:hover {
+  color: var(--yoao-home-ink-1);
+  box-shadow: var(--yoao-home-ghost-ring-hover);
+  background-color: var(--yoao-home-subtle);
+}
+
+.yoao-home-btn-primary:focus-visible,
+.yoao-home-btn-ghost:focus-visible,
+.docs-home a:focus-visible,
+.docs-home button:focus-visible {
+  outline: 2px solid var(--yoao-home-ink-1);
+  outline-offset: 2px;
+}
+
+.yoao-home-veil {
+  background-color: var(--yoao-home-veil);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+}
+
+.yoao-home-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background-color: var(--yoao-home-elevated);
+  box-shadow: var(--yoao-home-ghost-ring);
+  font-family: var(--docs-font-mono);
+  font-size: 11px;
+  color: var(--yoao-home-ink-2);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .yoao-dash-flow,
-  .yoao-pulse-ring {
-    animation: none !important;
+  .yoao-home-btn-primary,
+  .yoao-home-btn-ghost {
+    transition: none !important;
   }
 }
