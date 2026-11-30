@@ -183,6 +183,213 @@ function checkMaxThreshold(failures, name, observed, limit) {
   }
 }
 
+// These functions run in the browser. Arguments are data or closure-free probes.
+function inPage(browser, fn, ...args) {
+  const params = args.map((arg) => typeof arg === "function" ? `(${arg})` : JSON.stringify(arg));
+  return browser("eval", `(${fn})(${params.join(",")})`).result;
+}
+
+async function untilSettled(sample, input) {
+  const start = performance.now();
+  let changedAt = start;
+  let previous;
+  for (;;) {
+    const state = sample(input);
+    const now = performance.now();
+    const key = JSON.stringify(state);
+    if (key !== previous) {
+      changedAt = now;
+      previous = key;
+    }
+    const stableMs = Math.round(now - changedAt);
+    const elapsedMs = Math.round(now - start);
+    const settled = state.matches && stableMs >= 160;
+    if (settled || elapsedMs >= 3000) return { ...state, settled, stableMs, elapsedMs };
+    await new Promise((resolve) => setTimeout(resolve, 40));
+  }
+}
+
+function freshVisit(browser, url, reduced = false) {
+  // A new document, not a reload with restored scroll, focused tabs or pending transitions.
+  browser("open", "about:blank");
+  browser("set", "viewport", "1440", "960");
+  browser("set", "media", "light", ...(reduced ? ["reduced-motion"] : []));
+  browser("open", url);
+  browser("wait", "--fn", `document.readyState === 'complete' && !!document.querySelector('#app > *')
+    && (!document.querySelector('[data-workbench-stage]') || !!document.querySelector('[data-workbench-sim]'))`);
+  inPage(browser, async () => { await document.fonts.ready; return true; });
+}
+
+function listTabs() {
+  return [...document.querySelectorAll('[role="tab"]')].map((el, index) => {
+    const list = el.closest('[role="tablist"]');
+    const rect = el.getBoundingClientRect();
+    return {
+      index,
+      label: (el.getAttribute("aria-label") || el.textContent).trim(),
+      section: el.closest("section[id]")?.id ?? null,
+      position: list ? [...list.querySelectorAll('[role="tab"]')].indexOf(el) : -1,
+      workbench: !!el.closest("[data-workbench-stage]"),
+      available: !el.closest("[inert]") && rect.width > 0 && rect.height > 0 &&
+        getComputedStyle(el).visibility === "visible",
+    };
+  });
+}
+
+function tabHitPoint({ index }) {
+  const el = document.querySelectorAll('[role="tab"]')[index];
+  const rect = el?.getBoundingClientRect();
+  const x = rect ? Math.round(rect.left + rect.width / 2) : -1;
+  const y = rect ? Math.round(rect.top + rect.height / 2) : -1;
+  const hit = document.elementFromPoint(x, y);
+  return {
+    x, y, scrollY, hit: hit?.tagName ?? null,
+    matches: !!hit && !!el?.contains(hit) && !el.closest('[inert], :disabled'),
+  };
+}
+
+function tabResult({ index, section, position, workbench }) {
+  const el = document.querySelectorAll('[role="tab"]')[index];
+  const ariaSelected = el?.getAttribute("aria-selected") ?? null;
+  const dataState = el?.getAttribute("data-state") ?? null;
+  const active = ariaSelected === "true" || dataState === "active";
+  const controls = el?.getAttribute("aria-controls");
+  let panel = null;
+  let panelMatches = null;
+  if (workbench) {
+    const stage = el?.closest("[data-workbench-stage]");
+    panel = [...(stage?.querySelectorAll("svg[aria-label]") ?? [])]
+      .filter((svg) => svg.getBoundingClientRect().width > 0)
+      .map((svg) => svg.getAttribute("aria-label"));
+    const expected = ["图像交互分割演示画布", "视频轨迹跨帧演示", "3D 点云与相机投影演示"][position];
+    panelMatches = panel.length === 1 && panel[0] === expected;
+  } else if (section === "capabilities") {
+    panel = [...document.querySelectorAll("#capabilities [data-active-chapter]")]
+      .map((node) => node.dataset.activeChapter);
+    panelMatches = panel.length === 1 && panel[0] === ["workbench", "review", "learning"][position];
+  } else if (controls || section === "terminal") {
+    const node = controls ? document.getElementById(controls) : null;
+    panel = node?.id ?? null;
+    panelMatches = !!node && node.getBoundingClientRect().height > 0 && !!node.innerText.trim();
+    if (section === "terminal") {
+      const snippet = ["yoao login", "from yoao import Client"][position];
+      panelMatches &&= node.getAttribute("aria-labelledby") === el.id && node.innerText.includes(snippet);
+    }
+  }
+  const click = window.__hqTabClick;
+  return { scrollY, click, ariaSelected, dataState, active, panel, panelMatches,
+    matches: click?.matched === true && click.trusted && active && panelMatches !== false };
+}
+
+function clickTab(browser, tab) {
+  if (!tab.workbench) {
+    inPage(browser, (index) => {
+      document.querySelectorAll('[role="tab"]')[index]?.scrollIntoView({ block: "center", behavior: "instant" });
+    }, tab.index);
+  }
+  const hitPoint = inPage(browser, untilSettled, tabHitPoint, tab);
+  if (!hitPoint.settled) return { ...tab, hitPoint, settled: false, error: "target not hittable" };
+  inPage(browser, (index) => {
+    const intended = document.querySelectorAll('[role="tab"]')[index];
+    window.__hqTabClick = null;
+    document.addEventListener("click", (event) => {
+      const hit = event.target.closest?.('[role="tab"]');
+      window.__hqTabClick = { matched: hit === intended, label: hit?.textContent.trim() ?? null,
+        trusted: event.isTrusted, x: event.clientX, y: event.clientY };
+    }, { capture: true, once: true });
+  }, tab.index);
+  try {
+    browser("mouse", "move", String(hitPoint.x), String(hitPoint.y));
+    browser("mouse", "down", "left");
+    browser("mouse", "up", "left");
+  } catch (error) {
+    return { ...tab, hitPoint, ...inPage(browser, tabResult, tab), settled: false, error: error.message };
+  }
+  return { ...tab, hitPoint, ...inPage(browser, untilSettled, tabResult, tab) };
+}
+
+function homeGeometry() {
+  const bounds = (id) => {
+    const rect = document.getElementById(id)?.getBoundingClientRect();
+    return rect ? { top: rect.top + scrollY, height: rect.height } : null;
+  };
+  return {
+    intro: bounds("intro"), capabilities: bounds("capabilities"), viewportHeight: innerHeight,
+    reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+    sectionTopBorders: [...document.querySelectorAll(".docs-home section")].map((s) => getComputedStyle(s).borderTopWidth),
+  };
+}
+
+function scrollTarget(bounds, viewportHeight, fraction) {
+  return Math.round(bounds.top + (bounds.height - viewportHeight) * fraction);
+}
+
+function scrollToY(y) {
+  window.scrollTo({ top: y, behavior: "instant" });
+}
+
+function scrollResult({ targetY, phase, expectedChapter }) {
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const veil = document.querySelector("[data-hero-veil]");
+  const intro = document.querySelector("[data-hero-intro]");
+  const stage = document.querySelector("[data-workbench-stage]");
+  const opacity = (el) => el ? Number(getComputedStyle(el).opacity) : null;
+  const veilOpacity = opacity(veil);
+  const introOpacity = opacity(intro);
+  const introPointerEvents = intro ? getComputedStyle(intro).pointerEvents : null;
+  const stageInert = stage?.inert ?? null;
+  const nodes = document.querySelectorAll("#capabilities [data-active-chapter]");
+  const activeId = nodes[0]?.dataset.activeChapter ?? null;
+  const tabs = [...document.querySelectorAll('#capabilities [role="tab"]')];
+  const selected = tabs.filter((tab) => tab.getAttribute("aria-selected") === "true");
+  const selectedChapter = selected.length === 1 ? ["workbench", "review", "learning"][tabs.indexOf(selected[0])] : null;
+  const targetReached = Math.abs(scrollY - targetY) <= 1;
+  let matches;
+  if (expectedChapter) {
+    matches = nodes.length === 1 && activeId === expectedChapter && selectedChapter === expectedChapter;
+  } else if (phase === "clear" || reducedMotion) {
+    matches = veil && intro && veilOpacity <= 0.05 && introOpacity <= 0.05 && introPointerEvents === "none" && stageInert === false;
+  } else {
+    matches = veilOpacity >= 0.9 && introOpacity >= 0.9 && introPointerEvents !== "none" && stageInert === true;
+  }
+  return { targetY, scrollY, targetReached, reducedMotion, visibility: document.visibilityState,
+    veilOpacity, introOpacity, introPointerEvents, stageInert, selectedChapter, activeId,
+    mountedCount: nodes.length, matches: targetReached && !!matches };
+}
+
+function checkScroll(browser, requestedReduced, failures) {
+  const geometry = inPage(browser, homeGeometry);
+  const mode = requestedReduced ? "reduced" : "normal";
+  if (geometry.reducedMotion !== requestedReduced) failures.push(`scroll/${mode}: motion preference not applied`);
+  if (!geometry.intro || !geometry.capabilities) {
+    failures.push(`scroll/${mode}: missing #intro or #capabilities`);
+    return geometry;
+  }
+  if (geometry.sectionTopBorders.some((w) => w !== "0px")) failures.push(`scroll/${mode}: sections are not borderless`);
+  inPage(browser, () => {
+    window.__hqScrollCls = 0;
+    if (PerformanceObserver.supportedEntryTypes.includes("layout-shift")) {
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.__hqScrollCls += entry.value;
+      }).observe({ type: "layout-shift" });
+    }
+  });
+  function sample(phase, targetY, expectedChapter = null) {
+    if (phase !== "initial") inPage(browser, scrollToY, targetY);
+    const state = inPage(browser, untilSettled, scrollResult, { targetY, phase, expectedChapter });
+    if (!state.settled) failures.push(`scroll/${mode}/${phase}${expectedChapter ? `/${expectedChapter}` : ""}: ${JSON.stringify(state)}`);
+    return { expectedChapter, ...state };
+  }
+  const initial = sample("initial", 0);
+  const heroCleared = sample("clear", scrollTarget(geometry.intro, geometry.viewportHeight, 0.72));
+  const chapterTransitions = [[0.05, "workbench"], [0.42, "review"], [0.78, "learning"], [0.05, "workbench"]]
+    .map(([frac, chapter]) => ({ frac, ...sample("chapter", scrollTarget(geometry.capabilities, geometry.viewportHeight, frac), chapter) }));
+  const heroReversed = sample("return", 0);
+  const scrollCls = inPage(browser, () => window.__hqScrollCls);
+  if (scrollCls > 0.01) failures.push(`scroll/${mode}: CLS exceeded 0.01: ${scrollCls}`);
+  return { ...geometry, initial, heroCleared, chapterTransitions, heroReversed, scrollCls };
+}
+
 function run() {
   const opts = parseCliArgs(process.argv.slice(2));
   const session = `home-quality-${process.pid}`;
@@ -190,22 +397,8 @@ function run() {
   let browserOpened = false;
 
   try {
-    browser("set", "viewport", "1440", "960");
     browserOpened = true;
-    browser("open", opts.targetUrl);
-    browser(
-      "wait",
-      "--fn",
-      "document.readyState === 'complete' && !!(document.querySelector('.docs-home') || document.querySelector('.yoao-playground') || document.querySelector('#app > *'))",
-    );
-    browser(
-      "wait",
-      "--fn",
-      `(() => {
-        const stage = document.querySelector('[data-workbench-stage]');
-        return !stage || !!document.querySelector('[data-workbench-sim]');
-      })()`,
-    );
+    freshVisit(browser, opts.targetUrl);
 
     const initialMetrics = browser(
       "eval",
@@ -237,7 +430,8 @@ function run() {
 
     const viewportChecks = [];
     for (const theme of THEMES) {
-      browser("eval", `document.documentElement.classList.toggle('dark', ${theme.dark})`);
+      browser("set", "media", theme.name);
+      browser("wait", "--fn", `document.documentElement.classList.contains('dark') === ${theme.dark}`);
       for (const vp of VIEWPORTS) {
         browser("set", "viewport", String(vp.width), String(vp.height));
         const layout = browser(
@@ -257,185 +451,48 @@ function run() {
       }
     }
 
-    browser("eval", "document.documentElement.classList.toggle('dark', false)");
-    browser("set", "viewport", "1440", "960");
-    browser("eval", "window.scrollTo(0, 0)");
-
-    const visibleTabs = browser(
-      "eval",
-      `(() => {
-        const tabs = [...document.querySelectorAll('[role="tab"]')];
-        const visible = [];
-        let idx = 0;
-        for (const el of tabs) {
-          if (el.closest('[inert]')) continue;
-          const rect = el.getBoundingClientRect();
-          const style = getComputedStyle(el);
-          if (rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden' && style.display !== 'none') {
-            el.setAttribute('data-hq-tab-idx', String(idx));
-            visible.push({
-              index: idx,
-              label: el.textContent.replace(/\\s+/g, ' ').trim().slice(0, 80),
-            });
-            idx += 1;
-          }
-        }
-        return visible;
-      })()`,
-    ).result;
-
-    const tabClickChecks = [];
-    for (const tab of visibleTabs) {
-      const selector = `[data-hq-tab-idx="${tab.index}"]`;
-      browser("scrollintoview", selector);
-      browser("click", selector);
-      const state = browser(
-        "eval",
-        `(() => {
-          const el = document.querySelector(${JSON.stringify(selector)});
-          if (!el) return { found: false, ariaSelected: null, dataState: null, active: false };
-          const ariaSelected = el.getAttribute('aria-selected');
-          const dataState = el.getAttribute('data-state');
-          return {
-            found: true,
-            ariaSelected,
-            dataState,
-            active: ariaSelected === 'true' || dataState === 'active',
-          };
-        })()`,
-      ).result;
-      tabClickChecks.push({
-        index: tab.index,
-        label: tab.label,
-        ...state,
-      });
+    const pageErrors = [];
+    const consoleErrors = [];
+    function collectErrors() {
+      for (const e of normalizePageErrors(browser("errors"))) if (!pageErrors.includes(e)) pageErrors.push(e);
+      for (const e of normalizeConsoleErrors(browser("console"))) if (!consoleErrors.includes(e)) consoleErrors.push(e);
     }
-
-    browser(
-      "eval",
-      "for (const el of document.querySelectorAll('[data-hq-tab-idx]')) el.removeAttribute('data-hq-tab-idx')",
-    );
-
-    let scrollCheck = null;
-    if (opts.checkScroll) {
-      browser("eval", "window.scrollTo(0, 0)");
-      browser("wait", "450");
-      browser(
-        "eval",
-        `(() => {
-          window.__hqScrollCls = 0;
-          if (typeof PerformanceObserver === 'function') {
-            const po = new PerformanceObserver((list) => {
-              for (const entry of list.getEntries()) {
-                if (!entry.hadRecentInput) window.__hqScrollCls += entry.value;
-              }
-            });
-            try { po.observe({ type: 'layout-shift', buffered: false }); } catch {}
-          }
-        })()`,
-      );
-
-      const heroBounds = browser(
-        "eval",
-        `(() => {
-          const intro = document.querySelector('#intro');
-          const cap = document.querySelector('#capabilities');
-          const veil = document.querySelector('[data-hero-veil]');
-          const introLayer = document.querySelector('[data-hero-intro]');
-          const borders = [...document.querySelectorAll('.docs-home section')].map(
-            (s) => getComputedStyle(s).borderTopWidth,
-          );
-          return {
-            introTop: intro ? intro.offsetTop : 0,
-            introHeight: intro ? intro.offsetHeight : 0,
-            capTop: cap ? cap.offsetTop : 0,
-            capHeight: cap ? cap.offsetHeight : 0,
-            atTopVeilOpacity: veil ? Number(getComputedStyle(veil).opacity) : null,
-            atTopIntroOpacity: introLayer ? Number(getComputedStyle(introLayer).opacity) : null,
-            sectionTopBorders: borders,
-          };
-        })()`,
-      ).result;
-
-      const clearY = Math.round(
-        heroBounds.introTop + Math.max(0, heroBounds.introHeight - 960) * 0.72,
-      );
-      browser("eval", `window.scrollTo(0, ${clearY})`);
-      browser("wait", "700");
-
-      const heroCleared = browser(
-        "eval",
-        `(() => {
-          const veil = document.querySelector('[data-hero-veil]');
-          const introLayer = document.querySelector('[data-hero-intro]');
-          const stage = document.querySelector('[data-workbench-stage]');
-          return {
-            veilOpacity: veil ? Number(getComputedStyle(veil).opacity) : null,
-            introOpacity: introLayer ? Number(getComputedStyle(introLayer).opacity) : null,
-            introPointerEvents: introLayer ? getComputedStyle(introLayer).pointerEvents : null,
-            stageInert: stage ? stage.hasAttribute('inert') : null,
-          };
-        })()`,
-      ).result;
-
-      let workbenchVideoTabSelected = null;
-      if (browser("eval", "!!document.querySelector('[data-workbench-stage] [role=\"tab\"]:nth-of-type(2)')").result) {
-        browser("click", "[data-workbench-stage] [role=\"tab\"]:nth-of-type(2)");
-        browser("wait", "300");
-        workbenchVideoTabSelected = browser(
-          "eval",
-          "document.querySelector('[data-workbench-stage] [role=\"tab\"]:nth-of-type(2)')?.getAttribute('aria-selected')",
-        ).result;
-      }
-
-      const chapterTransitions = [];
-      if (heroBounds.capHeight > 960) {
-        for (const frac of [0.05, 0.42, 0.78, 0.05]) {
-          const y = Math.round(heroBounds.capTop + (heroBounds.capHeight - 960) * frac);
-          browser("eval", `window.scrollTo(0, ${y})`);
-          browser("wait", "550");
-          const st = browser(
-            "eval",
-            `(() => {
-              const nodes = [...document.querySelectorAll('[data-active-chapter]')];
-              return {
-                mountedCount: nodes.length,
-                activeId: nodes[0]?.getAttribute('data-active-chapter') ?? null,
-              };
-            })()`,
-          ).result;
-          chapterTransitions.push({ frac, ...st });
-        }
-      }
-
-      browser("eval", "window.scrollTo(0, 0)");
-      browser("wait", "650");
-      const heroReversed = browser(
-        "eval",
-        `(() => {
-          const veil = document.querySelector('[data-hero-veil]');
-          const introLayer = document.querySelector('[data-hero-intro]');
-          return {
-            veilOpacity: veil ? Number(getComputedStyle(veil).opacity) : null,
-            introOpacity: introLayer ? Number(getComputedStyle(introLayer).opacity) : null,
-            scrollCls: Number((window.__hqScrollCls || 0).toFixed(4)),
-          };
-        })()`,
-      ).result;
-
-      scrollCheck = {
-        ...heroBounds,
-        heroCleared,
-        workbenchVideoTabSelected,
-        chapterTransitions,
-        heroReversed,
-      };
-    }
-
-    const pageErrors = normalizePageErrors(browser("errors"));
-    const consoleErrors = normalizeConsoleErrors(browser("console"));
+    collectErrors();
 
     const failures = [];
+    freshVisit(browser, opts.targetUrl);
+    const tabs = inPage(browser, listTabs);
+    const tabClickChecks = [];
+    let workbenchPrepared = false;
+    for (const tab of tabs) {
+      if (!tab.available && !(opts.checkScroll && tab.workbench && tab.label === "视频追踪")) continue;
+      if (opts.checkScroll && tab.workbench && !workbenchPrepared) {
+        const { intro, viewportHeight } = inPage(browser, homeGeometry);
+        if (intro) inPage(browser, scrollToY, scrollTarget(intro, viewportHeight, 0.72));
+        workbenchPrepared = true;
+      }
+      const result = clickTab(browser, tab);
+      tabClickChecks.push(result);
+      if (!result.settled) failures.push(`tab "${tab.label}": ${JSON.stringify(result)}`);
+    }
+    if (opts.checkScroll) {
+      for (const [section, label] of [["intro", "视频追踪"], ["capabilities", "在线学习"], ["terminal", "Python SDK"]]) {
+        if (!tabClickChecks.some((tab) => tab.section === section && tab.label.endsWith(label))) {
+          failures.push(`missing required tab: #${section} / ${label}`);
+        }
+      }
+    }
+    collectErrors();
+
+    let scrollCheck, reducedMotionCheck;
+    if (opts.checkScroll) {
+      freshVisit(browser, opts.targetUrl);
+      scrollCheck = checkScroll(browser, false, failures);
+      collectErrors();
+      freshVisit(browser, opts.targetUrl, true);
+      reducedMotionCheck = checkScroll(browser, true, failures);
+      collectErrors();
+    }
     for (const vp of viewportChecks) {
       if (vp.overflow) {
         failures.push(
@@ -449,14 +506,6 @@ function run() {
     }
     if (consoleErrors.length > 0) {
       failures.push(`console errors (${consoleErrors.length}): ${consoleErrors.join("; ")}`);
-    }
-
-    for (const tab of tabClickChecks) {
-      if (!tab.active) {
-        failures.push(
-          `tab click failed [${tab.index} "${tab.label}"]: aria-selected=${JSON.stringify(tab.ariaSelected)}, data-state=${JSON.stringify(tab.dataState)}`,
-        );
-      }
     }
 
     checkMaxThreshold(failures, "domNodes", initialMetrics.domNodes, opts.maxDomNodes);
@@ -491,53 +540,13 @@ function run() {
       }
     }
 
-    if (scrollCheck !== null) {
-      if (scrollCheck.sectionTopBorders.some((w) => w !== "0px")) {
-        failures.push(
-          `borderless sections violated: borderTopWidth=[${scrollCheck.sectionTopBorders.join(", ")}]`,
-        );
-      }
-      if (scrollCheck.atTopVeilOpacity !== null && scrollCheck.atTopVeilOpacity < 0.9) {
-        failures.push(`hero veil not visible at top: opacity=${scrollCheck.atTopVeilOpacity}`);
-      }
-      if (scrollCheck.heroCleared.veilOpacity !== null && scrollCheck.heroCleared.veilOpacity > 0.05) {
-        failures.push(`hero veil failed to clear on scroll: opacity=${scrollCheck.heroCleared.veilOpacity}`);
-      }
-      if (scrollCheck.heroCleared.introPointerEvents !== "none") {
-        failures.push(
-          `hero intro still blocks clicks when cleared: pointerEvents=${scrollCheck.heroCleared.introPointerEvents}`,
-        );
-      }
-      if (scrollCheck.workbenchVideoTabSelected !== "true") {
-        failures.push(
-          `unlocked 16:9 workbench tab click failed: aria-selected=${scrollCheck.workbenchVideoTabSelected}`,
-        );
-      }
-      const expectedIds = ["workbench", "review", "learning", "workbench"];
-      const observedIds = scrollCheck.chapterTransitions.map((c) => c.activeId);
-      if (expectedIds.join(",") !== observedIds.join(",")) {
-        failures.push(
-          `capabilities chapter sequence mismatch: expected [${expectedIds.join(",")}], observed [${observedIds.join(",")}]`,
-        );
-      }
-      if (scrollCheck.chapterTransitions.some((c) => c.mountedCount !== 1)) {
-        failures.push("capabilities rendered more than one active chapter simultaneously");
-      }
-      if (scrollCheck.heroReversed.veilOpacity !== null && scrollCheck.heroReversed.veilOpacity < 0.9) {
-        failures.push(`hero veil failed to reverse on scroll up: opacity=${scrollCheck.heroReversed.veilOpacity}`);
-      }
-      if (scrollCheck.heroReversed.scrollCls > 0.01) {
-        failures.push(`scroll CLS exceeded 0.01: observed ${scrollCheck.heroReversed.scrollCls}`);
-      }
-    }
-
     const report = {
       url: opts.targetUrl,
       ok: failures.length === 0,
       ...initialMetrics,
       tabClickChecks,
       viewportChecks,
-      ...(scrollCheck ? { scrollCheck } : {}),
+      ...(opts.checkScroll ? { scrollCheck, reducedMotionCheck } : {}),
       consoleErrors,
       pageErrors,
       failures,

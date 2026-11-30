@@ -1,5 +1,5 @@
-import { computed, ref, watch, type Ref } from "vue";
-import { usePreferredReducedMotion } from "@vueuse/core";
+import { computed, ref, type Ref } from "vue";
+import { useMounted, usePreferredReducedMotion } from "@vueuse/core";
 import {
   useMotionValueEvent,
   useScroll,
@@ -49,8 +49,10 @@ export function useSectionScrub(
 }
 
 export function useWorkbenchStageReveal(target: Ref<HTMLElement | null>) {
-  const reduced = useReducedMotionFlag();
-  const interactive = ref(reduced.value);
+  const mounted = useMounted();
+  const prefersReduced = useReducedMotionFlag();
+  // Hydrate the same covered stage as SSR before applying the browser preference.
+  const reduced = computed(() => mounted.value && prefersReduced.value);
 
   const { scrollYProgress } = useScroll({
     target,
@@ -59,38 +61,19 @@ export function useWorkbenchStageReveal(target: Ref<HTMLElement | null>) {
 
   const smooth = useSpring(scrollYProgress, HOME_SCROLL_SPRING);
 
-  const introOpacity = useTransform(smooth, (v) =>
-    reduced.value ? 0 : lerpRange(v, 0, 0.42, 1, 0),
-  );
-  const introY = useTransform(smooth, (v) =>
-    reduced.value ? 0 : lerpRange(v, 0, 0.44, 0, -34),
-  );
-  const introScale = useTransform(smooth, (v) =>
-    reduced.value ? 1 : lerpRange(v, 0, 0.44, 1, 0.98),
-  );
+  const reveal = useTransform(() => reduced.value ? 1 : smooth.get());
+  const introOpacity = useTransform(reveal, [0, 0.42], [1, 0]);
+  const introY = useTransform(reveal, [0, 0.44], [0, -34]);
+  const introScale = useTransform(reveal, [0, 0.44], [1, 0.98]);
+  const veilOpacity = useTransform(reveal, [0.04, 0.52], [1, 0]);
+  const stageScale = useTransform(reveal, [0, 0.56], [1.028, 1]);
+  const stageOpacity = useTransform(reveal, [0, 0.48], [0.84, 1]);
 
-  const veilOpacity = useTransform(smooth, (v) =>
-    reduced.value ? 0 : lerpRange(v, 0.04, 0.52, 1, 0),
-  );
-  const stageScale = useTransform(smooth, (v) =>
-    reduced.value ? 1 : lerpRange(v, 0, 0.56, 1.028, 1),
-  );
-  const stageOpacity = useTransform(smooth, (v) =>
-    reduced.value ? 1 : lerpRange(v, 0, 0.48, 0.84, 1),
-  );
-
-  useMotionValueEvent(scrollYProgress, "change", (latest) => {
-    if (reduced.value) {
-      interactive.value = true;
-      return;
-    }
-    const ready = latest >= 0.46;
-    if (interactive.value !== ready) interactive.value = ready;
+  const unlockedByScroll = ref(false);
+  useMotionValueEvent(scrollYProgress, "change", (progress) => {
+    unlockedByScroll.value = progress >= 0.46;
   });
-
-  watch(reduced, (isReduced) => {
-    if (isReduced) interactive.value = true;
-  });
+  const interactive = computed(() => reduced.value || unlockedByScroll.value);
 
   return {
     progress: scrollYProgress,
