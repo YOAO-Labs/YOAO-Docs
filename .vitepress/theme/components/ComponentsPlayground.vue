@@ -8,7 +8,7 @@ const readingSwatches = [
   { name: "bg", cssVar: "--yoao-bg", label: "文档画布背景" },
   { name: "surface-alt", cssVar: "--yoao-surface-alt", label: "次级表面" },
   { name: "primary", cssVar: "--yoao-primary", label: "主按钮纯色" },
-  { name: "accent", cssVar: "--yoao-accent", label: "交互强调 (Indigo)" },
+  { name: "accent", cssVar: "--yoao-accent", label: "交互强调 (单色主墨)" },
   { name: "ai", cssVar: "--yoao-ai-solid", label: "AI 推理 (Violet)" },
   { name: "positive", cssVar: "--yoao-positive-solid", label: "通过 / 采纳 (Jade)" },
   { name: "caution", cssVar: "--yoao-caution-solid", label: "警告 / 进行中 (Amber)" },

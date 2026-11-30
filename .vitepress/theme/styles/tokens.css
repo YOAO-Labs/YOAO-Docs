@@ -2,10 +2,6 @@
 @import "@radix-ui/colors/slate-dark.css";
 @import "@radix-ui/colors/slate-alpha.css";
 @import "@radix-ui/colors/slate-dark-alpha.css";
-@import "@radix-ui/colors/indigo.css";
-@import "@radix-ui/colors/indigo-dark.css";
-@import "@radix-ui/colors/indigo-alpha.css";
-@import "@radix-ui/colors/indigo-dark-alpha.css";
 @import "@radix-ui/colors/violet.css";
 @import "@radix-ui/colors/violet-dark.css";
 @import "@radix-ui/colors/violet-alpha.css";
@@ -28,49 +24,44 @@
 @import "@radix-ui/colors/sky-dark-alpha.css";
 
 :root {
-  --yoao-primary: var(--slate-12);
-  --yoao-primary-hover: var(--slate-11);
+  --yoao-primary: #171717;
+  --yoao-primary-hover: #2c2c2c;
   --yoao-primary-fg: #ffffff;
-  --yoao-accent: var(--indigo-11);
-  --yoao-accent-hover: var(--indigo-12);
-  --yoao-accent-solid: var(--indigo-9);
-  --yoao-accent-solid-hover: var(--indigo-10);
-  --yoao-accent-soft: var(--indigo-a3);
-  --yoao-accent-border: var(--indigo-a6);
-  --yoao-signature-gradient: radial-gradient(
-    62% 58% at 50% 0%,
-    var(--violet-a3) 0%,
-    var(--indigo-a2) 45%,
-    transparent 100%
-  );
+  --yoao-accent: #171717;
+  --yoao-accent-hover: #4d4d4d;
+  --yoao-accent-solid: #171717;
+  --yoao-accent-solid-hover: #2c2c2c;
+  --yoao-accent-soft: rgba(23, 23, 23, 0.055);
+  --yoao-accent-border: #d4d4d4;
 
-  --yoao-bg: #ffffff;
-  --yoao-bg-subtle: var(--slate-2);
+  --yoao-bg: #fafafa;
+  --yoao-bg-subtle: #f3f3f4;
   --yoao-surface: #ffffff;
-  --yoao-surface-alt: var(--slate-2);
-  --yoao-surface-hover: var(--slate-3);
+  --yoao-surface-alt: #f3f3f4;
+  --yoao-surface-hover: #ebebeb;
   --yoao-paper-white: #ffffff;
+  --yoao-nav-bg: rgba(250, 250, 250, 0.86);
 
-  --yoao-fg: var(--slate-12);
-  --yoao-fg-muted: var(--slate-11);
-  --yoao-fg-subtle: var(--slate-10);
+  --yoao-fg: #171717;
+  --yoao-fg-muted: #4d4d4d;
+  --yoao-fg-subtle: #666666;
 
-  --yoao-border: var(--slate-a5);
-  --yoao-border-strong: var(--slate-a7);
-  --yoao-divider: var(--slate-a4);
-  --yoao-rail: var(--slate-a4);
-  --yoao-rail-strong: var(--slate-a6);
-  --yoao-cross: var(--slate-a8);
+  --yoao-border: #ebebeb;
+  --yoao-border-strong: #d4d4d4;
+  --yoao-divider: #ebebeb;
+  --yoao-rail: #ebebeb;
+  --yoao-rail-strong: #d4d4d4;
+  --yoao-cross: #c9c9c9;
 
   --yoao-ai: var(--violet-11);
   --yoao-ai-solid: var(--violet-9);
   --yoao-ai-soft: var(--violet-a3);
   --yoao-ai-border: var(--violet-a6);
 
-  --yoao-positive: var(--jade-11);
-  --yoao-positive-solid: var(--jade-9);
-  --yoao-positive-soft: var(--jade-a3);
-  --yoao-positive-border: var(--jade-a6);
+  --yoao-positive: #297a3a;
+  --yoao-positive-solid: #297a3a;
+  --yoao-positive-soft: rgba(41, 122, 58, 0.1);
+  --yoao-positive-border: rgba(41, 122, 58, 0.28);
 
   --yoao-caution: var(--amber-11);
   --yoao-caution-solid: var(--amber-9);
@@ -88,13 +79,13 @@
   --yoao-info-border: var(--sky-a6);
 
   --yoao-radius-sm: 6px;
-  --yoao-radius: 10px;
-  --yoao-radius-lg: 14px;
-  --yoao-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --yoao-shadow-md: 0 8px 24px -6px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
-  --yoao-shadow-frame: 0 22px 60px -24px rgba(15, 23, 42, 0.16), 0 4px 16px -4px rgba(15, 23, 42, 0.06);
-  --yoao-scrim: rgba(11, 12, 14, 0.86);
-  --yoao-scroll-shadow: rgba(15, 23, 42, 0.14);
+  --yoao-radius: 6px;
+  --yoao-radius-lg: 12px;
+  --yoao-shadow-sm: 0 0 0 1px rgba(0, 0, 0, 0.06);
+  --yoao-shadow-md: 0 8px 24px -8px rgba(0, 0, 0, 0.1), 0 0 0 1px rgba(0, 0, 0, 0.06);
+  --yoao-shadow-frame: 0 22px 60px -24px rgba(0, 0, 0, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.08);
+  --yoao-scrim: rgba(8, 9, 10, 0.86);
+  --yoao-scroll-shadow: rgba(0, 0, 0, 0.1);
 
   --docs-font-sans:
     "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
@@ -106,9 +97,12 @@
   --vp-font-family-mono: var(--docs-font-mono);
 
   --vp-c-bg: var(--yoao-bg);
-  --vp-c-bg-alt: var(--yoao-bg-subtle);
+  --vp-c-bg-alt: var(--yoao-bg);
   --vp-c-bg-elv: var(--yoao-surface);
   --vp-c-bg-soft: var(--yoao-surface-alt);
+  --vp-sidebar-bg-color: var(--yoao-bg);
+  --vp-nav-bg-color: var(--yoao-nav-bg);
+  --vp-local-nav-bg-color: var(--yoao-nav-bg);
 
   --vp-c-text-1: var(--yoao-fg);
   --vp-c-text-2: var(--yoao-fg-muted);
@@ -118,10 +112,10 @@
   --vp-c-divider: var(--yoao-divider);
   --vp-c-gutter: var(--yoao-divider);
 
-  --vp-c-default-1: var(--slate-6);
-  --vp-c-default-2: var(--slate-4);
-  --vp-c-default-3: var(--slate-3);
-  --vp-c-default-soft: var(--slate-a3);
+  --vp-c-default-1: #d4d4d4;
+  --vp-c-default-2: #ebebeb;
+  --vp-c-default-3: #f3f3f4;
+  --vp-c-default-soft: rgba(23, 23, 23, 0.045);
 
   --vp-c-brand-1: var(--yoao-accent);
   --vp-c-brand-2: var(--yoao-accent-hover);
@@ -150,16 +144,16 @@
   --vp-c-danger-soft: var(--yoao-danger-soft);
 
   --vp-button-brand-border: transparent;
-  --vp-button-brand-text: #ffffff;
+  --vp-button-brand-text: var(--yoao-primary-fg);
   --vp-button-brand-bg: var(--yoao-accent-solid);
   --vp-button-brand-hover-border: transparent;
-  --vp-button-brand-hover-text: #ffffff;
+  --vp-button-brand-hover-text: var(--yoao-primary-fg);
   --vp-button-brand-hover-bg: var(--yoao-accent-solid-hover);
   --vp-button-brand-active-border: transparent;
-  --vp-button-brand-active-text: #ffffff;
+  --vp-button-brand-active-text: var(--yoao-primary-fg);
   --vp-button-brand-active-bg: var(--yoao-accent-solid-hover);
 
-  --vp-code-block-bg: var(--yoao-surface-alt);
+  --vp-code-block-bg: var(--yoao-surface);
   --vp-code-copy-code-bg: var(--yoao-surface);
   --vp-code-copy-code-border-color: var(--yoao-border);
   --vp-code-copy-code-hover-bg: var(--yoao-surface-hover);
@@ -197,24 +191,51 @@
 }
 
 .dark {
-  --yoao-primary-fg: #0b0c0e;
-  --yoao-signature-gradient: radial-gradient(
-    62% 58% at 50% 0%,
-    var(--violet-a4) 0%,
-    var(--indigo-a3) 45%,
-    transparent 100%
-  );
+  --yoao-primary: #ffffff;
+  --yoao-primary-hover: #e5e5e6;
+  --yoao-primary-fg: #08090a;
+  --yoao-accent: #ffffff;
+  --yoao-accent-hover: #d0d6e0;
+  --yoao-accent-solid: #ffffff;
+  --yoao-accent-solid-hover: #e5e5e6;
+  --yoao-accent-soft: rgba(255, 255, 255, 0.06);
+  --yoao-accent-border: #383b3f;
 
-  --yoao-bg: #0b0c0e;
-  --yoao-surface: #121317;
+  --yoao-bg: #08090a;
+  --yoao-bg-subtle: #0f1011;
+  --yoao-surface: #0f1011;
+  --yoao-surface-alt: #161718;
+  --yoao-surface-hover: #23252a;
+  --yoao-nav-bg: rgba(8, 9, 10, 0.84);
 
-  --yoao-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
-  --yoao-shadow-md: 0 12px 28px -8px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.25);
-  --yoao-shadow-frame: 0 24px 64px -20px rgba(0, 0, 0, 0.72), 0 4px 16px -4px rgba(0, 0, 0, 0.45);
-  --yoao-scrim: rgba(7, 8, 10, 0.92);
+  --yoao-fg: #ffffff;
+  --yoao-fg-muted: #d0d6e0;
+  --yoao-fg-subtle: #8a8f98;
+
+  --yoao-border: #23252a;
+  --yoao-border-strong: #383b3f;
+  --yoao-divider: #23252a;
+  --yoao-rail: #23252a;
+  --yoao-rail-strong: #383b3f;
+  --yoao-cross: #62666d;
+
+  --yoao-positive: #27a644;
+  --yoao-positive-solid: #27a644;
+  --yoao-positive-soft: rgba(39, 166, 68, 0.14);
+  --yoao-positive-border: rgba(39, 166, 68, 0.34);
+
+  --yoao-shadow-sm: 0 0 0 1px #23252a inset;
+  --yoao-shadow-md: 0 12px 28px -8px rgba(0, 0, 0, 0.5), 0 0 0 1px #23252a inset;
+  --yoao-shadow-frame: 0 24px 64px -20px rgba(0, 0, 0, 0.72), 0 0 0 1px #23252a inset;
+  --yoao-scrim: rgba(8, 9, 10, 0.92);
   --yoao-scroll-shadow: rgba(0, 0, 0, 0.55);
 
-  --vp-c-gutter: #08090b;
+  --vp-c-default-1: #383b3f;
+  --vp-c-default-2: #23252a;
+  --vp-c-default-3: #161718;
+  --vp-c-default-soft: rgba(255, 255, 255, 0.05);
+
+  --vp-c-gutter: #23252a;
   --vp-code-block-bg: var(--yoao-surface);
 
   --yoao-home-canvas: #08090a;
