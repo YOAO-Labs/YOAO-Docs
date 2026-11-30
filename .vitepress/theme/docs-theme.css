@@ -1,10 +1,19 @@
 html,
-.VPSidebar,
 .VPNavScreen,
 .VPMenu,
 .VPLocalNavOutlineDropdown .items,
 .VPLocalSearchBox .results {
   scrollbar-gutter: stable;
+}
+
+.VPSidebar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.VPSidebar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .docs-reading-page {
@@ -13,9 +22,11 @@ html,
   --docs-radius-sm: var(--yoao-radius-sm);
   --docs-radius: var(--yoao-radius);
   font-feature-settings:
-    "cv01" on,
-    "ss03" on,
-    "zero" on;
+    "liga" on,
+    "calt" on;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 .docs-reading-page .VPDoc {
@@ -162,8 +173,10 @@ html,
 
 .docs-reading-page .vp-doc {
   color: var(--yoao-fg-body);
+  font-family: var(--docs-font-sans);
   font-size: 15.5px;
-  line-height: 1.78;
+  line-height: 1.8;
+  text-autospace: normal;
 }
 .docs-reading-page .vp-doc strong,
 .docs-reading-page .vp-doc b {
@@ -176,7 +189,13 @@ html,
   border-radius: 5px;
   background-color: var(--yoao-code-inline-bg);
   color: var(--yoao-code-inline-fg);
+  font-family: var(--docs-font-mono);
   font-size: 0.875em;
+  font-feature-settings: "zero" on;
+}
+.docs-reading-page .vp-doc pre code {
+  font-family: var(--docs-font-mono);
+  font-feature-settings: "zero" on;
 }
 .docs-reading-page .vp-doc a:not(.header-anchor):not(.doc-link-card):not(.pager-link) {
   color: var(--yoao-fg);

@@ -52,6 +52,7 @@
   --color-info-soft: var(--yoao-info-soft);
   --color-info-border: var(--yoao-info-border);
 
+  --font-display: var(--docs-font-display);
   --font-sans: var(--docs-font-sans);
   --font-mono: var(--docs-font-mono);
 

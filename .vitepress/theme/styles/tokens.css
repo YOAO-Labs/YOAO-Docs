@@ -91,11 +91,15 @@
   --yoao-scrim: rgba(8, 9, 10, 0.86);
   --yoao-scroll-shadow: rgba(0, 0, 0, 0.1);
 
+  --docs-font-display:
+    "Geist Variable", "Geist", "Noto Sans SC Variable", "Noto Sans SC", -apple-system,
+    BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --docs-font-sans:
-    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
-    "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    "Geist Variable", "Geist", "Noto Sans SC Variable", "Noto Sans SC", -apple-system,
+    BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --docs-font-mono:
-    "Berkeley Mono", "JetBrains Mono", "SF Mono", "Fira Code", Menlo, Consolas, monospace;
+    "Geist Mono Variable", "Geist Mono", "Noto Sans SC Variable", "Noto Sans SC", ui-monospace,
+    "SF Mono", Menlo, Consolas, monospace;
 
   --vp-font-family-base: var(--docs-font-sans);
   --vp-font-family-mono: var(--docs-font-mono);

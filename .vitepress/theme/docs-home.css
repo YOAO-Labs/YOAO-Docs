@@ -81,9 +81,10 @@
   color: var(--yoao-home-ink-1);
   font-family: var(--docs-font-sans);
   font-feature-settings:
-    "cv01" on,
-    "ss03" on,
-    "zero" on;
+    "liga" on,
+    "calt" on;
+  text-rendering: optimizeLegibility;
+  text-autospace: normal;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -91,6 +92,7 @@
 .yoao-home-mono {
   font-family: var(--docs-font-mono);
   font-variant-numeric: tabular-nums;
+  font-feature-settings: "zero" on;
 }
 
 .yoao-home-eyebrow {
@@ -104,16 +106,18 @@
 }
 
 .yoao-home-display {
-  font-weight: 450;
-  line-height: 1.1;
-  letter-spacing: -0.024em;
+  font-family: var(--docs-font-display);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
   color: var(--yoao-home-ink-1);
 }
 
 .yoao-home-heading {
-  font-weight: 450;
-  line-height: 1.18;
-  letter-spacing: -0.02em;
+  font-family: var(--docs-font-display);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.022em;
   color: var(--yoao-home-ink-1);
 }
 
