@@ -40,29 +40,35 @@ function createFixtureRoot(t) {
 
 test("collectHomeStats extracts verified positive counts from the repository", () => {
   const stats = collectHomeStats(DOCS_ROOT);
+  const committed = JSON.parse(readFileSync(resolve(DOCS_ROOT, OUTPUT_REL_PATH), "utf8"));
 
-  assert.equal(stats.apiRoutes, 783);
-  assert.equal(stats.apiModules, 121);
-  assert.equal(stats.docPages, 275);
-  assert.equal(stats.extensionPoints, 5);
-  assert.deepEqual(stats.extensionPointIds, [
-    "inference",
-    "trainer",
-    "notification_channel",
-    "format_adapter",
-    "theme",
-  ]);
-  assert.deepEqual(stats.officialPlugins, {
-    total: 10,
-    inference: 6,
-    trainer: 2,
-    notificationChannel: 1,
-    formatAdapter: 1,
-  });
+  assert.deepEqual(stats, committed);
+  assert.ok(Number.isInteger(stats.apiRoutes) && stats.apiRoutes > 0);
+  assert.ok(Number.isInteger(stats.apiModules) && stats.apiModules > 0);
+  assert.ok(Number.isInteger(stats.docPages) && stats.docPages > 0);
+  assert.equal(stats.extensionPoints, stats.extensionPointIds.length);
+  assert.ok(stats.extensionPoints > 0);
+  assert.equal(
+    stats.officialPlugins.total,
+    stats.officialPlugins.inference +
+      stats.officialPlugins.trainer +
+      stats.officialPlugins.notificationChannel +
+      stats.officialPlugins.formatAdapter,
+  );
 
   const json = formatHomeStats(stats);
   assert.ok(json.endsWith("\n"));
   assert.deepEqual(JSON.parse(json), stats);
+});
+
+test("collectHomeStats computes exact counts on a deterministic fixture", (t) => {
+  const fixtureRoot = createFixtureRoot(t);
+  writeFileSync(join(fixtureRoot, "api/guides/_routes.generated.md"), "_共 12 模块 / 48 路由_\n");
+  const stats = collectHomeStats(fixtureRoot);
+
+  assert.equal(stats.apiModules, 12);
+  assert.equal(stats.apiRoutes, 48);
+  assert.equal(stats.docPages, 7);
 });
 
 test("CLI --check passes on synced output and exits non-zero on drift", (t) => {

@@ -8,19 +8,24 @@ const SCRIPT_PATH = fileURLToPath(import.meta.url);
 const DEFAULT_DOCS_ROOT = path.resolve(path.dirname(SCRIPT_PATH), "..");
 const DIAGRAM_PREFIX = "/diagrams/";
 const EXCLUDED_DIRS = new Set([
+  ".git",
   ".vitepress",
+  "_sources",
+  "_yoao-source",
   "dev/examples",
   "maintainers",
   "node_modules",
   "public",
 ]);
 
-function* walkFiles(root, predicate = () => true) {
+function* walkFiles(root, predicate = () => true, docsRoot = null) {
   if (!fs.existsSync(root)) return;
   for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
     const absolute = path.join(root, entry.name);
-    if (entry.isDirectory()) yield* walkFiles(absolute, predicate);
-    else if (entry.isFile() && predicate(entry.name)) yield absolute;
+    if (entry.isDirectory()) {
+      if (docsRoot && !isPublishedMarkdown(absolute, docsRoot)) continue;
+      yield* walkFiles(absolute, predicate, docsRoot);
+    } else if (entry.isFile() && predicate(entry.name)) yield absolute;
   }
 }
 
@@ -69,7 +74,7 @@ function normalizeReference(src, source, failures) {
 
 function collectReferences(docsRoot, failures) {
   const references = new Map();
-  for (const file of walkFiles(docsRoot, (name) => name.endsWith(".md"))) {
+  for (const file of walkFiles(docsRoot, (name) => name.endsWith(".md"), docsRoot)) {
     if (!isPublishedMarkdown(file, docsRoot)) continue;
     const source = path.relative(docsRoot, file).replace(/\\/g, "/");
     const markdown = stripFencedCode(fs.readFileSync(file, "utf8"));

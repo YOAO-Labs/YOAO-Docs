@@ -55,6 +55,12 @@ test("strict checking accepts ad-hoc assets and fails for missing references and
     path.join(root, page),
     '![Ad-hoc screenshot](./images/capture.svg)\n<DocsVideo src="/media/clip.mp4" poster="/media/poster.svg" />\n',
   );
+  const upstreamSkillDoc = path.join(root, "_sources/YOAO/.agents/skills/demo/imagery.md");
+  fs.mkdirSync(path.dirname(upstreamSkillDoc), { recursive: true });
+  fs.writeFileSync(
+    upstreamSkillDoc,
+    '<video poster="./assets/nonexistent.jpg"><source src="./assets/nonexistent.webm"></video>\n',
+  );
 
   function check() {
     const result = spawnSync(process.execPath, [CHECKER, "--json", "--strict"], {
