@@ -23,7 +23,7 @@ const SKIP_ROOTS = new Set([
   "_yoao-source",
 ]);
 const SKIP_GENERATED = /\.generated\.md$/;
-const SKIP_PATHS = new Set(["index.md", "README.md"]);
+const SKIP_PATHS = new Set(["index.md", "README.md", "DESIGN.md"]);
 
 const fix = process.argv.includes("--fix");
 

@@ -26,6 +26,7 @@ export const srcExclude = [
   "maintainers/**",
   "dev/examples/**",
   "README.md",
+  "DESIGN.md",
   "_yoao-source/**",
   "_sources/**",
 ];
