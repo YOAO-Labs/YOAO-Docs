@@ -2,7 +2,7 @@
 import { ref } from "vue";
 import { withBase } from "vitepress";
 import { Motion } from "motion-v";
-import { ArrowDown, ArrowRight } from "lucide-vue-next";
+import { ArrowRight } from "lucide-vue-next";
 import { HOME_STATS } from "./home-data";
 import { useWorkbenchStageReveal } from "./motion";
 import ReactIsland from "./ReactIsland.vue";
@@ -17,21 +17,9 @@ const {
   stageScale,
   stageOpacity,
   interactive,
-  reduced,
 } = useWorkbenchStageReveal(sectionRef);
 
 const loadHeroSim = () => import("./sims/HeroWorkbenchSim");
-
-function scrollToInteractiveStage(): void {
-  const el = sectionRef.value;
-  if (!el || typeof window === "undefined") return;
-  const travel = Math.max(0, el.offsetHeight - window.innerHeight);
-  const sectionTop = el.getBoundingClientRect().top + window.scrollY;
-  window.scrollTo({
-    top: sectionTop + Math.round(travel * 0.72),
-    behavior: reduced.value ? "auto" : "smooth",
-  });
-}
 </script>
 
 <template>
@@ -111,39 +99,17 @@ function scrollToInteractiveStage(): void {
               </p>
 
               <div class="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  class="yoao-home-btn-primary"
-                  @click="scrollToInteractiveStage"
-                >
-                  <span>激活 16:9 工作台</span>
-                  <ArrowDown :size="14" />
-                </button>
+                <a :href="withBase('/user-guide/getting-started')" class="yoao-home-btn-primary">
+                  <span>阅读文档</span>
+                  <ArrowRight :size="14" />
+                </a>
                 <a :href="withBase('/sdk/quickstart')" class="yoao-home-btn-ghost">
                   <span>CLI 与 SDK</span>
-                </a>
-                <a
-                  :href="withBase('/user-guide/getting-started')"
-                  class="inline-flex items-center gap-1 px-2 py-1.5 yoao-home-mono text-[12px]"
-                  :style="{ color: 'var(--yoao-home-ink-2)' }"
-                >
-                  <span>阅读文档</span>
-                  <ArrowRight :size="12" />
                 </a>
               </div>
             </div>
           </div>
         </div>
-
-        <button
-          type="button"
-          class="absolute bottom-7 left-1/2 -translate-x-1/2 inline-flex items-center gap-2 yoao-home-mono text-[11px] tracking-[0.06em] cursor-pointer whitespace-nowrap"
-          :style="{ color: 'var(--yoao-home-ink-3)' }"
-          @click="scrollToInteractiveStage"
-        >
-          <span>向下滚动 · 淡出介绍并操作 16:9 工作台</span>
-          <ArrowDown :size="12" />
-        </button>
       </Motion>
     </div>
   </section>
