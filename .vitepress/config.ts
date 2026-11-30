@@ -78,8 +78,6 @@ export default withMermaid(
                 id.includes("/react/") ||
                 id.includes("/react-dom/") ||
                 id.includes("/scheduler/") ||
-                id.includes("/motion/") ||
-                id.includes("/framer-motion/") ||
                 id.includes("/lucide-react/")
               ) {
                 return "vendor-react-demo";

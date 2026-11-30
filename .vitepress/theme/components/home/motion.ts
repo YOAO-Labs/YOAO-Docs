@@ -1,6 +1,12 @@
 import { computed, ref, watch, type Ref } from "vue";
 import { usePreferredReducedMotion } from "@vueuse/core";
-import { useMotionValueEvent, useScroll, useSpring, useTransform } from "motion-v";
+import {
+  useMotionValueEvent,
+  useScroll,
+  useSpring,
+  useTransform,
+  type UseScrollOptions,
+} from "motion-v";
 import { chapterSegmentProgress, lerpRange, resolveChapterIndex } from "./motion-math";
 
 export { chapterSegmentProgress, lerpRange, resolveChapterIndex };
@@ -10,8 +16,6 @@ export const HOME_SCROLL_SPRING = {
   damping: 32,
   mass: 0.2,
 } as const;
-
-type ScrollOffset = [string, string];
 
 export function useReducedMotionFlag() {
   const pref = usePreferredReducedMotion();
@@ -23,7 +27,7 @@ export function useSectionScrub(
   options?: {
     travelY?: number;
     opacityFrom?: number;
-    offset?: ScrollOffset;
+    offset?: UseScrollOptions["offset"];
   },
 ) {
   const reduced = useReducedMotionFlag();
@@ -32,7 +36,7 @@ export function useSectionScrub(
 
   const { scrollYProgress } = useScroll({
     target,
-    offset: (options?.offset ?? ["start end", "start 0.45"]) as never,
+    offset: options?.offset ?? ["start end", "start 0.45"],
   });
 
   const smooth = useSpring(scrollYProgress, HOME_SCROLL_SPRING);
@@ -50,7 +54,7 @@ export function useWorkbenchStageReveal(target: Ref<HTMLElement | null>) {
 
   const { scrollYProgress } = useScroll({
     target,
-    offset: ["start start", "end end"] as never,
+    offset: ["start start", "end end"],
   });
 
   const smooth = useSpring(scrollYProgress, HOME_SCROLL_SPRING);
@@ -109,7 +113,7 @@ export function useStickyChapters(target: Ref<HTMLElement | null>, count: number
 
   const { scrollYProgress } = useScroll({
     target,
-    offset: ["start 0.12", "end 0.96"] as never,
+    offset: ["start 0.12", "end 0.96"],
   });
 
   const smooth = useSpring(scrollYProgress, HOME_SCROLL_SPRING);
@@ -117,9 +121,7 @@ export function useStickyChapters(target: Ref<HTMLElement | null>, count: number
     reduced.value ? 0 : lerpRange(v, 0, 1, 12, -12),
   );
   const segmentScales = Array.from({ length: count }, (_, idx) =>
-    useTransform(smooth, (v) =>
-      reduced.value ? (activeIndex.value === idx ? 1 : 0) : chapterSegmentProgress(v, idx, count),
-    ),
+    useTransform(smooth, (v) => chapterSegmentProgress(v, idx, count)),
   );
 
   useMotionValueEvent(scrollYProgress, "change", (latest) => {

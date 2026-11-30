@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import type { ComponentType } from "react";
 import { withBase } from "vitepress";
 import { Motion } from "motion-v";
 import { ArrowDown, ArrowRight } from "lucide-vue-next";
@@ -21,19 +20,7 @@ const {
   reduced,
 } = useWorkbenchStageReveal(sectionRef);
 
-const loadHeroSim = async (): Promise<{
-  default: ComponentType<Record<string, unknown>>;
-}> => {
-  const [{ createElement }, { HeroWorkbenchSim }] = await Promise.all([
-    import("react"),
-    import("./sims/HeroWorkbenchSim"),
-  ]);
-  const Island: ComponentType<Record<string, unknown>> = (rawProps) =>
-    createElement(HeroWorkbenchSim, {
-      interactive: typeof rawProps.interactive === "boolean" ? rawProps.interactive : true,
-    });
-  return { default: Island };
-};
+const loadHeroSim = () => import("./sims/HeroWorkbenchSim");
 
 function scrollToInteractiveStage(): void {
   const el = sectionRef.value;
@@ -58,6 +45,7 @@ function scrollToInteractiveStage(): void {
     >
       <Motion
         data-workbench-stage
+        :inert="!interactive || undefined"
         :style="{ scale: stageScale, opacity: stageOpacity }"
         class="relative z-10 w-full max-w-[1440px] px-4 sm:px-6 lg:px-10 will-change-transform flex items-center justify-center"
       >
@@ -84,6 +72,7 @@ function scrollToInteractiveStage(): void {
 
       <Motion
         data-hero-intro
+        :inert="interactive || undefined"
         :style="{
           opacity: introOpacity,
           y: introY,
@@ -96,7 +85,7 @@ function scrollToInteractiveStage(): void {
       >
         <div class="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-10">
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-end">
-            <div class="lg:col-span-7 space-y-5">
+            <div class="lg:col-span-7 flex flex-col gap-5">
               <div class="yoao-home-eyebrow">YOAO · YOU ONLY ANNOTATE ONCE</div>
               <h1 class="yoao-home-display text-[42px] sm:text-[56px] lg:text-[64px]">
                 多模态标注，
@@ -105,7 +94,7 @@ function scrollToInteractiveStage(): void {
               </h1>
             </div>
 
-            <div class="lg:col-span-5 space-y-6 lg:pb-1.5">
+            <div class="lg:col-span-5 flex flex-col gap-6 lg:pb-1.5">
               <p
                 class="text-[16px] leading-[1.68]"
                 :style="{ color: 'var(--yoao-home-ink-2)' }"

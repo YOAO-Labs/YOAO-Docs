@@ -322,21 +322,21 @@ function CandidateReviewSim() {
           <button
             type="button"
             onClick={cycleTab}
-            className="yoao-home-btn-ghost h-7! px-2.5! text-[12px]! yoao-home-mono"
+            className="yoao-home-btn-ghost yoao-home-btn-sm yoao-home-mono"
           >
             Tab 切换
           </button>
           <button
             type="button"
             onClick={() => decide("accepted")}
-            className="yoao-home-btn-primary h-7! px-2.5! text-[12px]! yoao-home-mono"
+            className="yoao-home-btn-primary yoao-home-btn-sm yoao-home-mono"
           >
             A 采纳
           </button>
           <button
             type="button"
             onClick={() => decide("rejected")}
-            className="yoao-home-btn-ghost h-7! px-2.5! text-[12px]! yoao-home-mono"
+            className="yoao-home-btn-ghost yoao-home-btn-sm yoao-home-mono"
           >
             D 驳回
           </button>
@@ -344,7 +344,7 @@ function CandidateReviewSim() {
             type="button"
             onClick={reset}
             aria-label="重置候选队列"
-            className="yoao-home-btn-ghost h-7! w-7! p-0!"
+            className="yoao-home-btn-ghost yoao-home-btn-icon"
           >
             <RotateCcw size={12} />
           </button>

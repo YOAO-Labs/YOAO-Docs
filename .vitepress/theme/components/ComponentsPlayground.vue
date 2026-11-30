@@ -30,8 +30,8 @@ const homeSwatches = [
 <template>
   <MotionConfig reduced-motion="user">
     <div class="yoao-playground yoao-ui min-h-screen bg-home-canvas text-home-ink-1 antialiased">
-      <div class="mx-auto max-w-[1440px] px-4 py-14 sm:px-6 lg:px-10 space-y-16">
-        <header class="space-y-3">
+      <div class="mx-auto max-w-[1440px] px-4 py-14 sm:px-6 lg:px-10 flex flex-col gap-16">
+        <header class="flex flex-col gap-3">
           <div class="yoao-home-eyebrow">Internal Reference · /_components</div>
           <h1 class="yoao-home-display text-[36px]">组件与设计令牌字典</h1>
           <p class="max-w-[640px] text-[15px] leading-relaxed text-home-ink-2">
@@ -39,7 +39,7 @@ const homeSwatches = [
           </p>
         </header>
 
-        <section class="space-y-4">
+        <section class="flex flex-col gap-4">
           <h2 class="yoao-home-heading text-[20px]">1. 首页单色双主题令牌</h2>
           <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div
@@ -60,7 +60,7 @@ const homeSwatches = [
           </div>
         </section>
 
-        <section class="space-y-4">
+        <section class="flex flex-col gap-4">
           <h2 class="yoao-home-heading text-[20px]">2. 文档阅读页语义令牌</h2>
           <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div
@@ -81,7 +81,7 @@ const homeSwatches = [
           </div>
         </section>
 
-        <section class="space-y-4">
+        <section class="flex flex-col gap-4">
           <h2 class="yoao-home-heading text-[20px]">3. 文档内交互组件</h2>
           <div class="grid gap-6 lg:grid-cols-2">
             <ProjectActionsDemo />

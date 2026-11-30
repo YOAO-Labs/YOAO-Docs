@@ -186,6 +186,18 @@
   background-color: var(--yoao-home-subtle);
 }
 
+.yoao-home-btn-sm {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 11.5px;
+}
+
+.yoao-home-btn-icon {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+
 .yoao-home-btn-primary:focus-visible,
 .yoao-home-btn-ghost:focus-visible,
 .docs-home a:focus-visible,

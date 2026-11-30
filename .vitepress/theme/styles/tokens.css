@@ -166,7 +166,6 @@
   --vp-code-copy-code-hover-border-color: var(--yoao-border-strong);
   --vp-code-copy-code-active-text: var(--yoao-fg);
 
-  /* Homepage scoped monochrome tokens — Light (Vercel paper terminal) */
   --yoao-home-canvas: #fafafa;
   --yoao-home-surface: #ffffff;
   --yoao-home-elevated: #f3f3f4;
@@ -218,7 +217,6 @@
   --vp-c-gutter: #08090b;
   --vp-code-block-bg: var(--yoao-surface);
 
-  /* Homepage scoped monochrome tokens — Dark (Linear precision instrument) */
   --yoao-home-canvas: #08090a;
   --yoao-home-surface: #0f1011;
   --yoao-home-elevated: #161718;

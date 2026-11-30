@@ -360,14 +360,14 @@ export function HeroWorkbenchSim({ interactive = true }: HeroWorkbenchSimProps) 
                 <button
                   type="button"
                   onClick={() => handleManualStep(2)}
-                  className="yoao-home-btn-primary h-7! px-2.5! flex-1 text-[11px]! yoao-home-mono"
+                  className="yoao-home-btn-primary yoao-home-btn-sm flex-1 yoao-home-mono"
                 >
                   A 采纳当前
                 </button>
                 <button
                   type="button"
                   onClick={() => handleManualStep((step + 1) % 4)}
-                  className="yoao-home-btn-ghost h-7! px-2.5! flex-1 text-[11px]! yoao-home-mono"
+                  className="yoao-home-btn-ghost yoao-home-btn-sm flex-1 yoao-home-mono"
                 >
                   Tab 下一项
                 </button>

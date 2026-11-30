@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import type { ComponentType } from "react";
 import { withBase } from "vitepress";
 import { AnimatePresence, Motion } from "motion-v";
 import { ArrowRight } from "lucide-vue-next";
-import { CAPABILITY_CHAPTERS, type ChapterId } from "./home-data";
+import { CAPABILITY_CHAPTERS } from "./home-data";
 import { useStickyChapters } from "./motion";
 import ReactIsland from "./ReactIsland.vue";
 
@@ -19,23 +18,7 @@ const activeChapter = computed(
   () => CAPABILITY_CHAPTERS[activeIndex.value] ?? CAPABILITY_CHAPTERS[0],
 );
 
-function isChapterId(value: unknown): value is ChapterId {
-  return value === "workbench" || value === "review" || value === "learning";
-}
-
-const loadCapabilitySim = async (): Promise<{
-  default: ComponentType<Record<string, unknown>>;
-}> => {
-  const [{ createElement }, { CapabilitySimStage }] = await Promise.all([
-    import("react"),
-    import("./sims/CapabilitySimStage"),
-  ]);
-  const Island: ComponentType<Record<string, unknown>> = (rawProps) =>
-    createElement(CapabilitySimStage, {
-      chapter: isChapterId(rawProps.chapter) ? rawProps.chapter : "workbench",
-    });
-  return { default: Island };
-};
+const loadCapabilitySim = () => import("./sims/CapabilitySimStage");
 
 function handleSelectChapter(idx: number): void {
   selectChapter(idx);
@@ -56,7 +39,7 @@ function handleSelectChapter(idx: number): void {
     <div
       class="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 lg:sticky lg:top-[calc(var(--vp-nav-height,64px)+32px)]"
     >
-      <div class="mb-14 md:mb-16 max-w-[680px] space-y-3">
+      <div class="mb-14 md:mb-16 max-w-[680px] flex flex-col gap-3">
         <div class="yoao-home-eyebrow">CORE WORKFLOW · SCROLL TO EXPLORE</div>
         <h2 class="yoao-home-heading text-[32px] md:text-[44px]">
           从工作台标注到模型回流，
@@ -66,7 +49,7 @@ function handleSelectChapter(idx: number): void {
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
-        <div class="lg:col-span-5 flex flex-col justify-between space-y-10">
+        <div class="lg:col-span-5 flex flex-col justify-between gap-10">
           <div role="tablist" aria-label="核心能力阶段" class="grid grid-cols-3 gap-4">
             <button
               v-for="(chapter, idx) in CAPABILITY_CHAPTERS"
@@ -125,7 +108,7 @@ function handleSelectChapter(idx: number): void {
                 :animate="{ opacity: 1, y: 0 }"
                 :exit="reduced ? { opacity: 1 } : { opacity: 0, y: -14 }"
                 :transition="{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }"
-                class="space-y-5"
+                class="flex flex-col gap-5"
               >
                 <div class="flex items-center gap-2.5">
                   <span

@@ -71,7 +71,7 @@ onBeforeUnmount(clearCopyTimer);
       class="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 will-change-transform"
     >
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-        <div class="lg:col-span-5 space-y-5">
+        <div class="lg:col-span-5 flex flex-col gap-5">
           <div class="yoao-home-eyebrow">SCRIPTABLE PLATFORM</div>
           <h2 class="yoao-home-heading m-0 text-[32px] md:text-[42px]">
             用终端与 Python

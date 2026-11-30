@@ -1,24 +1,24 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="P extends object">
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { ComponentType } from "react";
 import type { Root } from "react-dom/client";
 
 const props = defineProps<{
-  loader: () => Promise<{ default: ComponentType<Record<string, unknown>> }>;
-  componentProps?: Record<string, unknown>;
+  loader: () => Promise<{ default: ComponentType<P> }>;
+  componentProps: P;
   minHeightClass?: string;
 }>();
 
 const containerRef = ref<HTMLElement | null>(null);
 
 let root: Root | null = null;
-let loadedComponent: ComponentType<Record<string, unknown>> | null = null;
+let loadedComponent: ComponentType<P> | null = null;
 let createElementFn: typeof import("react").createElement | null = null;
 let disposed = false;
 
 function renderReactTree(): void {
   if (!root || !loadedComponent || !createElementFn) return;
-  root.render(createElementFn(loadedComponent, props.componentProps ?? {}));
+  root.render(createElementFn(loadedComponent, props.componentProps));
 }
 
 onMounted(async () => {

@@ -18,7 +18,7 @@ const { y, opacity } = useSectionScrub(sectionRef, { travelY: 18, opacityFrom: 0
       class="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 will-change-transform"
     >
       <div class="flex flex-wrap items-end justify-between gap-4 mb-10">
-        <div class="space-y-3">
+        <div class="flex flex-col gap-3">
           <div class="yoao-home-eyebrow">DOCUMENTATION INDEX</div>
           <h2 class="yoao-home-heading m-0 text-[32px] md:text-[42px]">
             按职责直接进入文档。
@@ -36,7 +36,7 @@ const { y, opacity } = useSectionScrub(sectionRef, { travelY: 18, opacityFrom: 0
           :href="withBase(pillar.href)"
           class="group yoao-home-card flex flex-col justify-between gap-6 p-6 no-underline transition-colors hover:bg-home-elevated"
         >
-          <div class="space-y-2.5">
+          <div class="flex flex-col gap-2.5">
             <div class="flex items-center justify-between">
               <span class="yoao-home-mono text-[11px] text-home-ink-4">
                 {{ pillar.index }}
@@ -62,7 +62,7 @@ const { y, opacity } = useSectionScrub(sectionRef, { travelY: 18, opacityFrom: 0
       </div>
 
       <div class="mt-28 flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div class="space-y-1.5">
+        <div class="flex flex-col gap-1.5">
           <div class="yoao-home-heading text-[24px] md:text-[28px]">
             用 Docker Compose 在私有环境启动 YOAO。
           </div>

@@ -20,7 +20,7 @@ const { y, opacity } = useSectionScrub(sectionRef, {
       class="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 will-change-transform"
     >
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end mb-12">
-        <div class="lg:col-span-7 space-y-3">
+        <div class="lg:col-span-7 flex flex-col gap-3">
           <div class="yoao-home-eyebrow">EXTENSIBLE PROTOCOL LEDGER</div>
           <h2 class="yoao-home-heading m-0 text-[32px] md:text-[42px]">
             三仓库解耦，
@@ -87,7 +87,7 @@ const { y, opacity } = useSectionScrub(sectionRef, {
           v-for="repo in REPO_BOUNDARIES"
           :key="repo.name"
           :href="withBase(repo.href)"
-          class="yoao-home-card block px-5 py-4 space-y-1.5 no-underline transition-colors hover:bg-home-elevated"
+          class="yoao-home-card flex flex-col gap-1.5 px-5 py-4 no-underline transition-colors hover:bg-home-elevated"
         >
           <div class="flex items-center justify-between">
             <span class="yoao-home-mono text-[13px] text-home-ink-1">
