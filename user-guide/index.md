@@ -62,6 +62,7 @@ last_reviewed: 2026-10-26
   <DocLinkCard title="超级管理员" desc="治理存储位置与站点 Agent、管理用户、注册模型服务并查看系统状态" href="/user-guide/superadmin/" />
   <DocLinkCard title="观察者 Viewer" desc="查看平台公开内容，需要升级权限后参与标注" href="/user-guide/concepts" />
 </div>
+
 ### 设置与支持
 
 需要查概念、快捷键或账号设置时：

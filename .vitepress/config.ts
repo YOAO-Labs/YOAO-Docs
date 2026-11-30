@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { rewrites, srcExclude } from "./content.mjs";
+import { cjkEmphasisPlugin } from "./markdown/cjk-emphasis";
 import { apiAndSdkSidebar } from "./navigation/api";
 import { devSidebar } from "./navigation/dev";
 import { nav } from "./navigation/nav";
@@ -35,6 +36,11 @@ export default withMermaid(
     lastUpdated: true,
     rewrites,
     srcExclude,
+    markdown: {
+      config(md) {
+        cjkEmphasisPlugin(md);
+      },
+    },
     head: [
       ["link", { rel: "icon", type: "image/svg+xml", href: "/ai-annotation-platform-icon.svg" }],
     ],

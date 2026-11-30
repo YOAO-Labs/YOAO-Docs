@@ -9,8 +9,7 @@ html,
 
 .docs-reading-page {
   --vp-sidebar-width: 216px;
-  --docs-reading-width: 820px;
-  --docs-hub-width: 1080px;
+  --docs-content-width: 900px;
   --docs-radius-sm: var(--yoao-radius-sm);
   --docs-radius: var(--yoao-radius);
   font-feature-settings:
@@ -25,17 +24,26 @@ html,
 .docs-reading-page .VPDoc .aside {
   display: none !important;
 }
-.docs-reading-page .VPDoc .content {
-  min-width: 0;
-  padding: 0 0 64px;
-}
-.docs-reading-page .VPDoc .content-container,
-.docs-reading-page .VPDoc.has-sidebar.has-aside .content-container {
-  max-width: var(--docs-reading-width);
+.Layout.docs-reading-page .VPDoc .container,
+.Layout.docs-reading-page .VPDoc:not(.has-sidebar) .container {
+  width: 100%;
+  max-width: var(--docs-content-width);
   margin: 0 auto;
 }
-.docs-reading-page.docs-hub-page .VPDoc .content-container {
-  max-width: var(--docs-hub-width);
+.Layout.docs-reading-page .VPDoc .content,
+.Layout.docs-reading-page .VPDoc:not(.has-sidebar) .content {
+  width: 100%;
+  min-width: 0;
+  max-width: var(--docs-content-width);
+  margin: 0 auto;
+  padding: 0 0 64px;
+}
+.Layout.docs-reading-page .VPDoc .content-container,
+.Layout.docs-reading-page .VPDoc.has-aside .content-container,
+.Layout.docs-reading-page .VPDoc.has-sidebar.has-aside .content-container {
+  width: 100%;
+  max-width: var(--docs-content-width);
+  margin: 0 auto;
 }
 
 .doc-section {
@@ -153,8 +161,22 @@ html,
 }
 
 .docs-reading-page .vp-doc {
+  color: var(--yoao-fg-body);
   font-size: 15.5px;
   line-height: 1.78;
+}
+.docs-reading-page .vp-doc strong,
+.docs-reading-page .vp-doc b {
+  color: var(--yoao-fg);
+  font-weight: 600;
+}
+.docs-reading-page .vp-doc :not(pre) > code {
+  padding: 2px 6px;
+  border: 1px solid var(--yoao-code-inline-border);
+  border-radius: 5px;
+  background-color: var(--yoao-code-inline-bg);
+  color: var(--yoao-code-inline-fg);
+  font-size: 0.875em;
 }
 .docs-reading-page .vp-doc a:not(.header-anchor):not(.doc-link-card):not(.pager-link) {
   color: var(--yoao-fg);
@@ -178,7 +200,7 @@ html,
   margin: 0 0 18px;
   font-family: var(--docs-font-sans);
   font-size: 28px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.22;
   letter-spacing: -0.024em;
   color: var(--yoao-fg);
@@ -195,14 +217,19 @@ html,
   border-top: 1px solid var(--yoao-divider);
   font-family: var(--docs-font-sans);
   font-size: 21px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.35;
   letter-spacing: -0.02em;
+  color: var(--yoao-fg);
+}
+.docs-reading-page .vp-doc h3,
+.docs-reading-page .vp-doc h4 {
+  color: var(--yoao-fg);
+  font-weight: 600;
 }
 .docs-reading-page .vp-doc h3 {
   margin: 26px 0 12px;
   font-size: 17.5px;
-  font-weight: 500;
   line-height: 1.42;
   letter-spacing: -0.015em;
 }
@@ -221,6 +248,10 @@ html,
   margin: 24px 0;
   border: 1px solid var(--yoao-border);
   border-radius: var(--docs-radius);
+  color: var(--yoao-fg-body);
+}
+.docs-reading-page .vp-doc .custom-block-title {
+  color: var(--yoao-fg);
 }
 .docs-reading-page .vp-doc .custom-block p {
   font-size: 14px;
@@ -316,6 +347,7 @@ html,
 
 .docs-reading-page .vp-doc th {
   background: var(--yoao-surface-alt);
+  color: var(--yoao-fg);
   font-weight: 600;
 }
 .docs-reading-page .vp-doc th,
@@ -424,11 +456,6 @@ html.dark .doc-theme-images > p:first-child {
   gap: 12px;
   margin: 18px 0 28px;
 }
-.docs-reading-page.docs-hub-page .vp-doc h2 {
-  font-family: var(--docs-font-sans);
-  font-weight: 650;
-  letter-spacing: -0.02em;
-}
 
 @media (min-width: 768px) {
   .docs-reading-page .VPDoc {
@@ -462,12 +489,6 @@ html.dark .doc-theme-images > p:first-child {
   .docs-reading-page .VPFooter.has-sidebar {
     padding-left: var(--vp-sidebar-width) !important;
     padding-right: 0 !important;
-  }
-  .docs-reading-page .VPDoc .container {
-    max-width: var(--docs-reading-width);
-  }
-  .docs-reading-page.docs-hub-page .VPDoc .container {
-    max-width: var(--docs-hub-width);
   }
 }
 @media (min-width: 768px) and (max-width: 959px) {
@@ -573,7 +594,6 @@ html.dark .doc-theme-images > p:first-child {
   .docs-reading-page .VPSidebar .caret-icon,
   .docs-reading-page .VPSidebarItem .text,
   .docs-reading-page .VPSidebarItem.is-link > .item,
-  .docs-reading-page .VPDocAsideOutline .outline-marker,
   .docs-reading-page .vp-doc div[class*="language-"] > button.copy,
   .doc-link-card,
   .doc-link-card .dlc-arrow,

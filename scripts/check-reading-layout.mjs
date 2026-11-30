@@ -50,7 +50,7 @@ function inspect() {
       const article = document.querySelector('.vp-doc');
       const box = document.querySelector('.VPDoc .content-container');
       return {
-        ids: [...article.querySelectorAll('[id]')].map(e => e.id),
+        ids: [...article.querySelectorAll('[id]')].filter(e => !e.closest('svg')).map(e => e.id),
         h1: article.querySelectorAll('h1').length,
         overflow: document.documentElement.scrollWidth > innerWidth + 1,
         width: box.getBoundingClientRect().width,
@@ -120,8 +120,10 @@ try {
         }
         if (width === 1440) {
           assert.equal(state.sidebarWidth, 216, `${label}: sidebar width`);
-          assert(state.width >= (hub ? 900 : 730), `${label}: content too narrow (${state.width})`);
-          assert(state.width <= (hub ? 1081 : 821), `${label}: content too wide`);
+          assert(
+            Math.abs(state.width - 900) <= 1,
+            `${label}: expected unified 900px width, got ${state.width}`,
+          );
           if (route === "user-guide/") {
             assert(
               state.cards.length === 6 && state.cards.every((c) => c.bottom <= height),
