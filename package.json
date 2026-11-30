@@ -41,6 +41,9 @@
     "@radix-ui/colors": "^3.0.0",
     "@scalar/api-reference": "^1.25.0",
     "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^4.7.0",
     "@vueuse/core": "^15.1.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -48,9 +51,13 @@
     "cytoscape-cose-bilkent": "^4.1.0",
     "dayjs": "^1.11.20",
     "debug": "^4.4.3",
+    "lucide-react": "^1.84.0",
     "lucide-vue-next": "^1.0.0",
     "mermaid": "^11.14.0",
+    "motion": "^14.14.0",
     "motion-v": "^2.13.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "reka-ui": "^2.11.0",
     "svg-pan-zoom": "^3.6.2",
     "tailwind-merge": "^3.7.1",
@@ -59,5 +66,10 @@
     "vitepress": "^1.5.0",
     "vitepress-plugin-mermaid": "^2.0.17",
     "vue": "^3.5.0"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "^5.3.0",
+    "@fontsource-variable/geist-mono": "^5.3.0",
+    "@fontsource-variable/noto-sans-sc": "^5.3.1"
   }
 }

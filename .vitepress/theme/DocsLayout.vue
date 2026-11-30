@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { useData, withBase } from "vitepress";
 import DefaultTheme from "vitepress/theme";
 import BrandLogoMenu from "./components/BrandLogoMenu.vue";
+import DocOutlineDrawer from "./components/DocOutlineDrawer.vue";
 
 const { page, frontmatter } = useData();
 const { Layout } = DefaultTheme;
@@ -24,6 +25,9 @@ const types: Record<string, string> = {
 const reading = computed(
   () => (frontmatter.value.layout ?? "doc") === "doc" && !page.value.isNotFound,
 );
+const showOutlineDrawer = computed(
+  () => reading.value && frontmatter.value.aside !== false,
+);
 const domain = computed(() => page.value.relativePath.split("/")[0]);
 const label = computed(() => domains[domain.value]);
 const kind = computed(() =>
@@ -37,7 +41,7 @@ const kind = computed(() =>
   <Layout :class="{ 'docs-reading-page': reading }">
     <template #sidebar-nav-before>
       <a v-if="label" class="docs-domain" :href="withBase(`/${domain}/`)">
-        <span class="docs-domain-caption">文档 / DOCUMENTATION</span>
+        <span class="docs-domain-caption">DOCUMENTATION</span>
         <span>{{ label }}</span>
       </a>
     </template>
@@ -51,6 +55,7 @@ const kind = computed(() =>
       </nav>
     </template>
     <template #layout-bottom>
+      <DocOutlineDrawer v-if="showOutlineDrawer" />
       <BrandLogoMenu />
     </template>
   </Layout>

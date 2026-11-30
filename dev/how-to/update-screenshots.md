@@ -46,4 +46,4 @@ node scripts/check-orphan-images.mjs --strict
 pnpm build
 ```
 
-文件和引用检查不能代替本地预览；验证实际页面的媒体位置、可读性和播放。首页 Hero 现采用代码驱动的交互工作台模拟组件（`WorkbenchHeroDemo.vue`），首页实机证明区域（`ProductProof.vue`）继续引用 `public/home/**` 中的视频与封面。
+文件和引用检查不能代替本地预览；验证实际页面的媒体位置、可读性和播放。首页工作台与核心工作流演示采用 React + Motion 客户端模拟岛（`HomeHero.vue` 挂载 `sims/HeroWorkbenchSim.tsx`，`HomeCapabilities.vue` 挂载 `sims/CapabilitySimStage.tsx`），不依赖 `public/home/**` 静态视频。

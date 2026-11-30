@@ -48,7 +48,7 @@ function walk(dir, files = []) {
     } else if (entry.isFile() && entry.name.endsWith(".md")) {
       const file = path.join(dir, entry.name);
       const rel = relativeToDocs(file);
-      if (!entry.name.endsWith(".generated.md") && rel !== "README.md") files.push(file);
+      if (!entry.name.endsWith(".generated.md") && rel !== "README.md" && rel !== "DESIGN.md") files.push(file);
     }
   }
   return files;

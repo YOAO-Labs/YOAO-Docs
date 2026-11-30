@@ -52,8 +52,24 @@
   --color-info-soft: var(--yoao-info-soft);
   --color-info-border: var(--yoao-info-border);
 
+  --font-display: var(--docs-font-display);
   --font-sans: var(--docs-font-sans);
   --font-mono: var(--docs-font-mono);
+
+  --color-home-canvas: var(--yoao-home-canvas);
+  --color-home-surface: var(--yoao-home-surface);
+  --color-home-elevated: var(--yoao-home-elevated);
+  --color-home-subtle: var(--yoao-home-subtle);
+  --color-home-inverted: var(--yoao-home-inverted-bg);
+  --color-home-inverted-fg: var(--yoao-home-inverted-fg);
+  --color-home-ink-1: var(--yoao-home-ink-1);
+  --color-home-ink-2: var(--yoao-home-ink-2);
+  --color-home-ink-3: var(--yoao-home-ink-3);
+  --color-home-ink-4: var(--yoao-home-ink-4);
+  --color-home-hairline: var(--yoao-home-hairline);
+  --color-home-hairline-strong: var(--yoao-home-hairline-strong);
+  --color-home-signal: var(--yoao-home-signal);
+  --color-home-signal-soft: var(--yoao-home-signal-soft);
 }
 
 :where(.yoao-ui, .yoao-home, .yoao-demo, .yoao-playground),

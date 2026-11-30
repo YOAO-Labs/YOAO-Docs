@@ -21,7 +21,7 @@ const SKIP_ROOTS = new Set([
   "_yoao-source",
 ]);
 const SKIP_GENERATED = /\.generated\.md$/;
-const SKIP_PATHS = new Set(["index.md", "README.md"]);
+const SKIP_PATHS = new Set(["index.md", "README.md", "DESIGN.md"]);
 
 const thresholdArg = process.argv.find((a) => a.startsWith("--threshold="));
 const THRESHOLD_DAYS = thresholdArg ? parseInt(thresholdArg.split("=")[1], 10) : 180;

@@ -1,0 +1,116 @@
+<script setup lang="ts">
+import { ref } from "vue";
+import { withBase } from "vitepress";
+import { Motion } from "motion-v";
+import { ArrowRight } from "lucide-vue-next";
+import { HOME_STATS } from "./home-data";
+import { useWorkbenchStageReveal } from "./motion";
+import ReactIsland from "./ReactIsland.vue";
+
+const sectionRef = ref<HTMLElement | null>(null);
+
+const {
+  introOpacity,
+  introY,
+  introScale,
+  veilOpacity,
+  stageScale,
+  stageOpacity,
+  interactive,
+} = useWorkbenchStageReveal(sectionRef);
+
+const loadHeroSim = () => import("./sims/HeroWorkbenchSim");
+</script>
+
+<template>
+  <section id="intro" ref="sectionRef" class="relative min-h-[185svh] lg:min-h-[215svh]">
+    <div
+      class="sticky w-full overflow-hidden flex items-center justify-center"
+      :style="{
+        top: 'var(--vp-nav-height, 64px)',
+        height: 'calc(100svh - var(--vp-nav-height, 64px))',
+      }"
+    >
+      <Motion
+        data-workbench-stage
+        :inert="!interactive || undefined"
+        :style="{ scale: stageScale, opacity: stageOpacity }"
+        class="relative z-10 w-full max-w-[1440px] px-4 sm:px-6 lg:px-10 will-change-transform flex items-center justify-center"
+      >
+        <div
+          class="w-full"
+          :style="{
+            maxWidth: 'min(100%, calc((100svh - var(--vp-nav-height, 64px) - 52px) * 16 / 9))',
+          }"
+        >
+          <ReactIsland
+            :loader="loadHeroSim"
+            :component-props="{ interactive }"
+            min-height-class="aspect-[16/9] min-h-[420px]"
+          />
+        </div>
+      </Motion>
+
+      <Motion
+        aria-hidden="true"
+        data-hero-veil
+        :style="{ opacity: veilOpacity }"
+        class="yoao-home-veil pointer-events-none absolute inset-0 z-20 will-change-[opacity]"
+      />
+
+      <Motion
+        data-hero-intro
+        :inert="interactive || undefined"
+        :style="{
+          opacity: introOpacity,
+          y: introY,
+          scale: introScale,
+        }"
+        :class="[
+          'absolute inset-0 z-30 flex flex-col justify-center will-change-transform',
+          interactive ? 'pointer-events-none' : 'pointer-events-auto',
+        ]"
+      >
+        <div class="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-10">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-end">
+            <div class="lg:col-span-7 flex flex-col gap-5">
+              <div class="yoao-home-eyebrow">YOAO · YOU ONLY ANNOTATE ONCE</div>
+              <h1 class="yoao-home-display text-[42px] sm:text-[56px] lg:text-[64px]">
+                多模态标注，
+                <br />
+                一次确认为止。
+              </h1>
+            </div>
+
+            <div class="lg:col-span-5 flex flex-col gap-6 lg:pb-1.5">
+              <p
+                class="text-[16px] leading-[1.68]"
+                :style="{ color: 'var(--yoao-home-ink-2)' }"
+              >
+                开源可自托管的 AI 辅助标注与在线学习平台。覆盖图像、视频与 3D 点云工作台，内置
+                <span class="yoao-home-mono" :style="{ color: 'var(--yoao-home-ink-1)' }">
+                  {{ HOME_STATS.apiRoutes }}
+                </span>
+                条路由与
+                <span class="yoao-home-mono" :style="{ color: 'var(--yoao-home-ink-1)' }">
+                  {{ HOME_STATS.extensionPoints }}
+                </span>
+                大扩展协议。
+              </p>
+
+              <div class="flex flex-wrap items-center gap-3">
+                <a :href="withBase('/user-guide/getting-started')" class="yoao-home-btn-primary">
+                  <span>阅读文档</span>
+                  <ArrowRight :size="14" />
+                </a>
+                <a :href="withBase('/sdk/quickstart')" class="yoao-home-btn-ghost">
+                  <span>CLI 与 SDK</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Motion>
+    </div>
+  </section>
+</template>

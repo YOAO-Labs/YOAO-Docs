@@ -50,7 +50,7 @@ function inspect() {
       const article = document.querySelector('.vp-doc');
       const box = document.querySelector('.VPDoc .content-container');
       return {
-        ids: [...article.querySelectorAll('[id]')].map(e => e.id),
+        ids: [...article.querySelectorAll('[id]')].filter(e => !e.closest('svg')).map(e => e.id),
         h1: article.querySelectorAll('h1').length,
         overflow: document.documentElement.scrollWidth > innerWidth + 1,
         width: box.getBoundingClientRect().width,
@@ -59,7 +59,11 @@ function inspect() {
         context: document.querySelector('.doc-section')?.textContent.trim(),
         contextHref: document.querySelector('.doc-section a')?.getAttribute('href'),
         kind: document.querySelector('.doc-kind')?.textContent.trim(),
-        aside: !!document.querySelector('.VPDoc .aside'),
+        asideVisible: (() => {
+          const el = document.querySelector('.VPDoc .aside');
+          return !!el && getComputedStyle(el).display !== 'none';
+        })(),
+        outlineToggle: !!document.querySelector('[data-doc-outline-toggle]'),
         firstCard: article.querySelector('.doc-link-card')?.getBoundingClientRect().top,
         cards: [...article.querySelectorAll('.doc-link-card')].slice(0, 6).map(e => ({
           bottom: e.getBoundingClientRect().bottom,
@@ -105,8 +109,9 @@ try {
         assert(state.context, `${label}: missing domain context`);
         assert(state.contextHref?.startsWith(base.pathname), `${label}: wrong base prefix`);
         assert(state.active, `${label}: missing active sidebar branch`);
+        assert(!state.asideVisible, `${label}: outline column must not be permanently visible`);
         if (hub) {
-          assert(!state.aside, `${label}: hub should not reserve an outline column`);
+          assert(!state.outlineToggle, `${label}: hub should not show outline drawer toggle`);
           if (state.firstCard != null)
             assert(state.firstCard < height, `${label}: no task in first viewport`);
           for (const card of state.cards) {
@@ -114,9 +119,11 @@ try {
           }
         }
         if (width === 1440) {
-          assert.equal(state.sidebarWidth, 256, `${label}: sidebar width`);
-          assert(state.width >= (hub ? 900 : 730), `${label}: content too narrow (${state.width})`);
-          assert(state.width <= (hub ? 1041 : 761), `${label}: content too wide`);
+          assert.equal(state.sidebarWidth, 216, `${label}: sidebar width`);
+          assert(
+            Math.abs(state.width - 900) <= 1,
+            `${label}: expected unified 900px width, got ${state.width}`,
+          );
           if (route === "user-guide/") {
             assert(
               state.cards.length === 6 && state.cards.every((c) => c.bottom <= height),
