@@ -18,7 +18,7 @@ Web 应用采用 Tailwind CSS 搭配本地维护的 shadcn/ui 原语。运行时
 
 ## 主题令牌（Theme Tokens）
 
-`shadcn.css` 是中性表面、文本颜色、边框、圆角、焦点环以及画布专用主题变量的唯一事实源（Single Source of Truth）。
+产品和文档站共享明暗配色规则，不共享样式表。亮色页面为 `#fafafa`、表面为白色、主墨为 `#171717`；暗色页面为 `#08090a`、表面为 `#0f1011`、主墨为白色。产品组件通过 `shadcn.css` 的角色令牌读取这些颜色，不直接引用文档站 CSS。
 
 | 用途           | 变量令牌 / Tailwind 类名                                                |
 | -------------- | ----------------------------------------------------------------------- |
@@ -26,16 +26,19 @@ Web 应用采用 Tailwind CSS 搭配本地维护的 shadcn/ui 原语。运行时
 | 卡片表面       | `--sc-card` / `bg-card`                                                 |
 | 浮层表面       | `--sc-popover` / `bg-popover`                                           |
 | 主文本         | `--sc-foreground` / `text-foreground`                                   |
-| 次级文本       | `--sc-muted-foreground` / `text-muted-foreground`                       |
+| 正文、次要操作、提示 | `text-body`、`text-secondary-foreground`、`text-muted-foreground` |
 | 弱化背景表面   | `--sc-muted` / `bg-muted`                                               |
 | 细分隔边框     | `--sc-border` / `border-border`                                         |
 | 主操作按钮     | `--sc-primary` / `bg-primary text-primary-foreground`                   |
-| 品牌强调色     | `--sc-brand` / `text-brand bg-brand`                                    |
+| 主操作悬停     | `--sc-primary-hover` / `hover:bg-primary-hover`                         |
+| 当前项／悬停底 | `bg-selected` / `bg-accent`；选中项另用勾、短线或明确标签识别            |
+| 正文链接       | `text-foreground underline`；静止时也能识别，不只在悬停时加下划线        |
+| 键盘焦点       | `--sc-ring`；与边缘间隔 2px 的 2px 主墨轮廓，与选中和校验状态独立       |
 | 危险/错误状态  | `--sc-status-danger` / `text-status-danger bg-status-danger-soft`       |
-| 警告/进行中    | `--sc-status-caution` / `text-status-caution bg-status-caution-soft`    |
+| 警告／需关注   | `--sc-status-caution` / `text-status-caution bg-status-caution-soft`    |
 | 成功/完成状态  | `--sc-status-positive` / `text-status-positive bg-status-positive-soft` |
 | 信息/AI 状态   | `--sc-status-info` / `text-status-info bg-status-info-soft`             |
-| 辅助信息/计数  | `--sc-status-info-alt` / `text-status-info-alt bg-status-info-alt-soft` |
+| 一般信息提示   | `--sc-status-info-alt` / `text-status-info-alt bg-status-info-alt-soft` |
 | 搜索命中高亮   | `--sc-mark` / `bg-mark text-mark-foreground`                            |
 | 工作台：图像   | `--sc-stage-image` / `text-stage-image bg-stage-image-soft`             |
 | 工作台：视频   | `--sc-stage-video` / `text-stage-video bg-stage-video-soft`             |
@@ -48,15 +51,15 @@ Web 应用的暗色模式由 `<html data-theme="dark">` 驱动。`shadcn.css` �
 
 ## 语义色彩（Semantic Color）
 
-中性界面元素应保持中性克制，仅在表达明确业务语义时使用彩色令牌：
+主操作采用黑白反转，同一操作区只突出一个下一步。常规导航、筛选、计数和 AI 页里的通用操作保持中性；颜色表达业务状态时，也提供文字、图形或图标。数据色独立：曲线用 `chart-*`，工作台画布上的选择高亮用 `--sc-canvas-selection`，不随按钮或焦点环改色。
 
 | 业务语义        | 基础色相  | 语义工具类组合                                 |
 | --------------- | --------- | ---------------------------------------------- |
 | 失败 / 破坏性   | `rose`    | `bg-status-danger-soft text-status-danger`     |
-| 进行中 / 警告   | `amber`   | `bg-status-caution-soft text-status-caution`   |
-| 成功 / 已完成   | `emerald` | `bg-status-positive-soft text-status-positive` |
+| 警告／需关注    | 琥珀      | `bg-status-caution-soft text-status-caution`   |
+| 成功／健康运行  | 信号绿（亮 `#297a3a`，暗 `#27a644`） | `bg-status-positive-soft text-status-positive` |
 | AI / 模型推理   | `violet`  | `bg-status-info-soft text-status-info`         |
-| 一般信息 / 计数 | `sky`     | `bg-status-info-alt-soft text-status-info-alt` |
+| 一般信息提示    | `sky`     | `bg-status-info-alt-soft text-status-info-alt` |
 
 - **状态徽标（Status Chips）**：统一使用语义浅色背景（`*-soft`）搭配同名状态文字色，需要快速扫视提示时可加一个小号 `bg-current` 圆点。严禁手写成对的裸色相类（如 `text-rose-600 dark:text-rose-400`），应直接消费读取 `shadcn.css` 的状态工具类。
 - **搜索高亮与模态标识**：列表面板中的搜索命中文本使用 `bg-mark text-mark-foreground`（暖色实心底配深色字），保证亮暗主题下均清晰可读。模态标识色（`image` / `video` / `threed`）独立于状态色，仅在混合多模态视图（如快捷键面板的“全部类型”筛选）中区分命令所属的工作台，切勿将其复用于任务状态。
