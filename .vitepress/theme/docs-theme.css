@@ -364,6 +364,46 @@ html,
   line-height: 1.4;
 }
 
+.docs-reading-page .vp-doc .doc-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  margin: 20px 0;
+  border: 1px solid var(--yoao-border);
+  border-radius: var(--docs-radius);
+  background-color: var(--yoao-surface);
+  scroll-behavior: smooth;
+}
+.docs-reading-page .vp-doc details > .doc-table-wrap {
+  width: auto;
+  margin-left: 16px;
+  margin-right: 16px;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.docs-reading-page .vp-doc .doc-table-wrap > table {
+  display: table;
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: visible;
+  font-size: 14px;
+  background: transparent;
+}
+
+.docs-reading-page .vp-doc .doc-table-wrap tr {
+  background-color: var(--yoao-surface);
+}
+.docs-reading-page .vp-doc .doc-table-wrap tr:nth-child(2n) {
+  background-color: var(--yoao-surface-alt);
+}
+
 .docs-reading-page .vp-doc th {
   background: var(--yoao-surface-alt);
   color: var(--yoao-fg);
@@ -374,50 +414,33 @@ html,
   padding: 10px 14px;
   line-height: 1.7;
 }
-
-.docs-reading-page .vp-doc table {
-  display: block;
-  max-width: 100%;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  border-collapse: separate;
-  border-spacing: 0;
-  margin: 20px 0;
-  font-size: 14px;
-  border: 1px solid var(--yoao-border);
-  border-radius: var(--docs-radius);
-  scroll-behavior: smooth;
-  background-image:
-    linear-gradient(to right, var(--yoao-surface) 30%, transparent),
-    linear-gradient(to left, var(--yoao-surface) 30%, transparent),
-    radial-gradient(farthest-side at 0 50%, var(--yoao-scroll-shadow), transparent),
-    radial-gradient(farthest-side at 100% 50%, var(--yoao-scroll-shadow), transparent);
-  background-position:
-    0 0,
-    100% 0,
-    0 0,
-    100% 0;
-  background-repeat: no-repeat;
-  background-color: var(--yoao-surface);
-  background-size:
-    36px 100%,
-    36px 100%,
-    14px 100%,
-    14px 100%;
-  background-attachment: local, local, scroll, scroll;
+.docs-reading-page .vp-doc .doc-table-wrap th,
+.docs-reading-page .vp-doc .doc-table-wrap td {
+  border: 0;
+  border-right: 1px solid var(--yoao-divider);
+  border-bottom: 1px solid var(--yoao-divider);
+}
+.docs-reading-page .vp-doc .doc-table-wrap th:last-child,
+.docs-reading-page .vp-doc .doc-table-wrap td:last-child {
+  border-right: 0;
+}
+.docs-reading-page .vp-doc .doc-table-wrap tbody tr:last-child > td,
+.docs-reading-page .vp-doc .doc-table-wrap tbody tr:last-child > th,
+.docs-reading-page .vp-doc .doc-table-wrap thead:last-child tr:last-child > th {
+  border-bottom: 0;
 }
 
-.docs-reading-page .vp-doc table::-webkit-scrollbar {
+.docs-reading-page .vp-doc .doc-table-wrap::-webkit-scrollbar {
   height: 6px;
 }
-.docs-reading-page .vp-doc table::-webkit-scrollbar-track {
+.docs-reading-page .vp-doc .doc-table-wrap::-webkit-scrollbar-track {
   background: transparent;
 }
-.docs-reading-page .vp-doc table::-webkit-scrollbar-thumb {
+.docs-reading-page .vp-doc .doc-table-wrap::-webkit-scrollbar-thumb {
   background: var(--yoao-divider);
   border-radius: 9999px;
 }
-.docs-reading-page .vp-doc table::-webkit-scrollbar-thumb:hover {
+.docs-reading-page .vp-doc .doc-table-wrap::-webkit-scrollbar-thumb:hover {
   background: var(--yoao-border-strong);
 }
 
@@ -591,6 +614,7 @@ html.dark .doc-theme-images > p:first-child {
 .doc-section a:focus-visible,
 .docs-domain:focus-visible,
 .vp-doc summary:focus-visible,
+.vp-doc .doc-table-wrap:focus-visible,
 .vp-doc a:focus-visible,
 .VPSidebarItem .link:focus-visible,
 .doc-link-card:focus-visible,

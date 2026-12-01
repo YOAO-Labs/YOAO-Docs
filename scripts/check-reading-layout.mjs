@@ -56,6 +56,13 @@ function inspect() {
         width: box.getBoundingClientRect().width,
         sidebarWidth: document.querySelector('.VPSidebar').getBoundingClientRect().width,
         active: !!document.querySelector('.VPSidebarItem.is-active:not(.collapsed)'),
+        expandedInactiveGroups: [...document.querySelectorAll('section.VPSidebarItem')]
+          .filter(
+            el =>
+              !el.classList.contains('has-active') &&
+              (!el.classList.contains('collapsible') || !el.classList.contains('collapsed'))
+          )
+          .map(el => el.querySelector(':scope > .item .text')?.textContent?.trim()),
         context: document.querySelector('.doc-section')?.textContent.trim(),
         contextHref: document.querySelector('.doc-section a')?.getAttribute('href'),
         kind: document.querySelector('.doc-kind')?.textContent.trim(),
@@ -69,7 +76,19 @@ function inspect() {
           bottom: e.getBoundingClientRect().bottom,
           width: e.getBoundingClientRect().width,
           href: e.getAttribute('href')
-        }))
+        })),
+        tableGaps: [...article.querySelectorAll('table')].map(t => {
+          const wrap = t.parentElement?.classList.contains('doc-table-wrap') ? t.parentElement : null;
+          const tr = t.querySelector('tr');
+          const clientWidth = wrap ? wrap.clientWidth : t.clientWidth;
+          const rowWidth = tr ? tr.getBoundingClientRect().width : clientWidth;
+          return {
+            wrapped: !!wrap,
+            clientWidth,
+            rowWidth: Math.round(rowWidth),
+            gap: Math.round(clientWidth - rowWidth)
+          };
+        }).filter(item => !item.wrapped || item.gap > 1)
       };
     })()`,
   ).result;
@@ -106,9 +125,15 @@ try {
         const state = inspect();
         const label = `${route} ${width}px ${dark ? "dark" : "light"}`;
         assert(!state.overflow, `${label}: page overflows`);
+        assert.deepEqual(state.tableGaps, [], `${label}: unwrapped or under-filled tables`);
         assert(state.context, `${label}: missing domain context`);
         assert(state.contextHref?.startsWith(base.pathname), `${label}: wrong base prefix`);
         assert(state.active, `${label}: missing active sidebar branch`);
+        assert.deepEqual(
+          state.expandedInactiveGroups,
+          [],
+          `${label}: non-active sidebar groups must start collapsed`,
+        );
         assert(!state.asideVisible, `${label}: outline column must not be permanently visible`);
         if (hub) {
           assert(!state.outlineToggle, `${label}: hub should not show outline drawer toggle`);

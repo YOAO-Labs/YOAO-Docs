@@ -3,6 +3,7 @@ import type { DefaultTheme } from "vitepress";
 export const opsSidebar: DefaultTheme.SidebarItem[] = [
   {
     text: "部署环境",
+    collapsed: true,
     items: [
       { text: "概览", link: "/ops/" },
       { text: "选择部署方式", link: "/ops/deploy/" },

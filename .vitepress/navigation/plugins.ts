@@ -3,6 +3,7 @@ import type { DefaultTheme } from "vitepress";
 export const pluginsSidebar: DefaultTheme.SidebarItem[] = [
   {
     text: "插件生态",
+    collapsed: true,
     items: [
       { text: "概览", link: "/plugins/" },
       { text: "官方插件目录", link: "/plugins/official/" },
@@ -10,7 +11,7 @@ export const pluginsSidebar: DefaultTheme.SidebarItem[] = [
   },
   {
     text: "官方推理插件",
-    collapsed: false,
+    collapsed: true,
     items: [
       { text: "Ultralytics YOLO", link: "/plugins/official/inference/yolo" },
       { text: "Grounded-SAM2", link: "/plugins/official/inference/grounded-sam2" },
@@ -22,7 +23,7 @@ export const pluginsSidebar: DefaultTheme.SidebarItem[] = [
   },
   {
     text: "官方训练器插件",
-    collapsed: false,
+    collapsed: true,
     items: [
       { text: "Ultralytics", link: "/plugins/official/trainer/ultralytics" },
       { text: "LibreYOLO", link: "/plugins/official/trainer/libreyolo" },
@@ -30,7 +31,7 @@ export const pluginsSidebar: DefaultTheme.SidebarItem[] = [
   },
   {
     text: "官方通知与格式插件",
-    collapsed: false,
+    collapsed: true,
     items: [
       { text: "飞书私信通知渠道", link: "/plugins/official/notification-channel/feishu-dm" },
       { text: "LabelMe JSON 格式适配", link: "/plugins/official/format-adapter/labelme-json" },
@@ -38,7 +39,7 @@ export const pluginsSidebar: DefaultTheme.SidebarItem[] = [
   },
   {
     text: "安装与运行管理",
-    collapsed: false,
+    collapsed: true,
     items: [
       { text: "安装与管理概览", link: "/plugins/manage/" },
       { text: "安装官方与自定义推理插件", link: "/plugins/manage/inference-install" },
@@ -48,7 +49,7 @@ export const pluginsSidebar: DefaultTheme.SidebarItem[] = [
   },
   {
     text: "插件开发 SDK（Plugin-SDK）",
-    collapsed: false,
+    collapsed: true,
     items: [
       { text: "Plugin-SDK 概览", link: "/plugins/sdk/" },
       { text: "Python SDK 参考", link: "/plugins/sdk/python" },
@@ -60,7 +61,7 @@ export const pluginsSidebar: DefaultTheme.SidebarItem[] = [
   },
   {
     text: "扩展协议规范",
-    collapsed: false,
+    collapsed: true,
     items: [
       { text: "协议概览", link: "/plugins/protocols/" },
       { text: "Extension Manifest v1", link: "/plugins/protocols/extension-manifest" },

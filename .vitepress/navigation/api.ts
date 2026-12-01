@@ -4,6 +4,7 @@ import { sdkSidebarGroup } from "./sdk";
 export const apiSidebar: DefaultTheme.SidebarItem[] = [
   {
     text: "开始接入",
+    collapsed: true,
     items: [
       { text: "API 总览", link: "/api/" },
       { text: "认证", link: "/api/guides/auth" },

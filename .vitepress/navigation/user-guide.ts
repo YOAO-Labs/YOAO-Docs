@@ -3,6 +3,7 @@ import type { DefaultTheme } from "vitepress";
 export const userGuideSidebar: DefaultTheme.SidebarItem[] = [
   {
     text: "开始使用",
+    collapsed: true,
     items: [
       { text: "概述", link: "/user-guide/" },
       { text: "平台概念与术语", link: "/user-guide/concepts" },
@@ -12,12 +13,12 @@ export const userGuideSidebar: DefaultTheme.SidebarItem[] = [
   },
   {
     text: "数据集与存储",
-    collapsed: false,
+    collapsed: true,
     items: [
       { text: "数据集与存储总览", link: "/user-guide/datasets/" },
       {
         text: "数据集与来源管理",
-        collapsed: false,
+        collapsed: true,
         items: [
           { text: "导入图像与托管数据", link: "/user-guide/datasets/import-images" },
           { text: "数据来源与增量同步", link: "/user-guide/datasets/sources" },
@@ -30,7 +31,7 @@ export const userGuideSidebar: DefaultTheme.SidebarItem[] = [
       },
       {
         text: "存储管理与运维",
-        collapsed: false,
+        collapsed: true,
         items: [
           { text: "存储位置与连接器", link: "/user-guide/datasets/storage-connections" },
           { text: "跨网络站点与 Agent", link: "/user-guide/datasets/site-agents" },
@@ -115,7 +116,7 @@ export const userGuideSidebar: DefaultTheme.SidebarItem[] = [
   },
   {
     text: "在线学习",
-    collapsed: false,
+    collapsed: true,
     items: [
       { text: "在线学习总览", link: "/user-guide/online-learning/" },
       { text: "完成第一轮与第二轮", link: "/user-guide/online-learning/quick-start" },

@@ -3,6 +3,7 @@ import type { DefaultTheme } from "vitepress";
 export const devSidebar: DefaultTheme.SidebarItem[] = [
     {
       text: "开始开发",
+      collapsed: true,
       items: [
         { text: "概览", link: "/dev/" },
         { text: "本地开发", link: "/dev/tutorials/local-dev" },

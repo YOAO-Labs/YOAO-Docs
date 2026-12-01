@@ -7,6 +7,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { rewrites, srcExclude } from "./content.mjs";
 import { cjkEmphasisPlugin } from "./markdown/cjk-emphasis";
+import { tableWrapperPlugin } from "./markdown/table-wrapper";
 import { apiAndSdkSidebar } from "./navigation/api";
 import { devSidebar } from "./navigation/dev";
 import { nav } from "./navigation/nav";
@@ -39,6 +40,7 @@ export default withMermaid(
     markdown: {
       config(md) {
         cjkEmphasisPlugin(md);
+        tableWrapperPlugin(md);
       },
     },
     head: [
