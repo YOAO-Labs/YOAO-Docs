@@ -39,7 +39,7 @@ last_reviewed: 2026-11-23
 
 - LAN 内嵌、LAN 远程 issuer 和工作树的普通 API／worker 均使用真实受限 LOGIN，只获固定 owner 能力和公开投影。迁移、DDL、维护、归档与回收各用自己的身份。验收私表、列、分区、物化视图、外表和序列时也检查有效所有权、PUBLIC 与成员关系。
 - 已登记自定义 S3／SFTP 的连接器密钥和物理 I/O 归 Source。普通调用方使用窄 token 与已保存的位置、版本或回执；Source 不可用时不改读另一凭据、当前绑定或内建存储。[Source 部署](/ops/deploy/docker-compose#source-registered-io)列出授权和暂存配置。
-- [M2b 原运行账本](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs/plans/evidence/1795366269_platform-pluginization/full-m2b-run-ledger.md)记录隔离冷启的真实业务、三类普通角色、新装与恢复、独立服务及自定义存储验收。不是日常迁移、生产放行或 GPU 容量证明。当前复验入口见[模块边界定向验收](/dev/testing#module-boundary-acceptance)。
+- [M2b 原运行账本](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs/plans/evidence/1795366269_platform-pluginization/full-m2b-run-ledger.md)记录隔离冷启的真实业务、三类普通角色、新装与恢复、独立服务及自定义存储验收。不是日常迁移、生产放行或 GPU 容量证明。当前复验入口见[模块边界定向验收](/dev/testing#module-boundary-acceptance)。
 - 复验须用新隔离环境走通登录、建项目、导入、预标注、标注、审核和持久通知恢复。分别冷启选定的独立服务，核对拒绝、重启和持久回执；未知确认先查原账本，不能当作回滚后重发。
 
 ## 插件与 SDK
@@ -56,11 +56,11 @@ last_reviewed: 2026-11-23
 
 ### 通用推理插件准入与限定验收 {#inference-plugin-admission}
 
-已有 HTTP 服务走[直连](/plugins/protocols/http-from-scratch#direct-registration)，平台管理的插件走[安装](/plugins/manage/inference-install)。安装、服务池启用、项目绑定、模型发布和物理设备资格分别验证。manifest、`/setup` 和实际资格必须对应同一部署；健康探测不证明 GPU、真实权重或业务预测通过。[历次准入范围](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L315)只适用于对应候选。
+已有 HTTP 服务走[直连](/plugins/protocols/http-from-scratch#direct-registration)，平台管理的插件走[安装](/plugins/manage/inference-install)。安装、服务池启用、项目绑定、模型发布和物理设备资格分别验证。manifest、`/setup` 和实际资格必须对应同一部署；健康探测不证明 GPU、真实权重或业务预测通过。[历次准入范围](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L315)只适用于对应候选。
 
 ## 剩余工作台账
 
-[平台插件化计划](https://github.com/YOAO-Labs/ai-annotation-platform/blob/dev/docs/plans/1795366269_platform-pluginization.md)维护里程碑。M2b 已通过隔离装配；维护者日常主 checkout 完成了 [M2c 原地切换](https://github.com/YOAO-Labs/ai-annotation-platform/blob/3b0b311966494cd095e6f21f2bd66f8251bcf34f/docs/plans/evidence/1795366269_platform-pluginization/full-m2b-run-ledger.md#m2c)。该记录不代表生产迁移、Pages 发布或 GPU 资格。统一内置装配、非推理扩展和跨语言替换不能由一个已验收插件代替。
+[平台插件化计划](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/plans/1795366269_platform-pluginization.md)维护里程碑。M2b 已通过隔离装配；维护者日常主 checkout 完成了 [M2c 原地切换](https://github.com/YOAO-Labs/YOAO/blob/3b0b311966494cd095e6f21f2bd66f8251bcf34f/docs/plans/evidence/1795366269_platform-pluginization/full-m2b-run-ledger.md#m2c)。该记录不代表生产迁移、Pages 发布或 GPU 资格。统一内置装配、非推理扩展和跨语言替换不能由一个已验收插件代替。
 
 - **Assets、Learning、Insights**：继续收口原件和 I/O、训练版本与评估／发布、跨域分析投影。固定子能力或执行器已接入，不代表完整领域迁移。
 - **历史执行退役**：已支持的路径核对当前执行权；无法证明退役的旧作业继续拒绝项目删除或数据集解绑并保留输入。通用旧库排空、修复与对象存储灾难恢复未由本地试验放行。见[删除围栏](/api/guides/module-data#视频退役与删除围栏)和[协调恢复](/api/guides/inference-runtime#离线视频恢复-operator)。
@@ -78,33 +78,33 @@ last_reviewed: 2026-11-23
 
 ## 历史验收索引
 
-[拆分前的完整记录](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md)按固定提交保存原结果、失败、镜像和回执。下列入口保留旧深链，不是当前部署配方。
+[拆分前的完整记录](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md)按固定提交保存原结果、失败、镜像和回执。下列入口保留旧深链，不是当前部署配方。
 
-- <span id="identity-整模块独立装配" aria-hidden="true"></span>[Identity 整模块装配](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L696)
-- <span id="identity-内嵌运行权限" aria-hidden="true"></span>[Identity 内嵌运行权限](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L928)
-- <span id="identity-门控-e2e-夹具" aria-hidden="true"></span>[Identity E2E 夹具](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L971)
-- <span id="identity-截图夹具" aria-hidden="true"></span>[Identity 历史截图夹具](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L1001)
-- <span id="identity-历史角色审计" aria-hidden="true"></span>[Identity 历史角色审计](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L1028)
-- <span id="identity-运维账号选择" aria-hidden="true"></span>[Identity 运维账号选择](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L1058)
-- <span id="媒体种子-identity-边界" aria-hidden="true"></span>[媒体种子 Identity 边界](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L1089)
-- <span id="主种子账号与演示成员" aria-hidden="true"></span>[主种子账号与演示成员](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L1120)
-- <span id="workspace-组合运行与恢复验收" aria-hidden="true"></span>[Workspace 组合运行与恢复](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L756)
-- <span id="workspace-module-audit" aria-hidden="true"></span>[Workspace 整模块资格](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L772)
-- <span id="workspace-daily-adoption" aria-hidden="true"></span>[Workspace 旧拆分拓扑的本机采用](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L878)
-- <span id="workspace-default-private-storage" aria-hidden="true"></span>[Workspace 默认运行账号的存储围栏](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L1731)
-- <span id="workspace-媒体及截图种子" aria-hidden="true"></span>[Workspace 媒体及截图种子](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L1148)
-- <span id="workspace-开发点云种子" aria-hidden="true"></span>[Workspace 开发点云种子](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L1222)
-- <span id="workspace-冷运维导入验收" aria-hidden="true"></span>[Workspace 冷运维导入](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L1268)
-- <span id="指南素材命令与对象能力" aria-hidden="true"></span>[指南素材命令与对象能力](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L1626)
-- <span id="首个带状态的数据接口" aria-hidden="true"></span>[首个带状态的数据接口](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L1678)
-- <span id="独立连接器导入执行" aria-hidden="true"></span>[连接器导入执行](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L1899)
-- <span id="mask-内容字节服务" aria-hidden="true"></span>[Mask 内容字节服务](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L1963)
-- <span id="runtime-host-forwarding" aria-hidden="true"></span>[宿主机转发故障与观测证据](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L2272)
-- <span id="legacy-video-postgres-fence" aria-hidden="true"></span>[旧视频 PostgreSQL 围栏观察](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L612)
-- <span id="support-daily-and-jobs-facts" aria-hidden="true"></span>[Audit 日聚合与 Jobs 通知事实](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L2313)
-- <span id="notification-delivery-read-owner" aria-hidden="true"></span>[通知投递读取与当前授权](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L2405)
-- <span id="notification-publication-owner" aria-hidden="true"></span>[通知即时发布与模块组合](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L2870)
-- <span id="jobs-list-query-owner" aria-hidden="true"></span>[Jobs 列表查询](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L2441)
-- <span id="jobs-row-access" aria-hidden="true"></span>[Jobs 领域行访问与事务锁](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L2477)
-- <span id="jobs-lifecycle-queue" aria-hidden="true"></span>[Jobs 生命周期与旧队列交接](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L2549)
-- <span id="jobs-action-idempotency" aria-hidden="true"></span>[Jobs 动作幂等与点云读取](https://github.com/YOAO-Labs/ai-annotation-platform/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L2826)
+- <span id="identity-整模块独立装配" aria-hidden="true"></span>[Identity 整模块装配](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L696)
+- <span id="identity-内嵌运行权限" aria-hidden="true"></span>[Identity 内嵌运行权限](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L928)
+- <span id="identity-门控-e2e-夹具" aria-hidden="true"></span>[Identity E2E 夹具](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L971)
+- <span id="identity-截图夹具" aria-hidden="true"></span>[Identity 历史截图夹具](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L1001)
+- <span id="identity-历史角色审计" aria-hidden="true"></span>[Identity 历史角色审计](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L1028)
+- <span id="identity-运维账号选择" aria-hidden="true"></span>[Identity 运维账号选择](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L1058)
+- <span id="媒体种子-identity-边界" aria-hidden="true"></span>[媒体种子 Identity 边界](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L1089)
+- <span id="主种子账号与演示成员" aria-hidden="true"></span>[主种子账号与演示成员](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L1120)
+- <span id="workspace-组合运行与恢复验收" aria-hidden="true"></span>[Workspace 组合运行与恢复](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L756)
+- <span id="workspace-module-audit" aria-hidden="true"></span>[Workspace 整模块资格](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L772)
+- <span id="workspace-daily-adoption" aria-hidden="true"></span>[Workspace 旧拆分拓扑的本机采用](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L878)
+- <span id="workspace-default-private-storage" aria-hidden="true"></span>[Workspace 默认运行账号的存储围栏](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L1731)
+- <span id="workspace-媒体及截图种子" aria-hidden="true"></span>[Workspace 媒体及截图种子](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L1148)
+- <span id="workspace-开发点云种子" aria-hidden="true"></span>[Workspace 开发点云种子](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L1222)
+- <span id="workspace-冷运维导入验收" aria-hidden="true"></span>[Workspace 冷运维导入](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L1268)
+- <span id="指南素材命令与对象能力" aria-hidden="true"></span>[指南素材命令与对象能力](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L1626)
+- <span id="首个带状态的数据接口" aria-hidden="true"></span>[首个带状态的数据接口](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L1678)
+- <span id="独立连接器导入执行" aria-hidden="true"></span>[连接器导入执行](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L1899)
+- <span id="mask-内容字节服务" aria-hidden="true"></span>[Mask 内容字节服务](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L1963)
+- <span id="runtime-host-forwarding" aria-hidden="true"></span>[宿主机转发故障与观测证据](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L2272)
+- <span id="legacy-video-postgres-fence" aria-hidden="true"></span>[旧视频 PostgreSQL 围栏观察](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L612)
+- <span id="support-daily-and-jobs-facts" aria-hidden="true"></span>[Audit 日聚合与 Jobs 通知事实](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L2313)
+- <span id="notification-delivery-read-owner" aria-hidden="true"></span>[通知投递读取与当前授权](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L2405)
+- <span id="notification-publication-owner" aria-hidden="true"></span>[通知即时发布与模块组合](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L2870)
+- <span id="jobs-list-query-owner" aria-hidden="true"></span>[Jobs 列表查询](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L2441)
+- <span id="jobs-row-access" aria-hidden="true"></span>[Jobs 领域行访问与事务锁](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L2477)
+- <span id="jobs-lifecycle-queue" aria-hidden="true"></span>[Jobs 生命周期与旧队列交接](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L2549)
+- <span id="jobs-action-idempotency" aria-hidden="true"></span>[Jobs 动作幂等与点云读取](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/concepts/module-deployment.md?plain=1#L2826)
