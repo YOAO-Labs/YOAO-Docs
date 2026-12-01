@@ -3,33 +3,27 @@ title: 文件上传与数据集场景
 audience: [dev]
 type: how-to
 status: beta
-last_reviewed: 2026-10-27
+last_reviewed: 2026-12-01
 ---
 
 # 文件上传与数据集场景
 
-`client.files` 管理直接挂在项目任务上的文件上传，`client.scenes` 管理全局数据集目录中的场景与有序位姿。文件 task ID、dataset ID 和 scene ID 是不同身份；这组文件接口不等同于 `client.datasets.upload_files()` 的数据集素材上传。
+`client.files` 管理直接挂在项目任务上的文件上传，`client.scenes` 管理全局数据集目录中的场景与有序位姿。文件 task ID、dataset ID、scene ID 互不相同，且与 `client.datasets.upload_files()` 不是同一套上传路径。
 
-## 分步上传任务文件
+## 任务文件三步上传与下载
 
-上传初始化、上传字节、确认完成是三个独立阶段。保存初始化返回的 task_id；任何阶段结果不确定时先核对原任务和存储状态，不要重新创建占位任务。初始化和完成要求项目负责人或超级管理员；平台项目管理员不能操作他人负责的项目。
+初始化、上传字节、确认完成三阶段分离（要求项目负责人或超管；失败不建占位任务或签发 URL）：
 
 ```python
 from yoao import Client, FileUploadInitRequest
 
-PROJECT_ID = "<project-uuid>"
-
 with Client() as client:
     upload = client.files.upload_init(FileUploadInitRequest(
-        project_id=PROJECT_ID, file_name="frame.jpg", content_type="image/jpeg",
+        project_id="<project-uuid>", file_name="frame.jpg", content_type="image/jpeg",
     ))
-    print(upload.task_id)
     client.files.upload_content(upload, "frame.jpg", content_type="image/jpeg")
     receipt = client.files.upload_complete(upload.task_id)
-    print(receipt.status, receipt.task_id)
 ```
-
-初始化创建 uploading 任务并返回约 15 分钟有效的 PUT URL。`upload_content` 流式发送本地文件，使用与初始化相同的 Content-Type，不携带平台 Authorization，不自动跟随重定向或重试。字节上传成功后才明确调用 upload_complete；它核验对象存在，将任务改为 pending，并为图片排队缩略图。完成回执不是缩略图处理成功，也不是通用 AsyncJob。
 
 ```bash
 yoao files upload-init --project-id "$PROJECT_ID" --file-name frame.jpg --content-type image/jpeg --yes --json > upload.json
@@ -39,30 +33,22 @@ yoao files download "$TASK_ID" -o downloaded-frame.jpg
 yoao files backfill-thumbnails "$PROJECT_ID" --yes --json
 ```
 
-TASK_ID 取自 upload.json。该文件含短期签名凭据，只在本次上传中使用；URL 不是持久资源身份。
-下载先读取当前可见原件的身份，再通过携带平台认证的内容入口传输，校验 SHA-256 与大小后原子替换目标文件。
-不再获取可绕过后续权限检查的原件下载签名。backfill 需要项目管理权限，返回包含
-`operation_id`、`job_id`、`status`、`accepted_before` 的持久作业回执；通过 `jobs.get(job_id)`
-查询执行状态，复用 `Idempotency-Key` 处理接收回执丢失，不把接收成功当成处理完成。
+- **直传约束**：`upload_init` 创建 `uploading` 任务并返回约 15 分钟有效的 PUT URL；`upload_content` 使用相同 `Content-Type` 流式直传，**不带平台 Authorization、不跟随重定向、不自动重试**。结果不确定时先核对 `task_id` 与存储状态，勿重复初始化。
+- **完成回执**：`upload_complete` 核验对象存在、切任务为 `pending` 并排队缩略图（回执 ≠ 缩略图已就绪，非通用 AsyncJob）。
+- **下载**：通过带平台认证的内容入口传输（不再签发可绕过后续鉴权的直链），校验 SHA-256 与大小后原子替换目标。
+- **缩略图回填**：`backfill-thumbnails` 返回持久回执（`operation_id`/`job_id`/`status`/`accepted_before`），通过 `jobs.get(job_id)` 跟进；回执丢失时复用原 `Idempotency-Key`。
 
-## 读取与更新场景
+## 读取与更新数据集场景
 
 ```python
-from yoao import Client, SceneUpdate
-
-DATASET_ID = "<dataset-uuid>"
+from yoao import Client
 
 with Client() as client:
-    scenes = client.scenes.list(DATASET_ID)
+    scenes = client.scenes.list("<dataset-uuid>")
     if scenes:
         scene = client.scenes.get(scenes[0].id)
         trajectory = client.scenes.trajectory(scene.id)
-        print(scene.name, len(trajectory.poses))
 ```
-
-list 返回未分页数组；trajectory 返回 `{scene_id, poses}`，位姿按 frame_index 排序，没有位姿时是空数组。每项包含时间戳、ego_translation、ego_rotation 和来源元数据，不是任务标注或追踪候选。当前数据集目录是全局读取策略，不按项目成员关系或 created_by 私有化；API key 的三个读取操作要求 `datasets:read`。
-
-场景更新沿用数据集的管理员写策略：只有 project_admin 或 super_admin 可改名称、来源格式和来源元数据。PATCH 只发送明确字段，当前服务器将 null 视为不修改；`source_metadata={}` 可清空元数据。没有 CAS revision，不应把旧 GET 响应整份回写。重复名称返回 409。
 
 ```bash
 yoao scenes list --dataset-id "$DATASET_ID" --json
@@ -71,4 +57,5 @@ yoao scenes trajectory "$SCENE_ID" --json
 yoao scenes update "$SCENE_ID" --body scene-patch.json --yes --json
 ```
 
-CLI 更新需要至少一个非 null 字段，支持 `--body -`，确认后发送一次请求。项目文件签名／验证／排队前会执行授权；被拒绝的调用不会创建上传任务、签发 URL 或排队后台工作。
+- **读取契约**：`list` 返回未分页数组；`trajectory` 返回按 `frame_index` 排序的位姿数组（`ego_translation`/`ego_rotation`/时间戳/来源元数据，非标注或追踪候选）。数据集目录采用全局读策略，API key 需 `datasets:read`。
+- **更新边界**：仅 `project_admin`/`super_admin` 可改名称、来源格式与元数据。`PATCH` 将 `null` 视为不修改，`source_metadata={}` 才清空元数据；**无 CAS revision**，切勿将旧 `GET` 整份回写；重名返 `409`。CLI `update` 至少含一个非 null 字段，支持 `--body -`。

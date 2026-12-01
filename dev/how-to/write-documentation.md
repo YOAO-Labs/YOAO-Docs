@@ -9,63 +9,35 @@ last_reviewed: 2026-11-27
 
 # 编写与维护文档
 
-在 `YOAO-Docs` 仓库中新增或重构文档页面时，请遵循本指南。我们的目标是让每篇文档快速回答一类明确的问题、保持公开链接与锚点稳定，并引导读者直接查阅拥有该事实的权威来源。
+`YOAO-Docs` 页面选型、锚点契约、媒体规范、唯一事实源与校验命令。
 
 <span id="choose-the-page-shape" aria-hidden="true"></span>
 
 ## 选择页面体裁
 
-动笔前先明确读者的任务目标，每篇页面应专注于以下五种体裁之一：
+每页只服务一类目标，不跨栏目复制整篇正文（权威解释放归属页，其他处通过链接指向）：
 
-| 体裁                  | 页面开篇重点                               | 典型目录                                      |
-| --------------------- | ------------------------------------------ | --------------------------------------------- |
-| 教程（Tutorial）      | 达成结果、前置条件与循序渐进的引导路径     | `dev/tutorials/`、`plugins/sdk/`、`user-guide/` |
-| 操作指南（How-to）    | 具体任务目标与最短、最安全的操作步骤       | `dev/how-to/`、`plugins/manage/`、`ops/runbooks/` |
-| 参考手册（Reference） | 速查表、精确字段定义与兼容性规则           | `dev/reference/`、`plugins/protocols/`、`api/guides/`、`sdk/` |
-| 架构阐释（Concepts）  | 读者理解系统所需的边界关系、模块职责与决策 | `dev/concepts/`                               |
-| 运维手册（Runbook）   | 故障症状、排查定位、恢复操作与闭环验证     | `ops/runbooks/`                               |
+| 体裁      | 开篇重点               | 目录                                                          |
+| --------- | ---------------------- | ------------------------------------------------------------- |
+| Tutorial  | 达成结果、前置条件与步骤 | `dev/tutorials/`、`plugins/sdk/`、`user-guide/`               |
+| How-to    | 目标与最短安全操作路径 | `dev/how-to/`、`plugins/manage/`、`ops/runbooks/`             |
+| Reference | 速查表、精确字段与规则 | `dev/reference/`、`plugins/protocols/`、`api/guides/`、`sdk/` |
+| Concepts  | 边界关系、模块职责与决策 | `dev/concepts/`                                               |
+| Runbook   | 症状、定位、恢复与验证 | `ops/runbooks/`                                               |
 
-不要为了让内容更容易被搜到而把整篇文档复制到另一个栏目。请将权威解释放在归属该主题的页面中，再从栏目导览页（Hub）或相关文章通过链接指向它。
-
-主仓 `YOAO` 根目录的 `DEV.md` 只保留本地开发命令和专题入口，具体操作、故障排查和架构说明写在 `YOAO-Docs` 对应专题，历史验收结果留在计划证据或 Git 历史。
+主仓 `YOAO/DEV.md` 只保留本地命令与专题入口，长篇指南/排障/架构放 `YOAO-Docs`，历史验收留 Git 历史。
 
 <span id="open-with-the-readers-next-action" aria-hidden="true"></span>
 
-## 以读者的下一步行动开篇
+## 以行动开篇
 
-每页只使用一个一级标题（H1）搭配简短导语。编写教程（Tutorial）和操作指南（How-to）时，请将预期结果和前置条件放在可选截图、背景介绍或高阶变体之前：
-
-```md
-# 导入图像数据集
-
-完成本指南后，你的图像文件将作为标注任务导入到项目中。
-
-## 开始之前
-
-- 确认已具备目标项目与存储连接权限。
-- 准备好受支持的图像文件格式。
-
-## 导入数据集
-
-1. 打开目标项目。
-2. 选择数据集来源。
-3. 核对预览结果并启动导入。
-```
-
-操作步骤请使用原生有序列表（`1. 2. 3.`），将每一步的预期结果紧跟在产生该结果的步骤旁，并在主流程中直接展示必要的风险提示。页面可以使用更深层级的子标题组织操作，但读者应当无需滚过大幅媒体截图即可看到第一个有效步骤。
+单页单 H1 + 简短导语；Tutorial / How-to 将预期结果与前置条件放在截图与背景前，步骤用原生有序列表 `1. 2. 3.`，预期结果与风险提示紧跟对应步骤。
 
 <span id="keep-headings-and-anchors-stable" aria-hidden="true"></span>
 
 ## 保持标题与锚点稳定
 
-Markdown 标题会自动生成公开的 URL 片段（`#anchor`），请将已有标题 ID 视为页面外部契约的一部分：
-
-- 若现有标题仍准确描述章节内容，请保持原文本不变。
-- 若重命名章节导致生成的锚点 ID 改变，请使用自定义锚点或相邻别名保留旧 ID。仅调整标题层级（如 `###` 改为 `##`）通常不会改变 ID，添加别名前可先比对渲染产物。
-- 每个显式锚点必须使用全局唯一的描述性 ID，切勿在同一页面创建两个相同 ID 的元素。
-- 不要在当前文档的章节标题中加入发布版本号（如 `v0.x.y`）；历史演进记录应归档至 `CHANGELOG.md`、ADR 或代码注释中。
-
-保留旧锚点的示例写法：
+- 已有标题 ID 视作公开外部契约；重命名改变生成 ID 时，用隐藏 span 保留旧 ID（同页 ID 必须唯一）：
 
 ```md
 <span id="old-section-name" aria-hidden="true"></span>
@@ -73,15 +45,14 @@ Markdown 标题会自动生成公开的 URL 片段（`#anchor`），请将已有
 ## 当前章节标题
 ```
 
-同一文档域内部优先使用相对路径链接（如 `../how-to/add-page`）；跨文档域引用时使用根路径链接（如 `/api/guides/tasks-and-annotations`）。移动页面后请确认规范路由（canonical route）保持有效，且历史深层链接仍能跳转到对应章节。
+- 章节标题不写发布版本号（如 `v0.x.y`）。同域优先相对路径（`../how-to/add-page`），跨域用根路径（`/api/guides/tasks-and-annotations`）。
 
 <span id="place-media-beside-the-operation" aria-hidden="true"></span>
 
-## 将媒体紧邻对应操作放置
+## 媒体与截图规范
 
-请使用站点内置的图片、视频、架构图（`<ExcalidrawDiagram>`）与灯箱组件。将媒体素材紧跟在它所解释的操作步骤或设计决策之后，并编写能够指引读者观察重点的 `alt` 文本或图注。关键限制条件必须写在正文中，不可仅靠图片表达。
-
-不要连续平铺同一操作的亮色与暗色两张截图。若同时存在亮暗两套截图，请将它们成对放入 `doc-theme-images` 容器（亮色在前、暗色在后），站点的 `html.dark` 主题会自动切换显示匹配的截图（含点击放大视图）：
+- 媒体紧跟对应步骤，写清 `alt`/图注，关键限制写正文而不只放图。
+- 同时有亮/暗两套截图时放入 `doc-theme-images`（亮前暗后，禁止连续平铺）；可选长内容或窄屏变体放 `<details>`（必选步骤与安全警告禁折入）。
 
 ```md
 <div class="doc-theme-images">
@@ -93,93 +64,44 @@ Markdown 标题会自动生成公开的 URL 片段（`#anchor`），请将已有
 </div>
 ```
 
-若无需区分亮暗主题，仅放一张代表性截图即可。不同设备布局或加载中、空状态、错误态截图，仅在能说明实质性差异时才单独列出。
-
-对于会打断主干阅读流的可选变体（如移动端视图、找回密码支线或冗长的排障输出），请使用 `<details>` 折叠块：
-
-```md
-<details>
-<summary>查看移动端示例</summary>
-
-![窄屏下的同一表单](./images/example.mobile.png)
-
-</details>
-```
-
-仅当目标位置确实属于该媒体的公开引用时才移动引用。按需更新时沿用现有放置路径；视频保留恰当的封面、图注，并提供不依赖播放的说明或文字稿。排版调整不代表需要重拍或复核无关素材。
-
 <span id="use-native-containers-for-meaning" aria-hidden="true"></span>
 
-## 使用原生语义容器
+## 原生语义容器
 
-使用 VitePress 原生 Markdown 容器承载简短的语义提示：
-
-```md
-::: tip
-该快捷键为可选项，仅用于加快面板切换速度。
-:::
-
-::: warning
-此操作会立即变更下一个任务的状态，继续前请先核对队列。
-:::
-```
-
-`<details>` 仅用于补充材料，切勿把必选步骤或影响读者下一步操作的安全警告折入其中。代码组（`::: code-group`）仅用于真正等价的替代命令，不要用来折叠需要按顺序执行的步骤：
-
-````md
-::: code-group
-
-```bash [pnpm]
-pnpm build
-```
-
-```bash [npm]
-npm run build
-```
-
-:::
-````
-
-参数矩阵与状态对比适合使用 Markdown 表格；在窄屏下保持表格局部横向滚动，不要撑宽整篇正文容器。
+使用 VitePress 原生 `::: tip` / `::: warning` / `::: danger`；`::: code-group` 仅用于等价替代命令，不折顺序步骤。
 
 <span id="respect-canonical-sources" aria-hidden="true"></span>
 
-## 遵循唯一事实源（Canonical Sources）
+## 唯一事实源（Canonical Sources）
 
-修改文档中的具体数值或契约前，请先确认拥有该事实的权威来源：
+切勿手改 `*.generated.md` 或自动生成标记块，全部走对应生成脚本：
 
-- **API 路由与 Schema**：源自主仓 `YOAO` 后端代码与受跟踪的 OpenAPI 快照（`openapi.snapshot.json`）。接口契约变更后请同步 `YOAO-Docs` 生成产物。
-- **自动生成页面与索引**：由各自的生成脚本刷新；只要上游数据源存在，切勿手改 `*.generated.md` 或自动生成标记区块。
-- **工作台设置**：在 `YOAO` 主仓维护 `workbenchSettingsFields.ts`、`workbenchLocalDefaults.ts` 与 `apps/web/src/api/auth.ts`，再在 `YOAO-Docs` 运行 `pnpm gen:settings`。
-- **环境变量文档**：以 `YOAO/.env.example` 与环境变量生成脚本（`pnpm gen:env-vars`）为准。
-- **插件清单与 SDK 参考**：官方插件目录与插件作者 SDK 参考由 `YOAO-Plugins` 与 `Plugin-SDK` 生成，运行 `pnpm gen:plugins` 更新；架构决策记录（ADR）真值位于 `YOAO/docs/adr/`。
-- **截图、视频与架构图**：按需维护真实文件和公开引用；架构图另保留可编辑源。素材更新前先按[按需截图与录屏](./update-screenshots)核对真实界面，回放复核改动的素材。
-
-对于容易随代码演进而漂移的配置值或字段列表，优先链接到权威页面或源码文件，避免在多处重复抄写。当事实修正跨越 API、运行时或部署边界时，请结合代码实现一并更新受影响的文档。
+| 真值来源                                                       | 同步命令                                               |
+| -------------------------------------------------------------- | ------------------------------------------------------ |
+| `YOAO/apps/api/openapi.snapshot.json`                          | `YOAO_REPO_PATH=... pnpm gen`（`pnpm check:codegen`）  |
+| `YOAO/.env.example`                                            | `pnpm gen:env-vars`                                    |
+| `YOAO` 工作台设置真源（`workbenchSettingsFields.ts` 等）       | `pnpm gen:settings`                                    |
+| `YOAO-Plugins` 与 `Plugin-SDK`                                 | `pnpm gen:plugins`（`pnpm check:plugins-codegen`）     |
+| 训练参考与模型目录                                             | `python3 scripts/generate-training-reference.py --check` |
+| 截图/录屏与 `<ExcalidrawDiagram>`                              | 见[按需截图与录屏](./update-screenshots) · [更新 Excalidraw 图表](./update-excalidraw-diagrams) |
 
 <span id="run-the-focused-checks" aria-hidden="true"></span>
 
-## 运行定向校验
-
-完成常规 Markdown 文档修改后，在 `YOAO-Docs` 根目录运行校验命令：
+## 定向校验
 
 ```bash
-pnpm exec prettier --check dev/how-to/write-documentation.md
+pnpm exec prettier --check <changed-files>
 pnpm check:frontmatter
 pnpm check:all
 DOCS_BASE=/YOAO-Docs/ pnpm build
 git diff --check
 ```
 
-若需要校验多仓生成产物一致性，请设置本地或镜像仓库路径环境变量后执行 `pnpm check:codegen`、`pnpm check:plugins-codegen` 与 `python3 scripts/generate-training-reference.py --check`。
-
-若移动或修改了媒体引用，按[按需截图与录屏](./update-screenshots)检查缺失的媒体及孤儿图片，并在预览中核对受影响的图片、视频和封面。若修改了侧边栏导航或公开路由，请运行导航覆盖率检查（`pnpm check:nav`）并在本地预览中抽查深层链接。
-
-若进行了阅读版式调整或多页面结构重组，请在修改前先抓取基线锚点，并在修改完成后针对预览服务做回归校验：
+- 跨仓一致性检查：`pnpm check:codegen`、`pnpm check:plugins-codegen`、`python3 scripts/generate-training-reference.py --check`。
+- 导航或媒体改动后加跑 `pnpm check:nav` 与 `node scripts/check-orphan-images.mjs --strict`。
+- 阅读版式或大规模结构调整回归：
 
 ```bash
 node scripts/check-reading-layout.mjs capture http://127.0.0.1:5173/ /tmp/docs-reading-anchors.json
 node scripts/check-reading-layout.mjs verify http://127.0.0.1:5173/ /tmp/docs-reading-anchors.json
 ```
-
-请使用 `pnpm dev` 实际打印的预览 URL（包含部署路径前缀）。`capture` 不会覆盖已存在的基线文件；`verify` 会自动检查代表性路由、历史锚点 ID、正文宽度、侧边栏激活态以及亮/暗两种主题模式。

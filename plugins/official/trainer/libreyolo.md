@@ -8,63 +8,22 @@ last_reviewed: 2026-11-27
 
 # LibreYOLO 训练器插件
 
-选择「LibreYOLO」训练器，可以用项目的冻结矩形框数据训练 YOLO9 检测模型，保存原生权重与完整检查点，并对通过资格检查的规格进行模型回流。本页逐项对照原生参数和平台配置。
+官方插件 `yoao.trainer.libreyolo`（`YOAO-Plugins/plugins/trainer/libreyolo/`，协议 `yoao-trainer/v1`，无 `ultralytics` 依赖）支持用冻结检测标注训练 YOLO9 检测模型并回流至独立 LibreYOLO 推理插件。
 
-## 训练器插件与监督器的关系
-
-LibreYOLO 训练器以独立插件镜像维护于官方插件仓库 `YOAO-Labs/YOAO-Plugins`（`plugins/trainer/libreyolo/`，插件标识 `yoao.trainer.libreyolo`，协议 `yoao-trainer/v1`），镜像内不含任何 `ultralytics` 依赖。平台无 ML 依赖的 `training-supervisor` 在领取实验后按管理员批准的不可变 OCI 摘要启动一次性断网非 root 容器执行训练，作业退出即回收显存。同一物理 GPU UUID 串行执行。LibreYOLO 不经由 Ultralytics 的训练回调或检查点格式进行训练。
-
-官方插件镜像固定安装 `libreyolo==1.6.0`，使用 PyTorch `2.14.1+cu132`、torchvision `0.29.1+cu132`。超级管理员通过 `/api/v1/admin/trainer-plugins` 或 `yoao plugins trainer` 注册不可变镜像摘要、完成资格核验并启用后，且节点已就绪匹配 SHA-256 的基础权重，可选模型才会出现在目录中。推理使用独立 LibreYOLO 原生推理插件，不依赖 Ultralytics；默认 YOLO9 t，另支持 s/m/c。训练使用指定 GPU；模型回流推理须匹配合格的 CPU 或 CUDA 运行时资格。
-
-上游仓库覆盖更多模型和任务，也提供多 GPU、从零训练、LoRA、蒸馏等训练能力，参见[容器依赖对应的仓库说明](https://github.com/LibreYOLO/libreyolo/blob/809009bc294daa6e75e0976ab7cfdd0057d17d79/README.md)。平台当前开放范围见下表，参数对照以其[通用与 YOLO9 配置源](https://github.com/LibreYOLO/libreyolo/blob/809009bc294daa6e75e0976ab7cfdd0057d17d79/libreyolo/training/config.py)为基准。
+- **隔离与运行时**：由 `training-supervisor` 按 `@sha256:...` 启动一次性断网非 root 容器（`libreyolo==1.6.0`、`torch==2.14.1+cu132`、`torchvision==0.29.1+cu132`），同物理 GPU UUID 串行执行；须先经 `/api/v1/admin/trainer-plugins` 或 `yoao plugins trainer` 注册、核验并启用，且节点备妥 SHA-256 匹配的基础权重。上游参考：[README](https://github.com/LibreYOLO/libreyolo/blob/809009bc294daa6e75e0976ab7cfdd0057d17d79/README.md) · [`config.py`](https://github.com/LibreYOLO/libreyolo/blob/809009bc294daa6e75e0976ab7cfdd0057d17d79/libreyolo/training/config.py)。
 
 ## 支持的模型与任务
 
-| 基础模型 ID              | 任务         | 平台训练与下载 | 平台回流                                   |
-| ------------------------ | ------------ | -------------- | ------------------------------------------ |
-| `libreyolo9t`            | 图片目标检测 | 支持           | 资格核验后支持原生插件推理、试用和默认预标 |
-| `libreyolo9s`            | 图片目标检测 | 支持           | 同上                                       |
-| `libreyolo9m`            | 图片目标检测 | 支持           | 同上                                       |
-| `libreyolo9c`            | 图片目标检测 | 支持           | 同上                                       |
-| `libreyolo9e`            | 图片目标检测 | 不支持原生执行 | 历史记录与已有产物仍可读取、下载           |
-| 其他家族、规格或量化格式 | 对应原生任务 | 尚未开放       | 尚未开放                                   |
+| 基础模型 ID | 任务 | 平台训练 / 下载 | 平台回流 |
+| --- | --- | --- | --- |
+| `libreyolo9t` / `9s` / `9m` / `9c` | 图片目标检测（`detect`） | 支持 | 资格核验后支持原生插件推理、试用与默认预标 |
+| `libreyolo9e` | 图片目标检测 | 不支持新训练 | 历史记录与产物仍可读 / 下载 |
 
-当前固定的 LibreYOLO 原生 YOLO9 实现仅提供 t/s/m/c。E 不属于该原生实现，不能通过添加目录项、改文件名或切换到 C 来启动训练；历史 E 记录与产物保持原身份。
-
-表中的型号是受控适配器允许的范围，页面只展示管理员已经配置的条目。原生权重命名可能使用 `LibreYOLO9t.pt` 等文件名，平台基础模型 ID 则使用上表的小写形式。
-
-| 能力范围                           | 上游仓库                              | 当前在线学习                                                   |
-| ---------------------------------- | ------------------------------------- | -------------------------------------------------------------- |
-| 图片检测                           | 提供 YOLO9、YOLOX、RF-DETR 等多种家族 | 仅受控 YOLO9 t/s/m/c                                           |
-| 实例、语义或交互式分割             | 有对应家族与任务，需匹配原生实现      | 未开放 LibreYOLO 训练与回流；项目分割使用受控 Ultralytics 路径 |
-| 分类、姿态、旋转框及其他视觉任务   | 有对应模型入口                        | 未开放本章的训练与回流流程                                     |
-| 配方、实验克隆与断点续训           | 原生训练提供配置与状态                | 平台固定配置与完整检查点后提供对应入口                         |
-| 增强预览、共享逐样本评估、主动选样 | 各自需要特定实现                      | 当前未开放此适配器资格                                         |
-
-## 平台增加或管理的实验参数
-
-| 平台参数或选项          | 原生对应                       | 默认或选择规则                                                 |
-| ----------------------- | ------------------------------ | -------------------------------------------------------------- |
-| 实验任务 `task`         | 模型与原生检查点任务           | 当前只允许图片检测 `detect`                                    |
-| 训练器 `framework`      | LibreYOLO 适配器               | 本页为 `libreyolo`                                             |
-| 基础模型 `base_model`   | 模型权重与原生 `size`          | 只允许目录中的 YOLO9 t/s/m/c                                   |
-| 数据版本 `dataset_id`   | 执行时生成的 `data`            | 同项目就绪检测版本；固定图片与原生类别顺序                     |
-| 实验名称 `name`         | 平台显示名称                   | 默认带 `detect-` 前缀；原生输出子目录固定为 `framework`        |
-| 模型初始化              | 管理员配置的基础权重           | 新实验使用受控基础权重，暂不开放项目候选初始化或随机初始化选项 |
-| 旧参数对象 `parameters` | 原六个训练参数                 | 兼容历史提交；与完整配置互斥                                   |
-| 配置 `configuration`    | 生效的原生参数                 | 可编辑项使用受控默认值，平台处理依赖与固定项                   |
-| 配方／克隆 `origin`     | 平台配置来源                   | 固定来源，仍需明确选择本轮数据                                 |
-| 从检查点续训            | 完整原生状态与平台最佳权重凭据 | 由平台检查当前执行资格，不接受任意 `resume` 路径               |
-| 训练集逐轮 PR／mAP      | 没有本适配器对应的平台选项     | 不提供 `evaluate_train`，不能借用 Ultralytics 配置             |
-| 预检与创建请求标识      | 平台预检、重复请求确认         | 界面生成，不传入原生训练                                       |
-
-旧六参数实验仍沿用其冻结配置，新建完整配置支持更多受控原生参数。配置使用方式见[训练配置与复用](/user-guide/online-learning/configuration)。
+- 未开放分割 / 分类 / 姿态 / 旋转框、项目候选权重初始化、随机初始化、`evaluate_train`、增强预览、共享逐样本评估与主动选样；配方、克隆与断点续训已支持。配置用法见[训练配置与复用](/user-guide/online-learning/configuration)。
 
 ## 完整参数对照表
 
-下表完整覆盖当前适配器登记的 `TrainConfig` 与 `YOLO9Config` 合并后的 92 项；同名参数采用 YOLO9 覆盖值。其他家族专属配置按上游各自的定义管理，未获得本适配器的训练资格。
-
-「仓库默认」是合并后的原生字面值，「平台默认」是当前完整配置的默认或执行时生成规则。只有可编辑项可以提交覆盖，取值还要满足表中范围及下面的依赖条件；未开放项的原生默认值不表示用户可以开启该能力。
+覆盖 `TrainConfig` 与 `YOLO9Config` 合并后的 92 项（同名取 YOLO9 覆盖值；仅可编辑项允许覆盖）：
 
 <!-- training-reference:libreyolo:start -->
 

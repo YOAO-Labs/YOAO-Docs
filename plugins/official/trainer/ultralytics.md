@@ -8,60 +8,32 @@ last_reviewed: 2026-11-27
 
 # Ultralytics 训练器插件
 
-选择「Ultralytics」训练器，可以用项目的冻结标注训练 YOLOv8、YOLO11 和 YOLO26 的目标检测或实例分割模型。三个家族均登记 n/s/m/l/x 规格；实际可选项以超级管理员已在平台注册、通过资格核验并启用的训练器插件与节点预置权重为准。本页列出使用的仓库、支持范围，以及原生配置和平台配置的完整对照。
+官方插件 `yoao.trainer.ultralytics`（`YOAO-Plugins/plugins/trainer/ultralytics/`，协议 `yoao-trainer/v1`）支持用冻结标注训练 YOLOv8 / YOLO11 / YOLO26（`n/s/m/l/x`）的图片目标检测与实例分割模型。
 
-## 训练器插件与监督器的关系
-
-Ultralytics 训练器以独立插件镜像维护于官方插件仓库 `YOAO-Labs/YOAO-Plugins`（`plugins/trainer/ultralytics/`，插件标识 `yoao.trainer.ultralytics`，协议 `yoao-trainer/v1`），与 LibreYOLO 训练器插件完全隔离。平台部署无 ML 依赖的 `training-supervisor`（`apps/training-executor`），在领取实验后按管理员批准的不可变 OCI 镜像摘要 `@sha256:...` 启动一次性断网非 root 容器执行训练，作业退出即完整回收显存。同一物理 GPU UUID 同一时刻仍仅执行一个实验；多卡场景可通过 `TRAINING_GPU_UUIDS` 独立调度不同 GPU。
-
-官方插件镜像固定安装 `ultralytics==8.4.183`，使用 PyTorch `2.14.1+cu132`、torchvision `0.29.1+cu132`。超级管理员通过 `/api/v1/admin/trainer-plugins` 或 `yoao plugins trainer` 注册镜像摘要、核验资格并启用后，且节点只读目录已就绪对应基础权重（SHA-256 严格匹配），平台才将相应型号列为可选项，不能通过填写其他模型文件名绕过目录。
-
-上游仓库还提供其他模型家族和任务。查看原生功能时，以[容器依赖对应的仓库说明](https://github.com/ultralytics/ultralytics/blob/v8.4.183/README.md)及[配置源文件](https://github.com/ultralytics/ultralytics/blob/v8.4.183/ultralytics/cfg/default.yaml)为依据；下面的平台支持表决定哪些能力可以在在线学习中使用。
+- **隔离与运行时**：由 `training-supervisor` 按管理员批准的 `@sha256:...` 镜像摘要启动一次性断网非 root 容器（`ultralytics==8.4.183`、`torch==2.14.1+cu132`、`torchvision==0.29.1+cu132`），退出即回收显存；同一物理 GPU UUID 串行执行（多卡配 `TRAINING_GPU_UUIDS`）。
+- **准入**：须经 `/api/v1/admin/trainer-plugins` 或 `yoao plugins trainer` 完成注册、资格核验与启用，且节点只读目录备妥 SHA-256 匹配的基础权重。上游参考：[README](https://github.com/ultralytics/ultralytics/blob/v8.4.183/README.md) · [`default.yaml`](https://github.com/ultralytics/ultralytics/blob/v8.4.183/ultralytics/cfg/default.yaml)。
 
 ## 支持的模型与任务
 
-| 家族   | 检测基础模型 ID                                       | 实例分割基础模型 ID   | 规格      |
-| ------ | ----------------------------------------------------- | --------------------- | --------- |
-| YOLOv8 | `yolov8n`、`yolov8s`、`yolov8m`、`yolov8l`、`yolov8x` | 对应检测 ID 加 `-seg` | n/s/m/l/x |
-| YOLO11 | `yolo11n`、`yolo11s`、`yolo11m`、`yolo11l`、`yolo11x` | 对应检测 ID 加 `-seg` | n/s/m/l/x |
-| YOLO26 | `yolo26n`、`yolo26s`、`yolo26m`、`yolo26l`、`yolo26x` | 对应检测 ID 加 `-seg` | n/s/m/l/x |
+| 家族 | 检测基础模型 ID | 实例分割基础模型 ID | 规格 |
+| --- | --- | --- | --- |
+| YOLOv8 / YOLO11 / YOLO26 | `{yolov8,yolo11,yolo26}{n,s,m,l,x}` | 对应检测 ID 加 `-seg` | n/s/m/l/x（共 30 组合） |
 
-共 30 个型号与任务组合。检测模型通过相应资格检查后可回流、试用与预标；分割模型使用简单多边形或独立实例 RLE，回流用于原图掩码、整图预标和掩码评估。目录登记、节点权重就绪、原生训练和目标部署资格分别核验，不能把检测型号的数据或参数定义改名后用于分割。未登记的家族、规格及任务仍不可选。
+未开放语义分割、深度、分类、姿态、旋转框与视频追踪训练；检测与分割不可改名混用。
 
-| 任务                               | 上游仓库能力                       | 当前在线学习入口                               |
-| ---------------------------------- | ---------------------------------- | ---------------------------------------------- |
-| 图片目标检测                       | 提供对应模型与流程                 | YOLOv8、YOLO11、YOLO26 的 n/s/m/l/x            |
-| 图片实例分割                       | 提供对应模型与流程                 | 三个家族的 n/s/m/l/x，项目区域类别             |
-| 语义分割、深度、分类、姿态、旋转框 | 仓库有对应任务入口，具体型号须匹配 | 尚未开放本章的训练与回流流程                   |
-| 视频追踪、预测、导出、基准测试     | 原生运行模式                       | 不作为在线学习实验任务；使用平台各自的功能入口 |
+## 平台管理的实验参数
 
-## 平台增加或管理的实验参数
-
-新建实验先选择任务，再选择就绪数据、训练器与基础模型。「模型初始化」决定加载预训练权重、随机初始化，或使用合格的项目候选。下表说明实验层参数如何对应原生调用；不需要把这些标识手工写入原生参数 YAML。
-
-| 平台参数或选项                  | 原生对应                   | 默认或选择规则                                                          |
-| ------------------------------- | -------------------------- | ----------------------------------------------------------------------- |
-| 实验任务 `task`                 | 固定原生 `task`            | 新建界面先明确选择 `detect` 或 `segment`                                |
-| 训练器 `framework`              | 选择框架适配器             | 本页为 `ultralytics`                                                    |
-| 基础模型 `base_model`           | 原生模型架构／权重来源     | 只允许上表受控目录中的型号                                              |
-| 数据版本 `dataset_id`           | 执行时生成的 `data` 路径   | 固定一个同任务就绪版本，保留类别与划分                                  |
-| 实验名称 `name`                 | 平台显示名称               | 默认带 `detect-` 或 `segment-` 前缀；原生输出子目录另固定为 `framework` |
-| 使用预训练权重 `pretrained`     | 受控原生开关与模型构建路径 | 默认 `true`；`false` 从受控 YAML 架构随机初始化                         |
-| 项目候选 `initialization`       | 加载固定候选权重           | 可选；同项目、同规格、同原生类别与顺序；与随机初始化互斥                |
-| 逐轮训练集评估 `evaluate_train` | 平台额外调用原生评估器     | 默认 `false`；不作为 `model.train()` 参数传入                           |
-| 旧参数对象 `parameters`         | 原六个训练参数             | `epochs`、`batch`、`imgsz`、`seed`、`lr0`、`patience`；与完整配置互斥   |
-| 配置 `configuration`            | 解析后的可编辑原生参数     | 省略覆盖项时使用受控默认值，并计算依赖调整                              |
-| 配方／克隆 `origin`             | 配置来源记录               | 固定来源修订或实验，不代替本轮数据选择                                  |
-| 从检查点续训                    | 当前实验的完整原生检查点   | 由平台检查资格，不在新建实验中手填 `resume`                             |
-| 预检与创建请求标识              | 平台预检、重复请求确认     | 界面生成；不会作为原生训练参数发送                                      |
-
-平台仍能读取旧六参数实验；新建完整配置与旧参数对象使用各自的提交格式，不能在一次创建中混用。配方、YAML 和参数页的操作见[训练配置与复用](/user-guide/online-learning/configuration)。
+| 平台参数 | 原生对应与规则 |
+| --- | --- |
+| `task` / `framework` / `base_model` | `detect` 或 `segment`；固定 `ultralytics` 与受控目录型号 |
+| `dataset_id` / `name` | 同任务就绪数据版本；名称默认带任务前缀，输出子目录固定 `framework` |
+| `pretrained` / `initialization` | 默认 `true`（`false` 从受控 YAML 随机初始化）；项目候选初始化要求同项目 / 同规格 / 同原生类别顺序，与随机初始化互斥 |
+| `evaluate_train` | 逐轮训练集评估，默认 `false`（平台额外调原生评估器） |
+| `parameters` / `configuration` | 旧六参数与完整配置互斥；配方 / 克隆 `origin` 与续训均由平台托管，不可手填 `resume`。用法见[训练配置与复用](/user-guide/online-learning/configuration) |
 
 ## 完整参数对照表
 
-下表完整覆盖当前适配器登记的 `default.yaml` 113 项，再加平台扩展 `evaluate_train`。原生默认值是配置文件中的字面值；`null` 可能由原生运行模式继续解析，比如验证置信度。平台列给出当前完整配置的默认行为，最终以「检查训练配置」返回的生效值为准。
-
-可编辑项接受表中限定类型和范围。平台固定项由适配器或执行记录生成，用户不能覆盖。尚未验证项没有开放编辑；其他任务或模式项在当前检测训练中不适用。分割沿用基础表，并应用后面的完整差异表。
+覆盖 `default.yaml` 113 项 + 平台扩展 `evaluate_train`（生效值以预检为准；分割沿用基础表并应用末尾差异表）：
 
 <!-- training-reference:ultralytics:start -->
 
