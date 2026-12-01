@@ -71,13 +71,14 @@ Web 应用的暗色模式由 `<html data-theme="dark">` 驱动。`shadcn.css` �
 
 应用采用紧凑型字号阶梯。请优先使用命名语义字号类，禁止在组件中直接编写任意像素字号类（如 `text-[13px]`）：
 
-| 类名        | 字号 | 适用场景                           |
-| ----------- | ---: | ---------------------------------- |
-| `text-2xs`  | 10px | 高密度徽标、紧凑型辅助元数据       |
-| `text-xs`   | 11px | 小号标签、表格表头、次级元数据     |
-| `text-sm`   | 13px | 应用默认正文、表单控件、面板小标题 |
-| `text-md`   | 15px | 紧凑型章节标题                     |
-| `text-stat` | 22px | 仪表盘核心统计指标数字             |
+| 类名        | 字号 | 适用场景                               |
+| ----------- | ---: | -------------------------------------- |
+| `text-2xs`  | 10px | 极紧凑辅助徽标与元数据                 |
+| `text-xs`   | 12px | 小号标签、表格表头、次级元数据、辅助说明 |
+| `text-sm`   | 14px / 13px | 管理视图默认正文 `14px/20px`；工作台密度（`[data-density="workbench"]`）`13px/18px` |
+| `text-md`   | 16px | 页面区块标题（`PageSection` 的 `h2`）   |
+| `text-xl`   | 24px | 一级页面标题（`PageHeader` 的 `h1`）   |
+| `text-stat` | 24px | 仪表盘核心统计指标数字                 |
 
 少量历史迁移保留的精确尺寸类（`text-3xs`、`text-micro`、`text-ui`、`text-control-xl`）仅用于特定控件细节。若确需新增字号，请在 `shadcn.css` 中定义命名令牌后再使用。
 
@@ -193,9 +194,28 @@ Web 应用的暗色模式由 `<html data-theme="dark">` 驱动。`shadcn.css` �
 pnpm --filter web lint:css-tokens
 pnpm --filter web lint
 ```
-
 `lint:css-tokens` 会扫描 Tailwind 类名中的裸色值与暗色配对写法，对未使用语义工具类的状态色、任意像素字号或裸数字 `z-index` 发出告警，并在 CSS 读取遗留 `--color-*` 变量时直接报错拦截。
 
+## 管理页面结构（Management Page Shell）
+
+侧栏一级页面共用统一骨架，禁止各页手写页面容器、裸 `<h1>` 或自定义页级页签：
+
+```text
+<main>
+└─ Page                    最大宽度 1480px，居中；padding 20px 28px 40px（<=900px 为 16px 16px 24px）；layout="flow" | "fill"
+   ├─ PageHeader           mb-5；title 读取 NAV.<id>.label，description 必填，可选 meta / actions / notice
+   ├─ PageTabsList / PageNavTabs（可选）  线形页签，整宽底线，mb-5；位于页头正下方（y=96）
+   └─ 视图主体             可选 StatStrip + StatCard、工具栏、列表面板与 ListPagination 或 PageSection
+```
+
+| 层级     | 组件／元素            | 字号阶梯                    | 用途                       |
+| -------- | --------------------- | --------------------------- | -------------------------- |
+| 页面标题 | `PageHeader` 的 `h1`  | `text-xl font-semibold`     | 与侧栏 `NAV.<id>.label` 一致 |
+| 区块标题 | `PageSection` 的 `h2` | `text-md font-semibold`     | 概览页与控制台分区         |
+| 面板标题 | `h3`                  | `text-sm font-semibold`     | 列表面板、图表面板内部     |
+| 辅助说明 | `p`                   | `text-sm` / `text-xs` muted | 说明文字、提示与计数       |
+
+统计指标优先使用 `StatStrip` + `StatCard` 扁平分隔条，避免用带边框与悬停上浮的卡片包裹指标；独立服务状态卡等实体对象除外。页头、标题来源及 `Page` 的 `className` 禁用规则由 `pnpm --filter web lint:page-shell`（`apps/web/scripts/check-page-shell.mjs`）静态校验并随 `pnpm --filter web lint` 执行。
 <span id="documentation-site-tokens-vitepress" aria-hidden="true"></span>
 
 ## 文档站设计令牌（VitePress）
