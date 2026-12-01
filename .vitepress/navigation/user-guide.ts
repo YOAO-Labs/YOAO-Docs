@@ -155,7 +155,6 @@ export const userGuideSidebar: DefaultTheme.SidebarItem[] = [
       { text: "系统监控", link: "/user-guide/superadmin/system-monitoring" },
       { text: "BUG 反馈管理", link: "/user-guide/superadmin/bug-management" },
       { text: "离线分析", link: "/user-guide/superadmin/analytics" },
-      { text: "公共模板治理", link: "/user-guide/superadmin/public-templates" },
     ],
   },
   {

@@ -1,5 +1,6 @@
 export const rewrites = {
   "redirects/projects-annotation-guide.md": "user-guide/projects/annotation-guide.md",
+  "redirects/user-guide-superadmin-public-templates.md": "user-guide/superadmin/public-templates.md",
   "redirects/dev-ml-backend-starter.md": "dev/ml-backend/starter.md",
   "redirects/dev-how-to-trainer-plugins.md": "dev/how-to/trainer-plugins.md",
   "redirects/dev-reference-ml-backend-protocol.md": "dev/reference/ml-backend-protocol.md",
