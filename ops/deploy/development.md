@@ -63,6 +63,10 @@ JOBS_PUBLICATION_DATABASE_URL_FILE="$HOST_JOBS_PUBLICATION_FILE" pnpm dev:api
 
 ### 2.4 启动 Web（宿主机）
 
+通过 systemd 向局域网设备提供工作台时，先在主检出运行 `pnpm --filter web build:lan`，再启动 `aap-development-web.service`。服务在 3000 端口提供预编译页面，并继续代理 API、WebSocket 与对象存储。更新前端后重新运行构建命令，成功后刷新页面即可使用新版本。普通组件开发可在另一个端口运行 `PORT=3001 pnpm dev:web` 使用热更新。
+
+单独运行热更新开发服务器：
+
 ```bash
 pnpm install
 pnpm dev:web
@@ -94,7 +98,7 @@ uv run python -m scripts.bootstrap_admin
 | `apps/api/app/**`（API 进程）        | 自动 reload                                                                 |
 | `apps/api/app/workers/**`            | `docker restart ai-annotation-platform-celery-worker-1`（Celery 无 reload） |
 | 新增 Alembic 迁移                    | `uv run alembic upgrade head`（改到 worker 代码同上 restart）               |
-| `apps/web/src/**`                    | HMR 自动                                                                    |
+| `apps/web/src/**`                    | 手动开发服务器自动热更新；主检出 systemd 服务运行 `pnpm --filter web build:lan` 后刷新                                                                    |
 | `.env` 运行期变量                    | 重启对应进程 / `docker compose up -d` 重建容器                              |
 | `pyproject.toml` / `uv.lock`         | `uv sync --locked` 并重启 API 父进程；worker 容器需重建                     |
 | `package.json` / `pnpm-lock.yaml`    | `pnpm install`                                                              |
@@ -103,7 +107,7 @@ uv run python -m scripts.bootstrap_admin
 
 仅用于已完成[本地冷启动](#development-cold-start)的主 checkout（worktree / 拆分栈 / 生产不接入）：
 
-1. 按 `infra/systemd/aap-development-{api,web}.service.in` 安装用户服务（替换 `@PROJECT_DIR@`、`@NODE_BIN_DIR@`）。
+1. 运行 `pnpm --filter web build:lan`，按 `infra/systemd/aap-development-{api,web}.service.in` 安装用户服务（替换 `@PROJECT_DIR@`、`@NODE_BIN_DIR@`）。
 2. 将 `scripts/development-restart.py` 装到 `~/.local/lib/ai-annotation-platform/`，由 `~/.local/bin/ai-annotation-platform-dev-restart` 传入 `--project-dir` 与 `--state-dir ~/.local/state/ai-annotation-platform/development-restart`。
 3. 安装 `infra/systemd/aap-development-restart.{service,timer}` 到 `~/.config/systemd/user/`，启用 linger 后验证：
 
