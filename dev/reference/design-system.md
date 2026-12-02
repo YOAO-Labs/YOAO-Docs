@@ -63,7 +63,9 @@ last_reviewed: 2026-10-19
 | `text-xl`   | 24px | 一级页面标题（`PageHeader` 的 `h1`）   |
 | `text-stat` | 24px | 仪表盘核心统计指标数字                 |
 
-历史保留精确类：`text-3xs`、`text-micro`、`text-ui`、`text-control-xl`。
+工作台只使用三档：`text-xs`（12px/16px）用于快捷键、时间码、坐标、计数和字段说明；`text-sm`（13px/18px）用于正文、工具、列表、输入、操作和常驻面板标题；`text-md`（16px/24px）只用于独立视图或弹窗主标题。同级用字重区分。挂到 `body` 的菜单和提示层也遵守工作台字号；退出工作台后，管理视图恢复原字号。画布上的工具提示属于界面，标注对象上的文字则服从个人「标签字号」设置。
+
+其他页面保留 `text-2xs` 以及历史精确类 `text-3xs`、`text-micro`、`text-ui`、`text-control-xl`。
 
 <span id="z-index-scale" aria-hidden="true"></span>
 
