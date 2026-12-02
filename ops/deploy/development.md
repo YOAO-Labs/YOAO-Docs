@@ -69,6 +69,7 @@ pnpm dev:web
 ```
 
 - Vite 运行在 `:3000`，将 `/api` `/ws` 反代至 `127.0.0.1:8000`（前端 API base 硬编码同源 `/api/v1`，**不读 `VITE_API_URL`**）。
+- 通过局域网 HTTP 地址访问工作台时，`/api` 代理需保留浏览器请求的 `Host`（含端口），以便视频播放接口校验同源。对象存储的 `/minio` 代理使用签名时的存储主机名。
 - 未在系统设置覆盖 `frontend_base_url` 时，需将 `FRONTEND_BASE_URL` 设为 `http://localhost:3000`，确保邀请/重置链接正确。
 - 多 worktree 并行请使用 `pnpm dev:worktree`（需后台任务加 `--with-worker`，见[独立工作树开发环境](/dev/how-to/worktree-environments)）。
 
