@@ -21,7 +21,7 @@ last_reviewed: 2026-10-19
 | `/ws/projects/{id}/preannotate`    | 单项目预标进度条              | JWT/`ak_` + 项目访问 | `usePreannotation.ts`           |
 | `/ws/batches/project/{project_id}` | 项目 batch 状态同步           | JWT/`ak_` + 项目访问 | `useBatchEventsSocket.ts`       |
 | `/ws/video-tracker-jobs/{job_id}`  | 视频 tracker 运行与审阅事件   | JWT + task 可见性    | `useVideoTrackerJobs.ts`        |
-| `/ws/ml-backend-stats`             | PerfHud 实时指标（admin）     | JWT/`ak_` + role     | `useMLBackendStats.ts`          |
+| `/ws/ml-backend-stats`             | 系统健康的推理性能监控        | JWT/`ak_` + 管理角色 | `useMLBackendStats.ts`          |
 
 项目作用域频道无 5s 宽限，每帧重验权限；直连排查必须带 `?token=...`。
 
@@ -87,4 +87,4 @@ async def _my_async_task():
 - **前端**：复用 `buildWsUrl()`；区分 `1008` 鉴权失败与 `1006` 断网；补 URL 派发测试。
 - **运维**：确认 `nginx.conf` `/ws/` 带 `Upgrade`/`Connection` 头；改 worker 代码后重启对应消费者。
 
-相关文档：[WebSocket 协议](../reference/ws-protocol) · [前端分层](../concepts/frontend-layers.md) · [PerfHud](../concepts/perfhud.md)
+相关文档：[WebSocket 协议](../reference/ws-protocol) · [前端分层](../concepts/frontend-layers.md) · [推理性能监控](../concepts/perfhud.md)

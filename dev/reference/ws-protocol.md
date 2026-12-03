@@ -117,16 +117,18 @@ WS 终态提示查一次持久行并按连接内 ID 去重；其他通知短暂�
 
 最终审阅以 `GET /video-tracker-jobs/{job_id}/preview` 为准。旧版文档提到的 `queued / window_progress / window_completed` 在当前实现中不存在。
 
-## 7. `/ws/ml-backend-stats`（PerfHud）
+## 7. `/ws/ml-backend-stats`（推理性能监控）
 
-- **鉴权**：JWT 或 `ak_` + `super_admin`/`project_admin`。心跳 30s ping。
+- **鉴权**：JWT 或 `ak_` + `super_admin`/`project_admin`。逐帧复核。已建立订阅后，凭证失效或角色降权返回 `1008`，不再发受限快照；身份服务暂不可用返回 `1013`，允许稍后重连。心跳 30s ping。
 - **订阅租约门控**：连接订阅后在 Redis 注册独立租约（每 10s 续期、TTL 30s，正常断开移除；崩溃靠 TTL 到期）。Celery Beat `publish_ml_backend_stats` 每秒清过期租约，无存活订阅或 Redis 不可读时跳过探活。部署时同时刷新 WS 与 worker 以重建租约（旧整数键已废止）。隔离验收：
 
 ```bash
 pnpm dev:worktree -- exec --mode test -- sh -c 'cd apps/api && AAP_ML_STATS_ACCEPTANCE=1 .venv/bin/python -m pytest tests/test_ml_stats_presence_live.py'
 ```
 
-- **消息**：`{"backends": [{"backend_id": "<uuid>", "backend_name": "grounded-sam2", "state": "connected"}], "timestamp": "..."}`。
+- **消息**：`{"backends": [{"backend_id": "<uuid>", "state": "ok", "node_id": "gpu-east"}], "timestamp": "2026-12-03T06:32:18Z"}`。`backends: []` 是有效的空快照；心跳不算快照。
+- `physical_key` 区分端点及认证上下文，不标识机器。`bindings` 保留同一端点的注册名称。可选 `node_id` 是部署内的宿主机标识；缺失或为 `null` 表示未确认。`node_identity_conflict: true` 表示来源冲突，不可通过同卡的其他端点推断归属。
+- 仅按已观测的 `gpu_info.device_uuid` 和 `mig_uuid` 归并整卡和分区，不按设备索引、型号或 `physical_device_token` 归并。`host.container_cpu_percent`、`host.container_memory_percent` 和 `gpu_info.process_memory_mb` 属于端点。缺测不是零。详见[推理性能监控](../concepts/perfhud)。
 
 ## 8. 前端重连与服务端连接池
 

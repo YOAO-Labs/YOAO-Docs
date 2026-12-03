@@ -2,85 +2,33 @@
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-10-19
+last_reviewed: 2026-12-03
 ---
 
-# PerfHud — GPU / ML Backend 实时监控浮窗
+# 推理性能监控
 
-> 参考 [ComfyUI-Crystools](https://github.com/crystian/ComfyUI-Crystools) 的“后端 `pynvml`/`psutil` 推送 → 前端趋势图”架构，而非仅在浏览器侧采集。
+管理页 `/admin/health?tab=performance` 显示推理服务的真实快照。超级管理员和项目管理员订阅同一个全局流。页面内的机器筛选不会限制服务端的数据范围。
 
-## 用途
+## 数据来源
 
-Grounded-SAM-2、SAM 3、YOLO、ONNXTools 与 RapidOCR 等 ML Backend 运行预标注或交互推理时，开发与运维人员需要实时观察 GPU 利用率、显存（VRAM）、温度、功耗以及容器 CPU / 内存占用，以便快速定位 OOM 或推理卡顿。常规 `health_meta` 为低频缓存快照，不适合观察秒级实时抖动。
+1. 前台性能视图订阅 `/ws/ml-backend-stats`。API 校验管理员身份，在 Redis 注册该连接的独立租约。
+2. Celery 按秒调度 `publish_ml_backend_stats`。没有存活租约就不探测。推理服务按端点和认证上下文分组，每个端点只读一次 `/health`。
+3. 发布任务向 `ml-backend-stats:global` 发送快照。API 在投递前复核权限。切走、隐藏页面或登出会关闭连接；失联租约自行过期。
 
-## 触发与权限
+## 如何识别共享硬件
 
-- **快捷键**：`Ctrl+Shift+P`（全局快捷键，在 `apps/web/src/App.tsx` 注册）
-- **TopBar 入口**：头像左侧 Activity 图标按钮
-- **权限边界**：仅 `super_admin` 与 `project_admin` 可见（`annotator` / `reviewer` / `viewer` 角色既不渲染切换按钮也不建立 WebSocket 订阅）
+`physical_key` 表示端点及认证上下文。同一端点的多个注册名称在 `bindings` 中列出。两个容器即使部署在同一台机器上，也有各自的端点和负载。
 
-## 数据流
+宿主机由部署内的 `node_id` 标识。发布端把观测到的 GPU 或 MIG UUID 与 `GPU_ARBITER_RESOURCES_JSON` 中的节点匹配。对于 CPU 服务和未登记的设备，可用 `ML_STATS_BACKEND_NODES_JSON` 将注册 UUID 显式映射到节点。来源不符或匹配多台机器时，快照不认定节点；机器名、IP、GPU 型号和容器内编号都不是硬件身份证明。
 
-```text
-┌────────────────────────────────────────┐
-│ ML Backend 容器（5 类第一方推理服务）  │
-│  GET /health 端点                      │
-│   ├─ pynvml: util / temp / power       │
-│   ├─ psutil: cpu_percent / mem         │
-│   └─ torch.cuda.mem_get_info: VRAM     │
-└────────────┬───────────────────────────┘
-             │ HTTP /health
-             ▼
-┌────────────────────────────────────────┐
-│ apps/api Celery beat                   │
-│  publish_ml_backend_stats (每 1s)      │
-│   1. 清理过期租约，读取存活订阅数     │
-│   2. 0 个存活租约 → 跳过探活          │
-│   3. >0 → 拉活跃 backend 的 /health    │
-│   4. publish ml-backend-stats:global   │
-└────────────┬───────────────────────────┘
-             │ Redis Pub/Sub
-             ▼
-┌────────────────────────────────────────┐
-│ apps/api WS /ws/ml-backend-stats       │
-│  - 仅限 super_admin / project_admin    │
-│  - 每条连接领取并定时续期独立租约      │
-│  - 断开时只释放本次订阅的租约          │
-└────────────┬───────────────────────────┘
-             │ WS frame (1s 粒度)
-             ▼
-┌────────────────────────────────────────┐
-│ apps/web/src/components/PerfHud/       │
-│  useMLBackendStats hook                │
-│   - 60s ring buffer (4 项核心指标)     │
-│   - 仅在浮窗展开时建立 WebSocket 连接  │
-│  PerfHud.tsx                           │
-│   - 浮动面板 + 实例切换下拉框          │
-│   - 4 条进度条 + SVG Sparkline 曲线    │
-└────────────────────────────────────────┘
-```
+设备 UUID 相同的服务共用一组整卡曲线。每帧只取一份有效读数，优先最新采样时间，时间相同按后端 ID 选择。MIG 利用率和显存按分区显示；没有父卡读数时不推算功耗或整卡容量。服务展开行保留源端点、容器 CPU/内存、进程显存和模型状态。
 
-## 关键文件
+官方推理插件以 `gpu_info.uuid_source: "observed"` 标记从 NVML 读取的 UUID。旧插件可能原样回传部署选择器；只有选择器而没有观测证据时，设备不计入总数。升级采集 SDK 后再构建和部署插件镜像，容器 CPU 与内存才来自各自的 cgroup：CPU 单核满载为 100%，多核可超过 100%；内存是 cgroup 计费内存占可见硬限制的比例，未设限时以物理内存为分母。两者都不是整机负载。
 
-| 层级                  | 路径                                                              | 核心职责                                                                         |
-| :-------------------- | :---------------------------------------------------------------- | :------------------------------------------------------------------------------- |
-| **ML Backend**        | `apps/{grounded-sam2,sam3,yolo,onnxtools,rapidocr}-backend/`      | `/health` 端点调用 `sample_perfhud()`，在顶层返回 `gpu_info` 与 `host` 段        |
-| **API Schema**        | `apps/api/app/schemas/ml_backend.py`                              | 定义 `GpuInfo`、`HostInfo`、`CacheStats`、`HealthMeta`、`MLBackendStatsSnapshot` |
-| **API Client**        | `apps/api/app/services/ml_client.py`                              | `health_meta()` 抓取并透传 `gpu_info` 与 `host` 段                               |
-| **API WS**            | `apps/api/app/api/v1/ws.py`、`services/ml_stats_presence.py`      | `/ws/ml-backend-stats` 鉴权、投递前角色复核与 Redis 订阅租约                     |
-| **API Worker & Beat** | `apps/api/app/workers/ml_health.py`、`celery_app.py`              | `publish_ml_backend_stats` 任务与 1s 周期调度                                    |
-| **前端组件**          | `apps/web/src/components/PerfHud/`、`components/shell/TopBar.tsx` | 浮窗渲染、60s 环形缓冲区与实例选择切换                                           |
+## 采样边界
 
-> **新接入 Backend 须遵守同一 `/health` 观测契约**：将 GPU 与容器指标放入响应顶层的 `gpu_info` 与 `host` 字段（字段定义见 `_PERFHUD_META_KEYS`），否则 `publish_ml_backend_stats` 无法提取实时指标。
+页面保留最近 60 份实际快照。连接成功、收到心跳、收到空快照是三种不同情况；缺测不填零。断线时保留带时间的快照供排查，明确鉴权失败时清除数据。需要长期历史时使用 [Prometheus 与 Grafana](../../ops/observability/)。
 
-## 性能开销与设计边界
+浏览器诊断独立于推理快照。只有展开且页面在前台时才采集页面 FPS、JS 堆和长任务。上次工作台任务的标注数来自该任务的会话样本，不代表当前页面帧率。
 
-- **无人订阅时不探活**：1s 快照轮询只在 Redis 中还有未过期的订阅租约时触发。连接进程被强制结束时不需要清理钩子，最后一个租约最多 30s 后过期；其他连接续期互不影响。
-- **多人共享广播**：Celery Beat 单实例每秒采集一次并经 Redis Pub/Sub 广播给所有订阅客户端，不会随观察人数增加而放大后端探测压力。
-- **轻量前端渲染**：关闭浮窗即断开 WebSocket；环形缓冲区固定保留最近 60 帧，使用原生 SVG `Sparkline.tsx` 绘制，无额外图表库开销。长期历史趋势请使用 Prometheus + Grafana 看板。
-
-## 相关文档
-
-- 上游协议：[Inference Protocol v2](/plugins/protocols/inference-v2)
-- 监控与告警：[可观测性总览](/ops/observability/)
-- 模型集成架构：[AI 模型集成](./ai-models)
+操作说明见[系统监控](../../user-guide/superadmin/system-monitoring)，帧字段见 [WebSocket 协议](../reference/ws-protocol)。

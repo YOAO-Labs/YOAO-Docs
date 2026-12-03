@@ -120,7 +120,7 @@ export const devSidebar: DefaultTheme.SidebarItem[] = [
               text: "运行环境形态（dev/staging/prod）",
               link: "/dev/concepts/runtime-environments",
             },
-            { text: "性能 HUD", link: "/dev/concepts/perfhud" },
+            { text: "推理性能监控", link: "/dev/concepts/perfhud" },
             { text: "超大图金字塔派生资产", link: "/dev/concepts/image-pyramid-assets" },
             { text: "图片工作台栅格资源协调", link: "/dev/concepts/raster-resource-coordination" },
           ],

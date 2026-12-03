@@ -8,7 +8,7 @@ last_reviewed: 2026-10-26
 
 # 可观测性 / 运维监控
 
-FastAPI `/metrics` 暴露 Prometheus 指标（定义：`apps/api/app/observability/metrics.py`、`apps/api/app/main.py:108`）；超管另可在 `/admin/health` 查看 DB / Redis / MinIO / Celery 实时探测摘要。
+FastAPI `/metrics` 暴露 Prometheus 指标。管理员可在 `/admin/health?tab=performance` 查看推理资源，超级管理员还可在服务健康视图查看 DB、Redis、MinIO 和 Celery 探测。
 
 ## 核心指标与隐私边界
 
@@ -38,7 +38,7 @@ Grafana 自动加载数据源（`infra/grafana/provisioning/`）与仪表盘 `An
 ## ML Backend GPU 自动发现与告警
 
 - **HTTP SD 自动发现**：`ml-backends` job 定期拉取 `GET /api/v1/internal/metrics-targets`（源表 `ml_backend_registry`，`state != disconnected`，可选 `METRICS_SD_TOKEN` Bearer 鉴权），新注册 backend 自动纳入。跨网段 GPU 机可改用 static target；dev 下 `uvicorn` 须绑 `0.0.0.0:8000` 供容器经 `host.docker.internal` 抓取。
-- **GPU 指标（裸名 + `service` label）**：`gpu_utilization_percent`、`gpu_memory_{used,total}_mb`、`gpu_temperature_celsius`、`gpu_power_watts`、`inference_latency_seconds`、`embedding_cache_{hits_total,misses_total,size}`、`container_{cpu,memory}_percent`、`video_tracker_*`、`mask_ai_backend_inference_{total,seconds}`。与超管 PerfHud 共用同一次 NVML/psutil 采样（详见 [PerfHud](/dev/concepts/perfhud)）。
+- **GPU 指标**：`gpu_utilization_percent`、`gpu_memory_{used,total}_mb`、`gpu_temperature_celsius`、`gpu_power_watts`、`inference_latency_seconds`、`embedding_cache_{hits_total,misses_total,size}`、`container_{cpu,memory}_percent`、`video_tracker_*`、`mask_ai_backend_inference_{total,seconds}`。用 `service` 标签区分来源。管理页的[推理性能监控](/dev/concepts/perfhud)按设备归并共享读数。
 - **内置告警（`infra/prometheus/alerts.yml`）**：`MLBackendDown`（`up==0` 5m）、`GPUMemoryHigh`（>90% 10m）、`InferenceLatencyHigh`（P95 >10s 10m），由 `alertmanager`（9093）接收；生产邮件中继配置见[生产邮件与告警](/ops/deploy/docker-compose#production-mail)，排障见[ML Backend 不可用](/ops/runbooks/ml-backend-down)。
 - **建议补充告警**：
   - API p99 > 1s（5m）：`histogram_quantile(0.99, sum by (le)(rate(http_request_duration_seconds_bucket[5m]))) > 1`

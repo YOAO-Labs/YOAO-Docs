@@ -118,8 +118,8 @@ last_reviewed: 2026-10-26
   容器网络隔离、Nginx 反代、LAN 生产形态与独立训练执行器部署拓扑
 - [运行环境形态（dev/staging/prod）](./runtime-environments)：
   同一套代码在开发、预发、生产与多工作树隔离环境下的运行差异
-- [性能 HUD](./perfhud)：
-  开发期内置性能诊断面板的指标采集原理与使用方法
+- [推理性能监控](./perfhud)：
+  管理页如何订阅实时快照、区分宿主机与端点，并避免重复统计共享 GPU
 - [超大图金字塔派生资产](./image-pyramid-assets)：
   超大源图如何生成不可变 overview / tile、视口按需调度与安全交付
 - [图片工作台栅格资源协调](./raster-resource-coordination)：

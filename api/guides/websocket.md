@@ -18,9 +18,10 @@ last_reviewed: 2026-12-01
 | `/ws/batches/project/{project_id}?token=<tok>` | JWT 或 `ak_` API key + 项目访问 | 项目批次状态变更 |
 | `/ws/prediction-jobs?token=<jwt>` | `super_admin` / `project_admin` JWT | 全局预标摘要 |
 | `/ws/video-tracker-jobs/{job_id}?token=<jwt>` | JWT + job 所属任务可见 | 单条视频 tracker 运行与审阅事件 |
-| `/ws/ml-backend-stats?token=<tok>` | `super_admin` / `project_admin` JWT 或 API key | ML backend 运行时指标 |
+| `/ws/ml-backend-stats?token=<tok>` | `super_admin` / `project_admin` JWT 或 API key | 推理端点的全局快照，含可选宿主机标识、GPU/MIG、容器读数和注册绑定 |
 
 - **握手与实时复检**：浏览器通过同源 `ws(s)://<page-host>` 传 query `token`（部署 access log **必须脱敏 `token`**）。握手鉴权失败在 accept 前以 `1008 Policy Violation` 关闭；项目频道**无 5 秒宽限**，每条受保护消息前均按当前权限实时重检，撤权立即停推。
+- 性能流在每帧投递前复核权限。已连接时，凭证失效或角色不再允许订阅会以 `1008` 关闭，客户端应清除受限快照；身份服务暂时不可用以 `1013` 关闭，可稍后重连。网络断开不等于撤权。
 
 ## 心跳、Payload 兼容与断线恢复
 

@@ -18,7 +18,7 @@ last_reviewed: 2026-10-26
   caption="Docker Compose 生产拓扑与网络边界"
 />
 
-- **Celery Beat 必须单实例**：多实例会重复触发定时任务，缺失则审计归档、PerfHud、ML 健康探测等静默失效。
+- **Celery Beat 必须单实例**：多实例会重复触发定时任务，缺失则审计归档、推理性能快照、ML 健康探测等不会定时执行。
 - 默认部署不启动按操作拆分的容器（Workspace、Labeling 类目与 Assets 目录沿用 API 事务，视频最终写入留在 tracker worker）。旧拆分拓扑先看[升级门禁](../upgrade-guide#split-topology-upgrade)。最小资源：1 台 4C8G + 独立 PG 实例。
 
 ### 默认进程、可选服务与凭据 {#module-process-selection}
@@ -100,6 +100,7 @@ import 桶已移除应用自动创建的 7 天规则（已登记预标输入由�
 
 - **Grounded-SAM-2**（`docker-compose.ml-gsam2.yml` `--profile gpu`，端口 8001）：`SAM_VARIANT=tiny`、`DINO_VARIANT=T`、`BOX_THRESHOLD=0.35`、`TEXT_THRESHOLD=0.25`、`MODEL_POOL_CAP=1`（8G 卡 `1`、24G `1–2`、40/80G `2–4`）、`MODEL_POOL_BUILD_TIMEOUT=30`、`IDLE_UNLOAD_SECONDS=600`、`IDLE_CHECK_INTERVAL=60`、`VIDEO_MODEL_POOL_CAP=1`、`VIDEO_MODEL_POOL_BUILD_TIMEOUT=60`、`VIDEO_TRACKER_MAX_WINDOW_FRAMES=16`、`VIDEO_TRACKER_MAX_CONTEXT_FRAMES=64`、`VIDEO_IDLE_UNLOAD_SECONDS=600`。
 - **SAM 3**（`docker-compose.ml-sam3.yml` `--profile gpu-sam3`，端口 8002，CUDA 12.8）：`SAM3_EMBEDDING_CACHE_SIZE=32`、`SAM3_SCORE_THRESHOLD=0.5`、`SAM3_IDLE_UNLOAD_SECONDS=600`、`SAM3_IDLE_CHECK_INTERVAL=60`、`SAM3_GPU_DEVICE_ID=1`（单卡改 `0`，严禁多值或 `all`）。
+- **性能页节点归属**：在 `GPU_ARBITER_RESOURCES_JSON` 登记设备与宿主机；对 CPU 服务或未登记的设备，用 `ML_STATS_BACKEND_NODES_JSON` 显式声明「后端注册 UUID → 节点名」。修改映射后重建消费 `default` 队列的 `celery-worker` 容器。映射只能证明机器归属，不能替代插件对设备 UUID 的观测。见[性能监控的数据来源](../../dev/concepts/perfhud)。
 
 ### 2.5 应用邮件与监控告警 {#production-mail}
 
