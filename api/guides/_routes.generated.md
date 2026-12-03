@@ -658,6 +658,7 @@
 |---|---|
 | GET | `/files/tasks/{task_id}/original-identity` |
 | GET | `/files/tasks/{task_id}/original` |
+| GET | `/files/tasks/{task_id}/original-image` |
 | GET | `/files/tasks/{task_id}/links/{link_id}/original-identity` |
 | GET | `/files/tasks/{task_id}/links/{link_id}/original` |
 | GET | `/datasets/{dataset_id}/items/{item_id}/original-identity` |
@@ -1034,6 +1035,7 @@
 | GET | `/` |
 | GET | `/next` |
 | GET | `/{task_id}` |
+| GET | `/{task_id}/participant-presence` |
 | GET | `/{task_id}/neighbors` |
 
 ## `tasks/locks.py`
@@ -1305,4 +1307,4 @@
 
 ---
 
-_共 122 模块 / 783 路由_
+_共 122 模块 / 785 路由_

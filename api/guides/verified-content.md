@@ -2,7 +2,7 @@
 audience: [dev, project_admin, super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-03
 ---
 
 # 内容核验与严格图片读取
@@ -29,6 +29,19 @@ last_reviewed: 2026-12-01
 | DatasetItem | `/datasets/{dataset_id}/items/{item_id}/original-identity` | `/datasets/{dataset_id}/items/{item_id}/original` | `datasets:read` + Dataset 管理权 |
 
 - 响应 `application/octet-stream`、`no-store`、`nosniff`、强 ETag 与 `X-Content-SHA256`；拒 Range（`416`）、HEAD（`405`）与 304。上限 **512 MiB**（超限 `413`）、每进程 2 暂存槽（满返 `429`）、复制/发送各 120s 合作期限。原地引用返 `409 reference_requires_verified_content`。已发布封存迁移映射时按目标 VersionId/ETag 读取（见[迁移映射运维](/ops/deploy/storage-migration-inventory#发布托管原件读取映射)）。
+
+### 单请求读取托管任务原图
+
+`GET /files/tasks/{task_id}/original-image` 需要 `tasks:read` 和任务可见权限。工作台第一次打开托管图片时可以直接调用此接口。服务端确定当前原件、读取全部字节并核验 SHA-256，在交付前重新核对权限与绑定。成功时返回 `200 application/octet-stream`，由客户端解码。
+
+| 响应头 | 含义 |
+| --- | --- |
+| `X-Original-Content-Id` | 本次读取的原件 UUID |
+| `X-Original-Owner-Kind` | 数据集资产 `dataset_asset` 或任务自有原件 `task_original` |
+| `X-Content-SHA256` | 已核验字节的 64 位小写 SHA-256 |
+| `Content-Length` | 完整原件的字节数 |
+
+客户端已有缓存时，可调用 `/files/tasks/{task_id}/original-identity` 确认当前权限和内容身份后复用。单请求接口沿用完整下载的 512 MiB 上限，超限返回 `413`，Range 请求返回 `416`。对其他媒体类型返回 `415 original_image_requires_image`，引用任务沿用引用内容读取接口。
 
 ## 视频原件准备与范围读取
 
