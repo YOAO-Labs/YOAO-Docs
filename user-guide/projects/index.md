@@ -12,6 +12,8 @@ last_reviewed: 2026-12-01
 
 ## 创建向导核心决策（6 步）
 
+桌面显示全部六步，窄屏只显示当前步骤的名称和进度。第一步可按 `Tab` 移到「数据类型」，再用方向键切换选项。
+
 1. **类型与工具集**：三选一媒体类型（图片 / 视频 / 3D 点云），按需勾选几何工具单位（`bbox`、`region` = polygon + mask 打包、`polyline`、`rotated_bbox`、`keypoint`、`lidar_box_3d`）。
    - **交互式 AI 不在工具集勾选**：SAM 智能点/框、Exemplar、Magic Box 产物按几何归入 `region` 或 `bbox`，开关在「项目设置 → 模型服务 → 交互式 AI 工具」（默认开）。
    - **scene 模式**：图片 / 3D 点云可选（见下方）。
