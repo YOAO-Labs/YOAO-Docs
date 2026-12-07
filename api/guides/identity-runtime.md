@@ -105,7 +105,7 @@ last_reviewed: 2026-12-07
 - 登录顺序：密码校验 → 账号启用 → 邮箱验证 gate；失败计数使用独立 Redis 身份（仅限 `login_failed:*` 的 `GET/INCRBY/EXPIRE/DEL`），Redis 故障放行。
 - 签发声明固定为 `sub/role/exp/jti/gen/iss`（`jti=operation_id`，`gen` 为精确 64 位整数）；原始 JWT 不入回执。`refresh` 不撤销旧 JWT，`logout_all` 仅推进 JWT 代次，API key 保持有效。
 - 失败信封 `{code,failed_count}`：附加码含 `invalid_credentials`、`captcha_required`、`email_not_verified`、`invalid_token`、`malformed_token`、`account_busy`（409）、`credential_busy`（503）、`operation_conflict`。错误密码 / 停用 / 未验证登录仍提交业务审计。
-- 跨语言字节稳定性：HS256 key 为 `HMAC-SHA256(secret, issuer)` 小写 hex UTF-8，payload 键顺序固定 `sub,role,exp,jti,gen,iss`，Base64URL 无填充；会话派生域 `aap-identity-sessions/v1`，测试向量见 `apps/identity/tests/fixtures/session_vectors.json`。详见 [ADR-0117](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0117-independent-identity-session-commands.md)。
+- 跨语言字节稳定性：HS256 key 为 `HMAC-SHA256(secret, issuer)` 小写 hex UTF-8，payload 键顺序固定 `sub,role,exp,jti,gen,iss`，Base64URL 无填充；会话派生域 `aap-identity-sessions/v1`，签发与派生实现分别见 `app.modules.identity.security` 和 `app.modules.identity.session_manager`。详见 [ADR-0117](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0117-independent-identity-session-commands.md)。
 
 ## 自助账户命令
 

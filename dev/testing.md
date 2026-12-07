@@ -19,7 +19,7 @@ last_reviewed: 2026-11-23
 | 要证明的行为                       | 首选入口                                                                                                                        |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | Python 纯规则、便携契约或 owner 包 | 所属 Python 项目 `uv run pytest <文件或 nodeid>`（仅无服务依赖用例可脱离隔离环境）                                              |
-| API 事务、锁、权限、任务或真实存储 | `dev:worktree exec --mode test` 定向 API pytest；独立 LOGIN/镜像/恢复选模块验证器                                               |
+| API 事务、锁、权限、任务或真实存储 | `dev:worktree exec --mode test` 定向 API pytest。Compose 配置和迁移见[模块专项](./how-to/run-specialized-tests#模块边界定向验收)                                               |
 | Web 组件与客户端请求               | `pnpm --filter web test <文件或目录>`（MSW 不替代后端权限/持久化验证）                                                          |
 | 浏览器业务、真实媒体或渲染         | `dev:worktree exec --mode e2e` 运行目标 Playwright spec；Mask/点云/视频/源码 Worker 走专项入口                                  |
 | ML 协议、SDK 工件或训练与存储      | [ML CPU runner](/plugins/protocols/inference-v2#协议验证) 或[模块与领域专项](./how-to/run-specialized-tests)                     |
@@ -91,5 +91,5 @@ API fixture 见 `apps/api/tests/conftest.py`；E2E 门控夹具契约见 [Identi
 
 - **结果判读**：对照实际 collection、逐用例报告与退出码，分别记录未收集/跳过/失败/资源未清理；核心失败后重试转绿不代表核心通过；PR 浏览器选集按 `scripts/audit-e2e-requirements.mjs` 核对 `e2e-selection-report`。
 - **静态门禁**：`pnpm lint` 检查重复参数/标题、空 `expect`、E2E 导入 `/src/` 及不严谨的写入等待；`pnpm --filter web lint:pagination`（`apps/web/scripts/check-no-legacy-pagination.mjs`）阻断重新引入传统页码分页组件/Hook 及 Lucide 漏斗图标；`pnpm lint:comments` 检查源码注释门禁（`--base <提交>` 查分支，`--test` 自测）。
-- **OpenAPI 契约**：公开路由或 Schema 变更后跑 `pnpm openapi:export` → `pnpm openapi:check` → `pnpm codegen`（`packages/python-sdk/tests/test_openapi_contract.py` 校验零漂移，`apps/api/tests/test_openapi_cursor_pagination_contract.py` 校验全量列表接口零 `offset`/`page`/`page_size`/`pages` 分页字段回流，见[OpenAPI Codegen](./concepts/api-schema-boundary#openapi-codegen)）。
+- **OpenAPI 契约**：公开路由或 Schema 变更后跑 `pnpm openapi:export` → `pnpm openapi:check` → `pnpm codegen`（`packages/python-sdk/tests/test_openapi_contract.py` 校验零漂移，`apps/api/tests/test_projects_pagination.py` 覆盖项目列表的游标推进、末页和非法游标，见[OpenAPI Codegen](./concepts/api-schema-boundary#openapi-codegen)）。
 - **Pre-commit**：安装见 [DEV.md](https://github.com/YOAO-Labs/YOAO/blob/dev/DEV.md)，失败时修复根因勿跳过。

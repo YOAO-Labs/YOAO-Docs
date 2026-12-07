@@ -40,7 +40,7 @@ docker compose -f docker-compose.yml -f docker-compose.assets-media.yml \
 入口：`POST /v1/video-tracker-inputs/{input,prepare,reference}`（请求 ≤ 64 KiB、响应 ≤ 2 MiB、链接 ≤ 1h，不含原始路径或租约）。
 
 - `prepare` 事务外 HEAD 固定字节身份（准备未完不启推理，每窗重签同保留版本，来源变化失败关闭不切回 Task URL）。取消后停止新窗（普通跟踪部分候选可审，修正取消丢弃）。
-- **GC 与租约围栏**：清理同时核对 Jobs execution journal（仅 writer 终结且 execution 已退役或从未启动才解除保留，Annotation pin 独立保留）；默认清理租约 600s（native 60–7200s）。升级/回退领取围栏前须停 `apps/assets-cleanup` 并等旧租约到期（或隔离 S3 删除凭据）。详见[媒体输入升级](/ops/upgrade-guide#media-input-cutover)。
+- **GC 与租约围栏**：清理同时核对 Jobs execution journal（仅 writer 终结且 execution 已退役或从未启动才解除保留，Annotation pin 独立保留）；默认清理租约 600s（native 60–7200s）。升级/回退领取围栏前须停 `assets-cleanup` 进程并等旧租约到期（或隔离 S3 删除凭据）。详见[媒体输入升级](/ops/upgrade-guide#media-input-cutover)。
 
 ## 图片输入与批量输入清单
 

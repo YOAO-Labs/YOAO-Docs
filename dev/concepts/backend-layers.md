@@ -43,7 +43,7 @@ flowchart LR
 | **作业终态与取消** | `job_terminal.py`、`job_cancellation.py` | 按 kind 路由到 `mask_qc`、`point_cloud_quality`、`mask_repair`、`mask_formats`、`training_datasets`（`TrainingDatasetCancellationPort`）的领域回填与取消；评估与主动学习维持自身失联/attempt fencing。`JobExecutionControl` 注入 Celery 非强制撤销；通用作业行由 `jobs_lifecycle_data.py` 写入（不自行提交）。 |
 | **失败预测重试** | `prediction_retry.py`、`durable_prediction_retry.py` | 准入事务固定管理权、失败项、Labeling 作用域、pending Job 与 outbox；Jobs 持租约/派发账本，Labeling 持不可变 attempt 与结算；成功写入 Prediction/Meta、删失败行与结算同事务。详见[失败预测重试](/api/guides/module-data#失败预测重试)。 |
 | **素材入库与建题** | `dataset_task_creation.py`、`dataset_ingest.py`、`nuscenes_import.py`、`dataset_reset.py` | 初始/追加建题通过 `LabelingTaskService` 调用冻结原生 SQL（默认每块 5000 项，持久游标断点恢复；nuScenes 关闭内部分块提交，与素材/标定共单事务）。普通上传走 `DatasetUploadWorkflow`（intent → staging ETag 条件拷贝 → 原子 Item/Labeling append）。图片尺寸回填复用 `DatasetService.set_item_dimensions`。`DatasetResetWorkflow` 仅清库不删对象。 |
-| **素材解绑与删除** | `dataset_deletion.py` | 项目解绑调用 `yoao_workspace_v1.unlink_dataset`，同事务组合保留检查、Diagnostics 解绑、Assets 派生清理 outbox、Jobs 精确代次取消、Labeling 删除与计数、Audit 与回执（保留原始文件）。公开 Dataset/Item 删除走 Assets 原生命令，清理 outbox 由独立 `apps/assets-cleanup` 轮询执行（见 [ADR-0096](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0096-assets-source-deletion-and-cleanup.md)）。 |
+| **素材解绑与删除** | `dataset_deletion.py` | 项目解绑调用 `yoao_workspace_v1.unlink_dataset`，同事务组合保留检查、Diagnostics 解绑、Assets 派生清理 outbox、Jobs 精确代次取消、Labeling 删除与计数、Audit 与回执（保留原始文件）。公开 Dataset/Item 删除走 Assets 原生命令，清理 outbox 由 `assets-cleanup` 进程轮询执行（见 [ADR-0096](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0096-assets-source-deletion-and-cleanup.md)）。 |
 | **项目删除与孤儿清理** | `project_deletion.py`、`project_task_cleanup.py` | 项目删除调用 `yoao_workspace_v1.delete_project` 同事务组合各 owner 清理、Audit 与回执（不删原始素材，见 [ADR-0094](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0094-transactional-project-deletion.md)）。`cleanup_annotation_orphans` 锁项目并按批次→任务→标注序修剪（默认 dry-run，NOWAIT 忙锁返回冲突）。 |
 | **标注生命周期与修改** | `task_lifecycle.py`、`task_review.py`、`task_submission.py`、`annotation_create.py`、`annotation_mutation`、`annotation_cross_frame.py`、`candidate_decision.py`、`mask_annotation_slices.py` | 全部仅收 actor UUID 与值端口：单题/整批送审（默认 200 题分块）、审核认领/通过/退回、幂等创建（`Idempotency-Key` + canonical 摘要防冲突）、PATCH/DELETE/批量编辑、人工候选接受/驳回、跨帧传播/插值（按稳定 Task ID 序加锁；异步作业用 `CrossFrameBatchStager`）及 Mask 切割/恢复（30 天期限）。锁后均投影 `IdentityActorFacts` 供审计与通知。 |
 | **预标注与二次推理** | `preannotation_execution.py`、`bulk_clear_preannotate.py` | `run_preannotation` 接收 `BatchPredictionRequest` 与帧派发端口，通过 `ApplyPredictionResultPort` 回写候选与分区 Meta；二次推理用不可变 `secondary_inference_result` 经 `SecondaryInferenceWritePort` 写回；批量清空由 `bulk_clear_preannotate` 组合 `annotation_cleanup`、`PredictionService.delete_for_tasks`、`jobs_lifecycle_data` 与 `BatchService`。 |
@@ -71,10 +71,11 @@ flowchart LR
 
 此外，**数据集与受控存储服务群**围绕共享包 `apps/_shared/filesystem_read`、`apps/_shared/site_agent_contract` 及 `apps/storage-agent` 构建（见[存储位置、连接器与用途绑定](./storage-connections)）；**在线学习与训练服务群**围绕 `apps/_shared/task_contract`、`apps/_shared/training_contract` 及独立拉取式执行器 `apps/training-executor` 构建；**共享原生媒体原语**由 `media_process.py` 与 `media_probe.py` 提供。
 
-**架构守卫（CI 强制拦截）**：
+**架构审查约定**
+
 1. 稳定契约与叶模块不反向导入高层编排；package `__init__.py` 不 eager-import 高层图。
 2. `app.services.*` 不得反向导入 `app.api`、`app.workers`、`app.application`、`app.deps`；外部执行一律注入纯端口。
-3. 历史平铺兼容层已物理删除，由 `tests/test_domain_package_architecture.py`（含全图 SCC 无环检查）、`tests/test_compat_facades.py` 与 `scripts/check_removed_service_modules.mjs` 防止回流。
+3. 调用方从领域模块或装配入口导入实现。修改所有权时检查受影响的路由、任务与事务调用，并运行[模块边界定向验收](../how-to/run-specialized-tests#模块边界定向验收)。
 
 ### 关键领域边界与权限锁序
 
@@ -82,11 +83,11 @@ flowchart LR
   - `yoao_workspace_contract.access` 持有纯 `ProjectAccess` 与能力枚举；`services/project_access.py`、`project_write_guard.py` 与 `task_access.py` 负责当前权威解析与同事务锁定（**锁序固定为 账号 → 项目 → 成员 → 批次/任务**）。
   - 写路径账号锁由 `IdentityAccountLockData` 调用 `yoao_identity_v1.lock_accounts_{share,update,key_share}` 绑定调用方事务并投影 5 字段只读 `IdentityActorFacts`。项目权威采用 `FOR KEY SHARE`（与所有权转移/删除的 `FOR UPDATE` 互斥，但不阻塞项目计数原子增减）；Group 指派调用 `yoao_workspace_v1.lock_group_assignment_scope`（按 Group → User 顺序与账号安全变更协调）。
   - 请求级认证上下文（`get_current_user` / `get_current_principal`）与 WebSocket 身份事实**不可替代**写事务内的锁后重读与最新权威校验。
-- **Identity 可移植所有者（`apps/identity`）**：
+- **Identity 可移植所有者（`apps/api/app/modules/identity/`）**：
   - 已独立承接自有 API Key（`aap-identity-keys/v1`）、核心会话（`aap-identity-sessions/v1`）、自助注销（`deactivation_*`）、完整邀请生命周期（`aap-identity-invitations/v1`，SMTP 交由 `identity-mail-v2` 异步投递）、用户目录查询/导出（`aap-identity-directory/v1`，ADR-0123）、批量摘要 `resolve_briefs`（ADR-0129）、管理员密码重置（ADR-0124）、平台角色变更（ADR-0125）、停用/恢复（ADR-0126）、软删（ADR-0127）、离职交接（ADR-0128）与运维 provisioning（ADR-0132）。
   - 在线状态（presence）与账号偏好拆分为一对一私有行，避免普通原件读取的账号锁与偏好写入争用。
   - 自助注销、管理员停用/删除与离职保持各自独立副作用（如自助注销不推凭据 generation、不转交任务）；所有降级/停用/离职共享最终超管 advisory try-lock 防并发清空最后超管。
-- **Workspace 可移植所有者（`apps/workspace`）**：
+- **Workspace 可移植所有者（`apps/api/app/modules/workspace/`）**：
   - 承接项目/模板配置与查询（ADR-0136、ADR-0139）、访问上下文（ADR-0141）、成员命令与目录/提及（`aap-workspace-membership/v1`、ADR-0140）、类别重命名（ADR-0143）及指南素材受管引用（`guide_assets_step`，Workspace 不持对象凭据，见[指南素材命令与对象能力](./module-deployment#指南素材命令与对象能力)）。
   - 所有命令通过绑定调用方 `AsyncSession` 的进程内适配器执行，默认运行凭据收紧私表 ACL（见[默认存储围栏](./module-deployment#workspace-default-private-storage)）。
 - **Assets 媒体、目录、空间与导入**：
@@ -101,7 +102,7 @@ flowchart LR
   - 数据构建通过 `ProjectTaskSourceReader`（上限 20,001 题）读取不可变标注事实；评估与主动学习分别通过 `CurrentTaskSourceReader`、`LabelingActiveLearningSources` 与 `assets_active_learning_fence` 读取脱离 ORM 的来源切片并各自维护 Run/Round/Attempt 账本。
   - 业务删除仅暂存 `training_storage_cleanup.stage_deletion` 删除意图，提交后由清理器按已保存 bucket/key 回收。
 - **Notifications 与 Discussion**：
-  - `apps/notifications`（`yoao_notifications_v1` 迁移 `0311`/`0314`/`0316`/`0318`）持有偏好、写入、已读与删除原生能力；普通 API LOGIN 无通知表直接写权限，变更提交后由 API 发布 `notifications.sync` 或交由 delivery outbox 投递。
+  - `apps/api/app/modules/notifications/`（`yoao_notifications_v1` 迁移 `0311`/`0314`/`0316`/`0318`）持有偏好、写入、已读与删除原生能力；普通 API LOGIN 无通知表直接写权限，变更提交后由 API 发布 `notifications.sync` 或交由 delivery outbox 投递。
   - 标注贡献证据与首次审核事实统一由 `services/annotation_evidence.py` 持有。
 
 ## 模型、Schemas、Middleware 与 Workers
@@ -117,7 +118,7 @@ flowchart LR
 | :--- | :--- |
 | **路由层** | `apps/api/tests/test_<feature>.py`（异步 `httpx.AsyncClient` 验完整 HTTP 契约与权限） |
 | **服务层** | `apps/api/tests/test_<service>_service.py`（状态机、锁顺序与边界条件） |
-| **领域架构** | `apps/api/tests/test_domain_package_architecture.py`（单向依赖、无环 SCC 与防回流） |
+| **模块边界** | 见[模块边界定向验收](../how-to/run-specialized-tests#模块边界定向验收)，按依赖、权限与事务选择用例 |
 | **Workers** | `apps/api/tests/test_<task>.py`（幂等性、回滚与终态通知） |
 
 ## 权威数据与写入所有权

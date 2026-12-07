@@ -21,12 +21,12 @@ last_reviewed: 2026-12-01
 
 - **对象键与限额**：`raster-masks/sha256/{sha[0:2]}/{sha[2:4]}/{sha}.json[.gz]`（兼容旧 `coco_rle_gzip`）。规范 JSON ≤ **4 MiB**、压缩 ≤ **8 MiB**、gzip 展开比 ≤ **20**、runs ≤ **100 万**；单进程并发 1（忙返 `503`）。
 - **归属模式**：配置 `ASSETS_MASK_CONTENT_URL` 时 API 仅走独立 owner（失败不回退，对象在 `raster-masks/sha256/...`）；未配置时走 API 自身保存归属（`raster-masks/objects/{uuid}.json[.gz]`，见[持久 RLE 归属](/dev/concepts/storage-connections#持久-rle-的独立归属与发布保护)）。切换模式不迁移、不双写。部署边界见[独立部署台账](/dev/concepts/module-deployment#mask-内容字节服务)。
-- **S3 策略红线**：cleanup 身份 IAM 必须显式 Deny `s3:DeleteObjectVersion`（同步 `scripts/mask_content_s3_policy.py`），绝不物理删历史版本。
+- **S3 策略红线**：cleanup 身份 IAM 必须显式 Deny `s3:DeleteObjectVersion`，绝不物理删历史版本。
 
 ## 持久回收协议（`aap-assets-mask-gc/v1` & `aap-labeling-mask-gc/v1`）
 
 - 清理端提供 `POST /v1/mask-gc/{scan,execute,status}`（≤ 1000 项/页、≤ 1 MiB）。执行前条件创建不可变 `raster-mask-gc/v1/<operation_id>/request.json` 抢占唯一执行权，结果写 `receipt.json`（`deleted`/`missing`/`content_changed`）；丢失回包保留待定态，绝不凭后续 HEAD 不存在补造成功。
-- Labeling 侧维护每键代次、删除意图与引用根（含区域审核、跟踪输入与上传预约）；预检与最终写匹配同代次，冲突返 `409`。独立协调运行时 `apps/labeling-mask-gc` 暴露 `POST /v1/mask-gc/{run,progress}`（`LABELING_MASK_GC_URL/TOKEN` 启用，不回退本地）：`scan_pages` 1–20（默认 1）、`delete_limit` 1–100（默认 100）、`dry_run`（`after_key` 仅 dry-run 可传）。默认 Celery Beat `purge_unreferenced_raster_masks` 仅维护已登记保存目标，不扫历史 SHA 对象。
+- Labeling 侧维护每键代次、删除意图与引用根（含区域审核、跟踪输入与上传预约）；预检与最终写匹配同代次，冲突返 `409`。可选的 `labeling-mask-gc` 服务复用 API 镜像，提供 `POST /v1/mask-gc/{run,progress}`（`LABELING_MASK_GC_URL/TOKEN` 启用，不回退本地）：`scan_pages` 1–20（默认 1）、`delete_limit` 1–100（默认 100）、`dry_run`（`after_key` 仅 dry-run 可传）。默认 Celery Beat `purge_unreferenced_raster_masks` 仅维护已登记保存目标，不扫历史 SHA 对象。
 
 ## 手动回收运行入口 {#mask-gc-operator}
 
@@ -38,4 +38,4 @@ docker compose --env-file "$HOME/.config/yoao/mask-gc.env" -p yoao-mask-gc \
   --profile mask-gc up -d --build --wait labeling-mask-gc
 ```
 
-仅监听回环 8771 且关闭自动轮询；预览先传 `dry_run=true`，`python -m yoao_labeling_mask_gc_runtime --once` 会执行真实**写入**回收。
+仅监听回环 8771 且关闭自动轮询；预览先传 `dry_run=true`，向协调进程传入 `--once` 会执行一轮真实回收并写入删除回执。

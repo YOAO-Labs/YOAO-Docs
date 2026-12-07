@@ -16,7 +16,7 @@ last_reviewed: 2026-10-24
 
 | 频道                    | URL                                           | 鉴权（query `token`）                                            | Redis 频道                                                   | 用途                                               |
 | ----------------------- | --------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------ | -------------------------------------------------- |
-| 用户通知                | `/ws/notifications?token=<jwt>`               | JWT                                                              | `notify:{user_id}` (`yoao_notifications.redis_pubsub`)       | 任务分配、AI/训练/评估终态、导出完成、@提及等      |
+| 用户通知                | `/ws/notifications?token=<jwt>`               | JWT                                                              | `notify:{user_id}` (`app.modules.notifications.redis_pubsub`)       | 任务分配、AI/训练/评估终态、导出完成、@提及等      |
 | 预标注进度（单项目）    | `/ws/projects/{project_id}/preannotate`       | JWT 或 `ak_` + 项目访问                                          | `project:{project_id}:preannotate`                           | 单次自动预标注逐 batch 进度                        |
 | Batch 状态广播          | `/ws/batches/project/{project_id}`            | JWT 或 `ak_` + 项目访问                                          | `project:{project_id}:batch`                                 | 项目级 batch 状态翻转广播                          |
 | Prediction Jobs（全局） | `/ws/prediction-jobs?token=<jwt>`             | JWT（`super_admin`/`project_admin`）                             | `global:prediction-jobs`                                     | Topbar 徽章与跨项目 toast（开始/结束/失败三时点）  |
@@ -31,7 +31,7 @@ last_reviewed: 2026-10-24
 ### 2.1 鉴权与消息格式
 
 - **鉴权**：仅接受 JWT（不接受 `ak_`），经 `IdentityGateway.authenticate` 校验，失败在 `accept` 前 close `1008 Policy Violation`。握手后**逐帧**重验 JWT；普通业务消息还须有可解析通知 ID、确认持久化行属当前用户且重验目标项目权限（仅 `notifications.sync` 豁免行查询）。
-- **业务通知事件**（契约 `aap-notification-realtime/v1`，Schema 见 `apps/notifications/src/yoao_notifications/realtime_event.schema.json`）：
+- **业务通知事件**（契约 `aap-notification-realtime/v1`，冻结 JSON Schema 位于 `apps/api/app/modules/notifications/realtime_event.schema.json`）：
 
 ```json
 {

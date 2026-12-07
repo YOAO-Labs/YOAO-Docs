@@ -18,7 +18,7 @@ last_reviewed: 2026-10-26
 | API 路由 / 工作流 / 服务 / Worker | `apps/api/app/{api/v1,application,services,workers}/**` | 路由 → 工作流/服务；服务禁反导入口/工作流/worker；项目授权在 `project_access`，任务准入在 `task_access`，聚合在 `project_aggregates` |
 | ML 共享运行时与掩码工具 | 外部 `Plugin-SDK/packages/inference/{runtime,mask-utils}`（固定 wheel） | `ManagedLruPool` 池内核、RLE/多边形无状态工具 |
 | 共享纯契约包 | `apps/_shared/{protocol_v2,task_contract,training_contract,filesystem_read,site_agent_contract,workspace_contract,audit_contract}` | 推理协议、视觉任务词表、训练参数快照、Linux `openat2` 只读锚点、站点 Agent 契约、Project 只读快照、审计请求上下文 |
-| 可移植领域所有者 | `apps/{identity,workspace,notifications,inference,assets-catalog,assets-source,assets-media,assets-cleanup,media-probe}` | 独立契约、portable manager 与版本化 PostgreSQL 能力（完整演进状态见[模块部署](./module-deployment)） |
+| 后端领域所有者 | `apps/api/app/modules/`、`apps/{inference,assets-source,assets-media,media-probe}` | API 内的领域实现，以及保留独立发行入口的推理、来源、媒体与探测服务（完整演进状态见[模块部署](./module-deployment)） |
 | 独立执行进程 | `apps/training-executor`、`apps/storage-agent` | 拉取式训练监督器（OS flock 独占 GPU）；出站 HTTPS 只读站点 Agent（零入站监听） |
 | 事务数据能力 | `apps/api/alembic/sql/0190*` 起 | 同库冻结 SQL/JSON 能力 |
 | 官方推理与训练插件 | 外部 `YOAO-Plugins/plugins/{inference,trainer}/*` | 独立容器镜像与权重声明（见[官方插件目录](/plugins/official/)） |
@@ -29,11 +29,11 @@ last_reviewed: 2026-10-26
 | :--- | :--- | :--- |
 | **项目与平台权限** | `yoao_workspace_contract.access`（纯值）+ `services/project_access.py`（`resolve_project_access`、`is_privileged_for_project`）+ `services/project_aggregates.py` | 每次重读账号与项目，未知角色 fail closed；前端 `useProjectAccess`/`RequireProjectAccess` 不重算矩阵 |
 | **任务访问与写围栏** | `services/task_access.py`、`services/project_write_guard.py`、`services/labeling_write_guard.py` | 统一锁序：账号 → 项目 → 成员 → 批次/任务；推理候选由 `ApplyPredictionResultPort` 经 `labeling_write_scope` 复核 |
-| **Identity 所有者** | `apps/identity/src/yoao_identity/*` + `services/identity_*` | 承接会话、API Key、邀请（配 `identity-mail-v2`）、目录/导出、批量 `resolve_briefs`（ADR-0129）、分组、自助注销、管理员密码重置/角色变更/停用/软删/离职、运维 provisioning 与同事务账号锁（ADR-0131/0132） |
-| **Workspace 所有者** | `apps/workspace/src/yoao_workspace/*` + `services/workspace_*` | 承接项目/模板配置与查询、访问上下文、成员命令与目录/提及、类别重命名、指南素材受管引用与项目删除/素材解绑 |
-| **Assets 与媒体** | `apps/assets-{catalog,source,media,cleanup}`、`apps/media-probe`、`services/task_uploads.py`、`services/image_pyramid.py` | 目录/空间/上传/连接器导入/视频与图片派生经原生能力与受限 LOGIN 驱动；`apps/assets-cleanup` 轮询清理 outbox |
+| **Identity 所有者** | `apps/api/app/modules/identity/` + `services/identity_*` | 承接会话、API Key、邀请（配 `identity-mail-v2`）、目录/导出、批量 `resolve_briefs`（ADR-0129）、分组、自助注销、管理员密码重置/角色变更/停用/软删/离职、运维 provisioning 与同事务账号锁（ADR-0131/0132） |
+| **Workspace 所有者** | `apps/api/app/modules/workspace/` + `services/workspace_*` | 承接项目/模板配置与查询、访问上下文、成员命令与目录/提及、类别重命名、指南素材受管引用与项目删除/素材解绑 |
+| **Assets 与媒体** | `apps/api/app/modules/{assets_catalog,assets_cleanup}/`、`apps/{assets-source,assets-media}`、`apps/media-probe`、`services/task_uploads.py`、`services/image_pyramid.py` | 目录/空间/上传/连接器导入/视频与图片派生经原生能力与受限 LOGIN 驱动；`assets-cleanup` 进程从 API 镜像启动，轮询清理 outbox |
 | **Inference 与编排** | `yoao_inference.{pipeline_manager,preannotate,capabilities,gpu}`、`services/ml_routing/`、`application/ml_registry_deletion.py` | 命名预标 CRUD/apply、能力快照、路由/GPU 仲裁与 registry 删除清项目主绑定 |
-| **Labeling / 质检 / 通知** | `application/{task_lifecycle,task_review,task_submission,annotation_*,candidate_decision,quality_execution,raster_mask_retention}.py`、`services/{annotation_evidence,labeling_assignment}.py`、`apps/notifications` | 所有写命令消费 actor UUID 与值端口；通知写/偏好/已读/删由 `yoao_notifications_v1` 持有；作业读取/取消/重试走 `async_job_contracts` |
+| **Labeling / 质检 / 通知** | `application/{task_lifecycle,task_review,task_submission,annotation_*,candidate_decision,quality_execution,raster_mask_retention}.py`、`services/{annotation_evidence,labeling_assignment}.py`、`apps/api/app/modules/notifications/` | 所有写命令消费 actor UUID 与值端口；通知写/偏好/已读/删由 `yoao_notifications_v1` 持有；作业读取/取消/重试走 `async_job_contracts` |
 
 ## 3. 核心调用链速查
 
@@ -133,7 +133,7 @@ last_reviewed: 2026-10-26
 | `backfill_scenes` / `backfill_frame_poses` / `backfill_image_pyramids` / `backfill_task_datasets` | 分别由场景/位姿/派生/任务数据集所有者按各自提交策略执行 |
 | `app.cli.video.rebuild_timetable` | 逐 item 提交并在回滚后刷新身份 |
 | seed / fixture | `seed`、`seed_assets`、`seed_coco8`、`seed_large_images`、`seed_pointcloud`、`seed_scale`、`seed_video`、`nuscenes_fixture`、`prepare_e2e_db` |
-| 诊断 / 契约 / 产物工具 | `audit_project_roles`、`benchmark_image_pyramid`、`check_removed_service_modules`、`dump-openapi`、`freeze_gpu_ledger_lua`、`validate_gpu_arbitration` |
+| 诊断 / 契约 / 产物工具 | `audit_project_roles`、`benchmark_image_pyramid`、`dump-openapi`、`freeze_gpu_ledger_lua`、`validate_gpu_arbitration` |
 
 > 训练执行器 `python -m training_executor.worker` 为独立 HTTP 拉取进程；`yoao` CLI/TUI 仅消费公开 HTTP/WS（管理员用 `yoao plugins` 管插件）。
 

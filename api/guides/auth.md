@@ -23,7 +23,7 @@ SDK/CLI 会话与敏感输出说明见[账户、管理与运维](/sdk/account-an
 ## 工作台时长上报与账号偏好
 
 - **时长批量上报**：`POST /api/v1/auth/me/task-events:batch`（1–200 条，`collector_version=session-v2`，幂等 `client_id` 冲突不覆盖；返回 `accepted`/`queued_async`/`discarded`，单条永久失效不阻断其余项）。详见[项目成员绩效数据](../../dev/concepts/project-performance.md)。
-- **稀疏偏好与布局 CAS**：`GET`/`PATCH /api/v1/auth/me/preferences`（由 `apps/identity` 单事务持有，见[自助账户命令](./identity-runtime#自助账户命令)）：
+- **稀疏偏好与布局 CAS**：`GET`/`PATCH /api/v1/auth/me/preferences`（由 `apps/api/app/modules/identity/` 单事务持有，见[自助账户命令](./identity-runtime#自助账户命令)）：
   - `ui` 子树：`theme`（`light|dark|system`）、`secondary_bar_hidden`、`changelog_seen_version`；`workbench.common.showAnnotationComments` 默认 `true`。
   - `workbench.layout.workspace.contexts`：按 `annotate|review × image|video|3d` 原子替换单键，写入须带 `engine`（更新版引擎降级返 `409 layout_engine_downgrade`）。
   - `workbench.shortcuts`：按 `common`/`image`/`video` 桶内命令深合并（`null` 恢复默认、`[]` 停用、最多 2 条组合，修饰键限 `mod|alt|shift`，**禁传 `schemaVersion` 或 `null` 整桶**）。

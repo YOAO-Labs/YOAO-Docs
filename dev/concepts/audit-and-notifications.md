@@ -21,8 +21,8 @@ last_reviewed: 2026-12-07
 
 | 区域 | 核心位置 |
 | :--- | :--- |
-| **Audit owner 与门面** | `apps/audit/src/yoao_audit/{append,query,read_relation}_*`（迁移 `0315`/`0317`）、`services/audit.py`、`middleware/audit.py`、`workers/audit.py`、`api/v1/audit_logs.py`、`services/audit_summary.py`（本地月报） |
-| **Notifications owner 与投递** | `apps/notifications/src/yoao_notifications/{preferences,append,read_state,delete,notification_delivery,delivery_worker}*`（迁移 `0311`/`0314`/`0316`/`0318`）、`services/notification.py`、`discussion_notifications.py`、`workers/notification_delivery.py`、`api/v1/{notifications,ws}.py` |
+| **Audit owner 与门面** | `apps/api/app/modules/audit/{append,query,read_relation}_*`（迁移 `0315`/`0317`）、`services/audit.py`、`middleware/audit.py`、`workers/audit.py`、`api/v1/audit_logs.py`、`services/audit_summary.py`（本地月报） |
+| **Notifications owner 与投递** | `apps/api/app/modules/notifications/{preferences,append,read_state,delete,notification_delivery,delivery_worker}*`（迁移 `0311`/`0314`/`0316`/`0318`）、`services/notification.py`、`discussion_notifications.py`、`workers/notification_delivery.py`、`api/v1/{notifications,ws}.py` |
 | **作业终态与取消** | `services/async_job_{notify,terminal}.py`、`application/job_{terminal,cancellation}.py`、`services/job_execution_control.py`、`workers/signals.py` |
 
 ## Audit：记录发生了什么
@@ -84,7 +84,7 @@ last_reviewed: 2026-12-07
 | 改动目标 | 入口 |
 | :--- | :--- |
 | 新增业务审计 / 通知 | `services/audit.py` / `services/notification.py` + 对应 route |
-| 通知偏好 / 已读 / 删除 | `api/v1/notifications.py` + `yoao_notifications.{preferences,read_state,delete}` |
+| 通知偏好 / 已读 / 删除 | `api/v1/notifications.py` + `app.modules.notifications.{preferences,read_state,delete}` |
 | 后台作业终态通知 / 领域账本 | `services/async_job_notify.py` + `reconcile_job_terminal` + `application/job_terminal.py` |
 | 审计查询 / 导出 / 批次聚合 | `api/v1/audit_logs.py`、`api/v1/batches.py:list_batch_audit_logs` |
 

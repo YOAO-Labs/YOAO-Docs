@@ -7,7 +7,7 @@ last_reviewed: 2026-12-07
 
 # 素材目录及可移植合同
 
-公开目录、关联与空间素材由 API 在调用方会话内执行 `yoao_assets_v1` 原生能力。`apps/assets-catalog` 保留独立镜像、受限 LOGIN、只读 S3 签名身份与冻结 HTTP 合同供制品验收，不再作为产品后端（产品已移除 `ASSETS_CATALOG_URL`）。
+公开目录、关联与空间素材由 API 在调用方会话内执行 `yoao_assets_v1` 原生能力。API 网关位于 `apps/api/app/services/assets_catalog.py`，领域契约在 `apps/api/app/modules/assets_catalog/`。
 
 ## 公开 REST 与幂等契约
 
@@ -23,13 +23,13 @@ last_reviewed: 2026-12-07
 
 ## 内部协议（`aap-assets-catalog/v1`）
 
-专用 Bearer `POST`（`/v1/catalog/{list,get,items,create,update}`），`actor_id` 仅由网关注入；禁额外字段。信封 `{schema, ok: true, data}` / `{schema, ok: false, error: {code}}`；请求 ≤ 1 MiB、独立响应 ≤ 16 MiB。业务错误码：`invalid_request`、`account_not_active`、`account_busy`、`invalid_account_role`、`catalog_manager_required`、`dataset_missing`、`source_busy`、`operation_conflict`、`reserved_namespace`（网关映射 `401/403/404/409/422`）。
+API 网关将已认证的 `actor_id` 和参数传给 PostgreSQL 原生能力，并校验返回的 `{schema, ok, data}` 或 `{schema, ok, error: {code}}`。业务错误码：`invalid_request`、`account_not_active`、`account_busy`、`invalid_account_role`、`catalog_manager_required`、`dataset_missing`、`source_busy`、`operation_conflict`、`reserved_namespace`（网关映射 `401/403/404/409/422`）。
 
 ## 关联读取（`aap-assets-associations/v1`）
 
-| 公开 REST | 内部 POST | 权限与边界 |
+| 公开 REST | 同事务 PostgreSQL 函数 | 权限与边界 |
 | --- | --- | --- |
-| `GET /api/v1/datasets/{dataset_id}/projects` | `/v1/catalog/dataset-projects` | `datasets:read`（不套项目成员过滤，缺失/无关联返空数组）；任务计数与 `batch_summary` 读 Labeling 投影，不补查负责人/成员/AI 完成量 |
-| `GET /api/v1/projects/{project_id}/datasets` | `/v1/catalog/project-datasets` | 项目可见性（无需 `datasets:read`，不可见返 `404`）；`tasks_in_project` 仅计直接 `Task.dataset_item_id` 引用；按关联时间倒序 + UUID 去重 |
+| `GET /api/v1/datasets/{dataset_id}/projects` | `yoao_assets_v1.list_dataset_projects` | `datasets:read`（不套项目成员过滤，缺失/无关联返空数组）；任务计数与 `batch_summary` 读 Labeling 投影，不补查负责人/成员/AI 完成量 |
+| `GET /api/v1/projects/{project_id}/datasets` | `yoao_assets_v1.list_project_datasets` | 项目可见性（无需 `datasets:read`，不可见返 `404`）；`tasks_in_project` 仅计直接 `Task.dataset_item_id` 引用；按关联时间倒序 + UUID 去重 |
 
-原生入口 `yoao_assets_v1.{list_catalog_datasets,get_catalog_dataset,list_catalog_items,create_catalog_dataset,update_catalog_dataset,list_dataset_projects,list_project_datasets}`（冻结 SQL：`0211_dataset_catalog.sql` / `0212_asset_association_reads.*`）。独立制品 LOGIN 由 `infra/docker/assets-grants.sql`（`-v grant_catalog=1`）授予 29 项公开能力；S3 身份仅持 datasets 桶与 `media-cache` 固定前缀的 `GetObject`（`ASSETS_CATALOG_S3_ENDPOINT` 与公开签名 origin 独立配置）。回退迁移前须停止目录写入并保全 `dataset_catalog_operations` 回执。空间素材协议见[场景、位姿与标定](./assets-spatial)。
+原生入口 `yoao_assets_v1.{list_catalog_datasets,get_catalog_dataset_detail,list_catalog_items,create_catalog_dataset,update_catalog_dataset,list_dataset_projects,list_project_datasets}`（冻结 SQL：`0211_dataset_catalog.sql` / `0212_asset_association_reads.*`）。回退迁移前须停止目录写入并保全 `dataset_catalog_operations` 回执。空间素材协议见[场景、位姿与标定](./assets-spatial)。

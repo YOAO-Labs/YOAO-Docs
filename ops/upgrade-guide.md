@@ -80,14 +80,14 @@ pnpm dev:worktree -- exec --mode dev -- sh -c \
 | Audit | 保持 Beat 与维护 worker（一次性 CLI 不替代定时归档） |
 
 - **迁移与恢复授权顺序**：迁移 LOGIN 跑 `alembic upgrade head` →（采用 NOLOGIN owner 的库）跑 `psql -X -v ON_ERROR_STOP=1 … -f infra/docker/module-data-grants.sql`（含九用途迁移预览依赖的 Assets owner 校验）→ 安装普通运行档与各窄角色授权。隔离新库恢复须先撤销 PUBLIC 连接与 TEMP，再 `pg_restore --no-owner --no-privileges`，然后完整重放上述授权并核对运行 LOGIN 对私表 / 列 / 分区 / MV / 序列零有效权限，以及普通账号无法开封推理后端令牌。
-- **保留历史 Recovery 邮件密文**：若旧内嵌 producer 由有效 JWT key 派生 Fernet key，在离线环境一次性导出至只读 `RECOVERY_FERNET_FILE` 交给 sender 与恢复 producer（不把旧 JWT key 交给 sender）：
+- **保留历史 Recovery 邮件密文**：若旧内嵌 producer 由有效 JWT key 派生 Fernet key，先准备好应用仓库的 API 虚拟环境。离线操作时，将 `OLD_EFFECTIVE_JWT_FILE` 和 `RECOVERY_FERNET_FILE` 设为绝对路径，后者须是新文件。从应用仓库根目录运行下列命令，以 `0600` 创建派生密钥文件，再只读挂载给 sender 和恢复 producer。旧 JWT key 仅在导出端读取。
 
 ```bash
-uv run --project apps/identity --locked python - "$OLD_EFFECTIVE_JWT_FILE" "$RECOVERY_FERNET_FILE" <<'PY'
+uv run --directory apps/api --no-sync python - "$OLD_EFFECTIVE_JWT_FILE" "$RECOVERY_FERNET_FILE" <<'PY'
 import os
 from pathlib import Path
 import sys
-from yoao_identity.recovery_crypto import mail_key_from_secret
+from app.modules.identity.recovery_crypto import mail_key_from_secret
 old_key = Path(sys.argv[1]).read_text(encoding="utf-8").removesuffix("\n")
 mail_key = mail_key_from_secret(old_key)
 with os.fdopen(os.open(sys.argv[2], os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="ascii") as stream:

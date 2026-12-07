@@ -22,7 +22,7 @@ last_reviewed: 2026-10-26
 | :--- | :--- |
 | `apps/api/app/db/models/{project,project_member,project_pipeline,ml_backend_pool,ml_backend_registry}.py` | Project、成员、编排与 ML 服务池模型 |
 | `apps/api/app/schemas/project.py`、`api/v1/{projects,ml_backends,project_pipelines}.py` | 项目、模板与编排 HTTP 路由与 schema |
-| `apps/api/app/services/{workspace_configuration,workspace_template_query,inference_pipelines,project_access}.py`、`apps/workspace/src/yoao_workspace/`、`apps/inference/src/yoao_inference/pipeline_*` | Workspace 配置/模板/查询 owner、命名编排 portable manager 与权限解析 |
+| `apps/api/app/services/{workspace_configuration,workspace_template_query,inference_pipelines,project_access}.py`、`apps/api/app/modules/workspace/`、`apps/inference/src/yoao_inference/pipeline_*` | Workspace 配置/模板/查询 owner、命名编排 portable manager 与权限解析 |
 | `apps/api/app/api/v1/dashboard/`、`apps/web/src/api/projects.ts`、`apps/web/src/pages/Projects/` | 项目聚合统计与前端管理页 |
 
 ## 核心数据模型与状态
@@ -42,7 +42,7 @@ last_reviewed: 2026-10-26
 
 ## 核心配置面
 
-- **标注 Schema（`tool_bindings`）**：工具单位枚举 `bbox`/`polyline`/`region`/`lidar_box_3d`/`rotated_bbox`/`keypoint`/`point_mask_3d`（交互 AI 非几何单位，归 `region`/`bbox`）；不同 unit 同名类强隔离（[ADR-0026](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0026-tool-unit-class-and-attribute-binding.md)）。六项项目/模板配置命令经 `services/workspace_configuration.py` 委托 `apps/workspace`（[ADR-0136](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0136-workspace-configuration-command-owner.md)）。
+- **标注 Schema（`tool_bindings`）**：工具单位枚举 `bbox`/`polyline`/`region`/`lidar_box_3d`/`rotated_bbox`/`keypoint`/`point_mask_3d`（交互 AI 非几何单位，归 `region`/`bbox`）；不同 unit 同名类强隔离（[ADR-0026](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0026-tool-unit-class-and-attribute-binding.md)）。六项项目/模板配置命令经 `services/workspace_configuration.py` 委托 `apps/api/app/modules/workspace/`（[ADR-0136](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0136-workspace-configuration-command-owner.md)）。
 - **AI 服务池与自训发布**：项目在「ML 模型」页管理全局服务池的启用清单与主池（registry 删除由 `application/ml_registry_deletion.py` 同事务清 `ml_backend_pool_id`）；图片项目在线学习工作台（`/projects/:id/learning`）通过 `GET/PUT/DELETE /projects/{id}/model-selection` 维护按任务隔离的 `ProjectModelSelection`，预标注选择 `project-release` 时冻结为 `trained:{version_id}`（见[在线学习与训练体系](./training-datasets)）。
 - **克隆与模板继承**：`POST /api/v1/projects` 支持互斥参数 `source_project_id` 或 `template_id`，由 `resolve_project_kind` 推导并断言 `type_key`/`data_type` 一致；`copy_annotation_guide=True`（仅限克隆）复用 `guide_assets` 引用；任务、标注、数据集关联、成员与批次不复制。模板库由 `/api/v1/project-templates` 管理。
 - **成员与两层权限**：平台角色 `users.role`（`super_admin`/`project_admin`/`employee`/`viewer`）与项目角色 `ProjectMember.role`（`annotator`/`reviewer`/`viewer`）分离，由 `services/project_access.py::resolve_project_access`（值模型位于 `yoao_workspace_contract.access`）统一解析，无成员关系拒绝访问（不回退历史全局角色）；角色变更走预检 + CAS 交接（见[可见性与权限](./visibility-and-permissions#成员角色变更与交接)）。
@@ -53,7 +53,7 @@ last_reviewed: 2026-10-26
 
 | 改动目标 | 入口文件 |
 | :--- | :--- |
-| 项目配置 / 模板 | `db/models/project.py`、`schemas/project.py`、`apps/workspace/`、`api/v1/projects.py` |
+| 项目配置 / 模板 | `db/models/project.py`、`schemas/project.py`、`apps/api/app/modules/workspace/`、`api/v1/projects.py` |
 | 项目权限 | `yoao_workspace_contract.access`、`services/project_access.py`、`deps.py` |
 | 派题与 Scene 连续派题 | `services/project_kind.py`、`services/scheduler.py` |
 | 命名预标编排 | `yoao_inference/pipeline_*`、`services/inference_pipelines.py`、`api/v1/project_pipelines.py` |
