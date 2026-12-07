@@ -3,7 +3,7 @@ title: 环境变量参考
 audience: [dev, ops]
 type: reference
 status: stable
-last_reviewed: 2026-12-02
+last_reviewed: 2026-12-08
 ---
 
 # 环境变量参考
@@ -147,6 +147,12 @@ last_reviewed: 2026-12-02
 |---|---|---|
 | `ML_BACKEND_OBSERVE_URLS` | `—` | 与项目注册解耦: 没有任何项目注册 backend 时, 运维也能在模型市场直连这些容器看 健康度 / 变体目录 / 试启动。留空则回退到 ML_BACKEND_DEFAULT_URL (若其非空)。 例: ML_BACKEND_OBSERVE_URLS=http://172.17.0.1:8001,http://172.17.0.1:8002,http://172.17.0.1:8003 (8001=grounded-sam2, 8002=sam3, 8003=yolo) |
 
+## 性能监控的宿主机归属。键是后端注册 UUID（也可以是同一端点的绑定 UUID），值是部署内唯一的节点 ID。
+
+| 变量 | 默认值 | 说明 |
+|---|---|---|
+| `ML_STATS_BACKEND_NODES_JSON` | `{}` | GPU/MIG UUID 已唯一匹配 GPU_ARBITER_RESOURCES_JSON 时不必填写。CPU 或未登记的 GPU 可显式映射。 例：{"a8e9aebc-44d7-42c6-b91e-956ec395c650":"node-a","fd623cad-d655-4917-8d72-1dc28cddaf0a":"node-a"} |
+
 ## ADR-0049 · 跨 backend GPU 显存仲裁。
 
 | 变量 | 默认值 | 说明 |
@@ -260,7 +266,7 @@ last_reviewed: 2026-12-02
 | `MEDIA_PROBE_TIMEOUT_SECONDS` | `90` | HTTP 各 I/O 阶段超时秒数，包含上传／等待／读取；ffprobe 自身仍有独立的 30 秒上限。 |
 | `MEDIA_PROBE_MAX_FILE_BYTES` | `1073741824` | 独立探测服务单次文件输入上限（字节），仅由 apps/media-probe 读取。 |
 | `MEDIA_PROBE_HOST_PORT` | `8092` | docker-compose.modules.yml 的宿主回环端口，仅供显式本地独立部署。 |
-| `ASSET_CLEANUP_DATABASE_URL` | `—` | 独立 Assets 清理进程；不继承 API 的 DATABASE_URL、MINIO_* 或 Celery 配置。 宿主进程可直接设置 ASSET_CLEANUP_DATABASE_URL / S3_ACCESS_KEY / S3_SECRET_KEY； 每项与对应 *_FILE 二选一。Compose 的 *_FILE 是宿主 secret 文件路径。 |
+| `ASSET_CLEANUP_DATABASE_URL` | `—` | docker-compose.assets-cleanup.yml 启动独立清理进程，与 Assets Source 共用 ASSETS_SOURCE_NETWORK。 宿主进程可直接设置 ASSET_CLEANUP_DATABASE_URL / S3_ACCESS_KEY / S3_SECRET_KEY； 每项与对应 *_FILE 二选一。Compose 的 *_FILE 是宿主 secret 文件路径。 |
 | `ASSET_CLEANUP_S3_ACCESS_KEY` | `—` | — |
 | `ASSET_CLEANUP_S3_SECRET_KEY` | `—` | — |
 | `ASSET_CLEANUP_DATABASE_URL_FILE` | `—` | — |
@@ -503,11 +509,11 @@ last_reviewed: 2026-12-02
 | `YOAO_WORKTREE_MODE` | `—` | 由 pnpm dev:worktree 向子进程注入 dev/test/e2e；不要手工配置。 pytest / Playwright 据此拒绝在 dev 模式运行破坏性测试；测试连接、队列和存储也由入口覆盖。 |
 | `YOAO_WORKTREE_RESOURCE_ROOT` | `—` | 启动器注入当前 checkout 的规范绝对路径；夹具据此核对 manifest 和资源归属。不要手工配置。 |
 
-## Identity：默认 API 内嵌签发；安全隔离时显式启用 identity-issuer
+## Identity 签发由 API 内嵌提供，邮件由 docker-compose.identity.yml 独立投递
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `IDENTITY_URL` | `—` | IDENTITY_URL 仅用于独立 issuer；远程故障不回退，原角色／项目／scope 检查继续由业务入口执行。 |
+| `IDENTITY_URL` | `—` | 已自行部署外部 Identity issuer 时，在 API 配置其 IDENTITY_URL 和 IDENTITY_TOKEN。 启用远程签发后，issuer 故障会导致认证失败，角色、项目及 scope 权限继续由业务入口检查。 |
 | `IDENTITY_TOKEN` | `—` | — |
 | `IDENTITY_TIMEOUT_SECONDS` | `20` | — |
 | `IDENTITY_EMBEDDED_SIGNING_SECRET` | `—` | 仅本地 JWT，值／文件二选一；留空沿用 SECRET_KEY，升级时须保留旧有效签名密钥。 |
@@ -550,7 +556,7 @@ last_reviewed: 2026-12-02
 | `IDENTITY_RECOVERY_DATABASE_URL_FILE` | `—` | — |
 | `IDENTITY_RECOVERY_MAIL_KEY` | `—` | 本地 producer 与 sender 使用同一独立 Fernet key，值／文件二选一。 旧待投递邮件须沿用原 key；旧环境自动派生过时离线从原有效 JWT root 派生一次，不把 JWT root 给 sender。 |
 | `IDENTITY_RECOVERY_MAIL_KEY_FILE` | `—` | — |
-| `IDENTITY_RUNTIME_DATABASE_URL_FILE` | `—` | docker-compose.identity.yml 宿主 secret：identity-issuer profile 独立 signer、私有 bearer、各函数 LOGIN 与登录 Redis。 Redis 身份只需 login_failed:* 及客户端连接所需命令；签发密钥需与该部署原有效 JWT 密钥一致。 |
+| `IDENTITY_RUNTIME_DATABASE_URL_FILE` | `—` | 以下参数供自管外部 issuer 的部署使用，包括独立签名密钥、私有 bearer、各函数 LOGIN 与登录 Redis。 Redis 身份只需 login_failed:* 及客户端连接所需命令。签发密钥需与该部署原有效 JWT 密钥一致。 |
 | `IDENTITY_RUNTIME_KEY_DATABASE_URL_FILE` | `—` | — |
 | `IDENTITY_RUNTIME_SESSION_DATABASE_URL_FILE` | `—` | — |
 | `IDENTITY_RUNTIME_ACCOUNT_DATABASE_URL_FILE` | `—` | — |
@@ -563,12 +569,9 @@ last_reviewed: 2026-12-02
 | `IDENTITY_RUNTIME_DELETION_DATABASE_URL_FILE` | `—` | — |
 | `IDENTITY_RUNTIME_OFFBOARDING_DATABASE_URL_FILE` | `—` | — |
 | `IDENTITY_RUNTIME_INVITATION_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_RUNTIME_MAIL_V2_DATABASE_URL_FILE` | `—` | 添加 identity overlay 即启动 identity-mail-v2，需提供 MailV2 四函数 LOGIN、Settings 单函数 LOGIN 与 Fernet key。 |
 | `IDENTITY_RUNTIME_DEACTIVATION_DATABASE_URL_FILE` | `—` | — |
 | `IDENTITY_RUNTIME_DEACTIVATION_OPERATOR_DATABASE_URL_FILE` | `—` | — |
 | `IDENTITY_RUNTIME_RECOVERY_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_RUNTIME_RECOVERY_MAIL_KEY_FILE` | `—` | — |
-| `IDENTITY_RUNTIME_MAIL_SETTINGS_DATABASE_URL_FILE` | `—` | — |
 | `IDENTITY_RUNTIME_LOGIN_REDIS_URL_FILE` | `—` | — |
 | `IDENTITY_RUNTIME_TOKEN_FILE` | `—` | — |
 | `IDENTITY_RUNTIME_ADMISSION_TOKEN_FILE` | `—` | — |
@@ -580,7 +583,11 @@ last_reviewed: 2026-12-02
 | `IDENTITY_RUNTIME_LOGIN_FAILED_WINDOW_SECONDS` | `3600` | — |
 | `IDENTITY_RUNTIME_ALLOW_OPEN_REGISTRATION` | `false` | — |
 | `IDENTITY_RUNTIME_FRONTEND_BASE_URL` | `http://localhost:3000` | — |
-| `IDENTITY_MAIL_SMTP_HOST` | `—` | 只给 identity-mail-v2；Settings 的 SMTP 配置优先，空密码表示不认证。不接收 signer、登录 Redis 或 Recovery DSN。 |
+| `IDENTITY_MAIL_NETWORK` | `default` | docker-compose.identity.yml 启动 identity-mail-v2。两个 DSN 分别使用 MailV2 四函数和 Settings SMTP 三函数 LOGIN。 邮件进程与签发端使用相同的 Fernet key。Compose 网络默认为 default，局域网生产部署使用 shared。 |
+| `IDENTITY_RUNTIME_MAIL_V2_DATABASE_URL_FILE` | `—` | — |
+| `IDENTITY_RUNTIME_MAIL_SETTINGS_DATABASE_URL_FILE` | `—` | — |
+| `IDENTITY_RUNTIME_RECOVERY_MAIL_KEY_FILE` | `—` | — |
+| `IDENTITY_MAIL_SMTP_HOST` | `—` | 以下中继参数由邮件进程读取。Settings 中保存的 SMTP 配置优先，密码留空可使用匿名中继。 |
 | `IDENTITY_MAIL_SMTP_PORT` | `0` | — |
 | `IDENTITY_MAIL_SMTP_USER` | `—` | — |
 | `IDENTITY_MAIL_SMTP_PASSWORD` | `—` | — |

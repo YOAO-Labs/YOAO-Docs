@@ -73,7 +73,7 @@ pnpm dev:worktree -- exec --mode dev -- sh -c \
 | --- | --- |
 | Workspace、Labeling Class Query / Video Writer | 停旧进程，删 `LABELING_CLASS_QUERY_*` / `LABELING_VIDEO_WRITER_*` 及旧 Workspace 绑定；复核普通角色三项类目函数，保留 `WORKSPACE_MEMBERSHIP_TIMEOUT_SECONDS` |
 | Jobs Queue / Dispatch Relay | 退役旧 HTTP 队列 / relay 与 `JOBS_QUEUE_*` / `JOBS_DISPATCH_RELAY_*`；先装[受限 Jobs 绑定](./deploy/docker-compose#jobs-recovery-provisioning)再启恢复 worker 与 Beat |
-| Identity Admission / Mail / 通知 publisher | 默认内嵌签发（隔离才用 `identity-issuer`）；停 V1 与旧 kick，由 `identity-mail-v2` 接管投递；删旧 Mail DSN、`mail-v2` profile 与 API/worker 的 `SMTP_PASSWORD(_FILE)` |
+| Identity Admission / Mail / 通知 publisher | API 默认内嵌签发。已有外部签发器的部署保留其地址和控制凭据。停用旧邮件进程与 kick 任务，启用 `identity-mail-v2` 后移除旧 Mail DSN、`mail-v2` profile 和 API/worker 的 `SMTP_PASSWORD(_FILE)` |
 | 独立 Notifications socket / publisher | 删 `NOTIFICATION_SOCKET_*`，反代指向 API；仅 publish-only 隔离时启用新发布 overlay |
 | Assets Catalog / Source / Media | 退役 Catalog HTTP 与 `ASSETS_CATALOG_*`；按 `ASSETS_{VIDEO,IMAGE}_EXECUTOR` 与[媒体执行角色](./deploy/docker-compose#media-executor-provisioning)装配；自定义 S3/SFTP 走[Source 边界](./deploy/docker-compose#source-registered-io) |
 | 独立 Inference Registry / Health / Probe | 合并指向同一私网 `inference:8768`，各用途 bearer / 窄 SQL LOGIN / GPU Redis / 签名文件继续分离 |

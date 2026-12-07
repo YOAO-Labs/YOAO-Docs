@@ -12,7 +12,7 @@ last_reviewed: 2026-12-07
 ## 部署模式与签发根密钥
 
 - **默认内嵌**：API 进程内调用同一 Identity owner 执行 JWT / API key 准入、会话签发和账户命令；公开路由仍为 `/api/v1/auth/`、`/api/v1/me/api-keys` 和 `/api/v1/users`。
-- **隔离签发器**：在身份叠加启用 `--profile identity-issuer`，API 配置 `IDENTITY_URL=http://identity-issuer:8170` 和独立控制 `IDENTITY_TOKEN`。此时仅 `identity-issuer` 读取 `IDENTITY_RUNTIME_SIGNING_SECRET_FILE`、Identity 专用 LOGIN 与登录计数 Redis；不得共享给 API、邮件 sender 或 Notifications publisher。显式 issuer 出错返回 `503`，不回退本地。
+- 如部署已有执行下述协议的外部签发服务，给 API 配置其私网地址 `IDENTITY_URL` 和控制凭据 `IDENTITY_TOKEN`。由外部服务持有签发根密钥、Identity 专用 LOGIN 与登录计数 Redis。API 连接该服务失败时返回 `503`。
 - **密钥隔离**：`SECRET_KEY` 仅用于 API 媒体 URL 与其他应用签名；内嵌模式未配独立根密钥时默认从 `SECRET_KEY` 按 `aap-identity/v1` 派生。`IDENTITY_EMBEDDED_SIGNING_SECRET(_FILE)`（二选一）支持保留原 issuer 根密钥迁回 API；远端档禁止配置内嵌签发根。
 
 历史验收记录见 [Identity 验收索引](/dev/concepts/module-deployment#identity-整模块独立装配)；测试夹具、角色审计与 CLI 专用能力见 [Identity 运维数据能力](./identity-operator-data)。
@@ -232,7 +232,7 @@ last_reviewed: 2026-12-07
 
 ## 独立账号邮件执行
 
-- 在同一 Compose 项目叠加 `-f docker-compose.identity.yml` 启动唯一邮件服务 `identity-mail-v2`（不再使用 `--profile mail-v2`；`--profile identity-issuer` 与邮件无关）。进程持续轮询 durable outbox，不依赖 API / Celery。
+- 在同一 Compose 项目叠加 `-f docker-compose.identity.yml` 并启动 `identity-mail-v2`。该进程从数据库领取待投递邮件，通过 SMTP 发送并记录投递回执。
 - 私有 `/ready` 检查两个 LOGIN 权限与 Fernet key 格式（不保证 SMTP 可达）。发送流程：先提交有限期领取租约 → SQL 锁外读取密文并发送 SMTP（等待期间续租）→ 按 DB 当前时间确认完成；过期租约可由另一实例接管。
 - 语义：**至少一次**投递；临时故障 / DATA 后断线沿同一挑战、密文与 Message-ID 重试。错误 key epoch 保留待投递项不破坏有效挑战（轮换前应排空旧邮件或保留旧 key 执行器）。缺少 SMTP 配置或确定拒绝仅作废重置挑战，验证挑战保持有效。
 - 凭据挂载：`IDENTITY_RUNTIME_MAIL_V2_DATABASE_URL_FILE`（`yoao_identity_mail_v2_client`）、`IDENTITY_RUNTIME_MAIL_SETTINGS_DATABASE_URL_FILE`（`yoao_identity_mail_settings_client`）、`IDENTITY_RUNTIME_RECOVERY_MAIL_KEY_FILE`（与内嵌 API / 独立 issuer 共享同一 Fernet 文件）。可选 `IDENTITY_MAIL_SMTP_*` fallback，Settings 配置优先。部署见[生产邮件部署](/ops/deploy/docker-compose#production-mail)，旧密钥迁移见[旧拓扑升级门禁](/ops/upgrade-guide#split-topology-upgrade)。

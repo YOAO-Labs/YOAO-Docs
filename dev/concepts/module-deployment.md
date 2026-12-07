@@ -24,7 +24,7 @@ last_reviewed: 2026-11-23
 
 ### 按需启用的进程
 
-- **签发与邮件**：`docker-compose.identity.yml` 提供 `identity-mail-v2` 和仅在 `identity-issuer` profile 下启动的私有签发服务。只需邮件时不启远程签发。见[邮件部署](/ops/deploy/docker-compose#production-mail)。
+- API 默认内嵌身份签发。`docker-compose.identity.yml` 提供独立邮件进程 `identity-mail-v2`。需要接入已有外部签发器时，在 API 配置其私网地址和控制凭据。见[邮件部署](/ops/deploy/docker-compose#production-mail)。
 - **通知**：默认由 API 即时投递，Beat 恢复 outbox。需要隔离 Redis 发布权限时才启用 `docker-compose.notifications-publisher.yml` 的 `notifications-publisher`。API 改为仅订阅，不重复恢复同一 outbox。见[通知投递](/api/guides/module-data#notifications-即时发布)。
 - **推理控制**：`docker-compose.inference.yml` 的 `inference` 合并 Registry、探测、健康观察、路由、执行及 GPU 控制。各用途仍用独立 bearer、LOGIN 或签名身份。它不加载模型权重，显式配置的远端不可用时也不回退。见 [Inference 运行配置](/api/guides/inference-runtime#inference-compose)。
 - **来源与导入**：`docker-compose.assets-source.yml` 的 `assets-source` 持有连接器凭据；`docker-compose.assets-import.yml` 的 `assets-import` 推进持久导入；`docker-compose.assets-cleanup.yml` 的 `assets-cleanup` 只按已保存的目标和版本回收。见[来源与导入指南](/api/guides/assets-source)。

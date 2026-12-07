@@ -44,7 +44,7 @@ PYTHONPATH="$PWD" apps/api/.venv/bin/python scripts/verify_module_data_boundary.
 
 ## Python SDK：仓内契约和发行物
 
-将已校验 `yoao-backend-runtime` wheel 放入 `.artifacts/python/plugin-sdk/` 后运行：
+在仓库根目录运行以下命令。脚本会复用已校验的本地 `yoao-plugin-sdk` 制品，首次运行从固定的官方发布获取。
 
 ```bash
 python3.11 scripts/test-sdk-distributions.py "$(mktemp -d)/sdk-reports"

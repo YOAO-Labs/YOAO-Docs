@@ -112,7 +112,7 @@ docker compose --env-file .env.production --env-file "$IDENTITY_OWNER_ENV" \
   up -d --build --wait identity-mail-v2
 ```
 
-如需独立签发器，补齐 `IDENTITY_RUNTIME_SIGNING_SECRET_FILE`、登录 Redis、控制 bearer 与 Identity 函数 DSN，加 `--profile identity-issuer` 启动 `identity-issuer identity-mail-v2`，并在 API 配 `IDENTITY_URL=http://identity-issuer:8170` 与 `IDENTITY_TOKEN`。
+邮件投递进程与 API 共用镜像，并使用自己的数据库账号和 SMTP 凭据。标准 Compose 使用默认网络，LAN 部署使用 `IDENTITY_MAIL_NETWORK=shared`。启动后检查 `identity-mail-v2` 的健康状态，再在管理界面发送测试邮件。
 
 **Alertmanager 邮件**（`--profile monitoring`，生产默认不发通知）：仓库外建配置并设 `ALERTMANAGER_CONFIG_FILE` 与 `ALERTMANAGER_SMTP_PASSWORD_FILE`（容器用户 `nobody` 可读、勿设全局可读）：
 

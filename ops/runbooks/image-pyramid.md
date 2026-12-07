@@ -8,7 +8,7 @@ last_reviewed: 2026-11-16
 
 # 图片金字塔运行手册
 
-默认由 API 内嵌图片控制、`celery-worker-image-pyramid` 执行，自动生成默认关闭；仅需独立内存 / 临时盘隔离时切至 `assets-images-worker`。派生清理归 `assets-cleanup`。
+默认由 API 内嵌图片控制、`celery-worker-image-pyramid` 执行，自动生成默认关闭；仅需独立内存 / 临时盘隔离时切至 `assets-images-worker`。派生清理归 `assets-cleanup`。该进程通过 `docker-compose.assets-cleanup.yml` 单独启动，领取已到期的前缀并在对象删除成功后确认回执。设置 `ASSETS_SOURCE_NETWORK` 可加入现有 Source 网络，未设置时使用 `default`。
 
 ## 运行边界与 S3 最小权限
 

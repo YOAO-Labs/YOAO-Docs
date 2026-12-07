@@ -16,15 +16,11 @@ Node.js `>= 22`（`.nvmrc` / `engine-strict`）、pnpm `>= 10`、Python `>= 3.11
 
 ## 一次性初始化（Setup）
 
-拉取固定 [Plugin-SDK runtime 快照](https://github.com/YOAO-Labs/Plugin-SDK/releases/tag/platform-ci-runtime-8daeb0cf02ac) 后同步依赖并启动基础设施：
+同步 API 测试依赖并启动本地基础设施。
 
 ```bash
 pnpm install
 
-SDK_MANIFEST=https://github.com/YOAO-Labs/Plugin-SDK/releases/download/platform-ci-runtime-8daeb0cf02ac/manifest.json
-SDK_MANIFEST_SHA256=5af0e5e8c3cb68436446b2f917193a024771ec2daf94de29fc35056da75ef8a5
-python3 scripts/fetch-python-artifacts.py --manifest "$SDK_MANIFEST" --sha256 "$SDK_MANIFEST_SHA256" \
-  --output .artifacts/python/plugin-sdk --package yoao-backend-runtime
 (cd apps/api && uv sync --locked --extra test)
 
 docker compose up -d --wait postgres redis minio mailpit
@@ -36,13 +32,11 @@ docker compose up -d --wait postgres redis minio mailpit
 
 ## Orca 多工作树初始化（Worktree）
 
-`.artifacts` 不会从源 checkout 自动复制；新建工作树先跳过自动 setup、暂存 runtime wheel 后再执行 `scripts/orca-worktree-setup.sh`（自动软链 `.env*` 与未变更 `node_modules`，独立创建 `apps/api/.venv` 与 `pnpm codegen`）：
+Orca 初始化脚本会复用源 checkout 已校验的插件制品，或从固定的官方发布下载。各工作树分别创建 API 和 SDK 虚拟环境，并生成自己的 API 类型。手动执行初始化时使用以下命令。
 
 ```bash
 orca worktree create --name my-task --agent codex --setup skip --json
 cd /path/to/new-worktree
-python3 scripts/fetch-python-artifacts.py --manifest "$SDK_MANIFEST" --sha256 "$SDK_MANIFEST_SHA256" \
-  --output .artifacts/python/plugin-sdk --package yoao-backend-runtime
 ORCA_ROOT_PATH="/path/to/source-checkout" ORCA_WORKTREE_PATH="$PWD" bash scripts/orca-worktree-setup.sh
 python3 scripts/test-orca-worktree-setup.py
 ```

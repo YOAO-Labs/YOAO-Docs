@@ -12,7 +12,7 @@ last_reviewed: 2026-10-20
 ## 1. 运行形态
 
 - **宿主机**：`uvicorn :8000 --reload`（改 Python 业务码自动重载）、`vite :3000`（HMR，反代 `/api` `/ws` → `127.0.0.1:8000`）。
-- **Docker Compose（`docker-compose.yml`）**：`postgres :5432`、`redis :6379`、`minio :9000/:9001`、`mailpit :1025/:8025`、8 类 Celery worker（挂载 `./apps/api:/app`，改码需 `docker restart`）与单实例 `celery-beat`。
+- **Docker Compose（`docker-compose.yml`）**：`postgres :5432`、`redis :6379`、`minio :9000/:9001`、`mailpit :1025/:8025`、8 类 Celery worker 与单实例 `celery-beat`。其中 `celery-worker-jobs-recovery` 使用镜像内的源码，其余 7 类 worker 和 Beat 挂载 `./apps/api:/app`。
 
 > 开发端口默认绑本机，切勿暴露公网（见[端口暴露与网络安全](/ops/deploy/network-security)）。
 
@@ -49,6 +49,8 @@ docker compose ps celery-worker-jobs-recovery celery-beat
 ```
 
 > `celery-worker-jobs-recovery` 仅消费 `jobs.recovery`，凭据缺失或混用将启动失败；其余服务不挂载 claim 文件。
+
+更新后端依赖时，重新同步宿主虚拟环境，再用当前项目的 Compose 文件和环境文件重建 worker 与 Beat 镜像并重新创建容器。仅修改挂载的 Python 代码时，重启其消费者即可。Jobs 恢复进程的源码变更同样需要重建镜像。
 
 ### 2.3 启动 API（宿主机）
 
@@ -142,7 +144,7 @@ docker compose down -v  # 同时删除数据卷（清空 PG / MinIO，慎用）
 
 宿主 `pnpm dev:api` / `pnpm dev:web` 直接 `Ctrl-C`。
 
-## 6. 可选邮件 sender 与 Identity issuer
+## 6. 凭据邮件投递
 
 API 默认内嵌 Identity 签发与查询。若需结合 Mailpit 测试真实发信，按[邮件配置](./docker-compose#production-mail)准备 MailV2/Settings LOGIN 与 Fernet key，在独立 `IDENTITY_OWNER_ENV` 中设 `IDENTITY_MAIL_SMTP_HOST=mailpit`、`IDENTITY_MAIL_SMTP_PORT=1025`、`IDENTITY_MAIL_SMTP_FROM` 及 secret 文件路径，再启动：
 
@@ -151,7 +153,7 @@ docker compose --env-file .env --env-file "$IDENTITY_OWNER_ENV" \
   -f docker-compose.yml -f docker-compose.identity.yml up -d --build --wait identity-mail-v2
 ```
 
-测试私有 signer 时再配独立登录 Redis、函数 LOGIN 与 `IDENTITY_RUNTIME_SIGNING_SECRET_FILE`，附 `--profile identity-issuer` 启动 `identity-issuer identity-mail-v2`；宿主 API 配 `IDENTITY_URL=http://127.0.0.1:8170` 与私有 `IDENTITY_TOKEN`（不带远程 signer/SMTP/mail LOGIN）。
+邮件进程使用 API 镜像单独启动。默认连接 Compose 的 `default` 网络，使用 LAN 共享网络时设 `IDENTITY_MAIL_NETWORK=shared`。打开 Mailpit 后，从管理界面发送 SMTP 测试邮件即可核对投递。
 
 ## 相关
 

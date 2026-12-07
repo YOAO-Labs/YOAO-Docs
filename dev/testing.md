@@ -42,7 +42,8 @@ pnpm dev:worktree -- exec --mode test -- \
 ```
 
 - 复验 CI 分片沿用对应 Job 的 `--shard-index` / `--shard-count`；需真实提交或并发锁时用独立连接，不以 SAVEPOINT 冒充 commit。
-- CI 中 `Plugin SDK test dependency` 通过 `YOAO_SDK_MANIFEST` / `YOAO_SDK_MANIFEST_SHA256` 分发 `yoao-backend-runtime` wheel 给 4 个 API 分片与 `Python SDK tests`（非纯文档 PR 缺任一成功分片则 `Backend tests` 不通过）。
+- 四个 API 分片直接安装 `apps/api/uv.lock`。SDK 分发测试从仓库指定的官方发布获取并校验 `yoao-plugin-sdk` 制品。
+- 在 `apps/api` 运行 `uv run --locked python -m scripts.qualify_nuscenes_export` 可复验 NuScenes 导出。该命令生成真实导出包，再使用独立锁定的官方 devkit 读取样本链和点云。
 
 ### 前端：Vitest + MSW (`apps/web`)
 
