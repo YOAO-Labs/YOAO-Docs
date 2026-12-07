@@ -127,20 +127,20 @@ last_reviewed: 2026-12-07
 
 ## 筛选器视觉与交互规范
 
-- 入口统一 `Icon name="filter"`（常规 `size-4`，紧凑 `size-3`），展开用 `FilterTrigger`，行内切换用 `FilterGroup`。
-- `FilterPanel` 桌面为非模态受控 Popover（8px 间距、12px 视口安全边距），窄屏切底部 Sheet，父级保草稿态。
-- 复用 `FilterToggle` / `FilterSelect` / `FilterSection` / `ActiveFilterChip`（移除按钮须为兄弟节点）。状态与分页见[筛选状态与结果作用域](./filtering.md)。
+- 入口统一 `Icon name="slidersHorizontal"`（已移除旧 `filter` 漏斗映射；常规 `size-4`，紧凑 `size-3`），展开用 `FilterTrigger`，行内切换用 `FilterGroup`，可搜索单选/多选/异步枚举筛选优先使用 `FilterCombobox`（冷路由与工作台边界使用 `DeferredFilterCombobox`）。
+- `FilterPanel` 桌面为非模态受控 Popover（8px 间距、12px 视口安全边距），窄屏切底部 Sheet，父级保草稿态；浮层表面采用 `--sc-shadow-popover` / `.surface-shadow-popover`（亮暗双主题分层阴影环 + `border-transparent`），列表悬停显隐操作统一挂 `.sc-row-reveal-action`（`@media (hover: hover)` 门控，触屏常驻可见）。
+- 复用 `FilterToggle` / `FilterSelect` / `FilterCombobox` / `FilterSection` / `ActiveFilterChip`（移除按钮须为兄弟节点）。状态与分页见[筛选状态与结果作用域](./filtering.md)。
 
 <span id="icon-semantics" aria-hidden="true"></span>
 
 ## 业务列表与下拉选项
 
-- **业务列表**：复用 `components/ui/listStyles` 与 `ListPagination`（默认 20 行，可选 10/20/50/100，空结果保留控件，加载中禁用；宽表格容器内横向滚动）。分页与计数见[数量与操作范围](./filtering.md#数量与操作范围)。
+- **业务列表**：传统页码列表复用 `components/ui/listStyles` 与 `ListPagination`（默认 20 行，可选 10/20/50/100，空结果保留控件，加载中禁用；宽表格容器内横向滚动）；流式游标列表复用 `VirtualListViewport` / `VirtualTableViewport` / `VirtualGridViewport` 与 `VirtualListFooter`。分页与计数见[数量与操作范围](./filtering.md#数量与操作范围)。
 - **下拉提示与选项**：原生 `select` 占位项用 `<option disabled hidden>`（主题自动弱化为 `--sc-muted-foreground`）；「全部」「不绑定」「首次划分」等有语义空值保留为正常选项，清除动作单独提供；异步加载/权限变化时保留既有精确 ID 不自动改选首项；Radix Select 用 `SelectValue` `placeholder`，不把提示建成 `SelectItem`。回归测试：`pnpm --filter web test:e2e:layout --grep 'native prompts|real empty filter|Radix placeholders'`。
 
 ## 图标语义规范（Icon Semantics）
 
-`components/ui/Icon.tsx` 统一渲染 Lucide 图标与 `annotationIcons.ts` 标注专用图标（24px、`currentColor`）。相同动作跨页同图标、同工具组轮廓可辨；消费 `TOOL_REGISTRY` / `ALL_TOOLS` / `TOOL_UNIT_GROUPS` 单一真源，不另建映射表。
+`components/ui/Icon.tsx` 统一渲染 Lucide 图标与 `annotationIcons.ts` 标注专用图标（24px、`currentColor`，支持 `absoluteStrokeWidth` 锁定小尺寸描边）。相同动作跨页同图标、同工具组轮廓可辨；消费 `TOOL_REGISTRY` / `ALL_TOOLS` / `TOOL_UNIT_GROUPS` 单一真源，不另建映射表。
 
 ## 滚动区域与布局稳定性
 

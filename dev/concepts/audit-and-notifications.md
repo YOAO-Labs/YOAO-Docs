@@ -2,7 +2,7 @@
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-10-25
+last_reviewed: 2026-12-07
 ---
 
 # 审计与通知
@@ -58,7 +58,7 @@ last_reviewed: 2026-10-25
 
 `Notification` 为按用户持久化收件箱（`user_id`、`type`、`target_{type,id}`、`payload`、`read_at`、`created_at`），配合 `WS /ws/notifications?token=...`（订阅 `notify:{user_id}`）实现双轨推送与离线补齐。
 
-- **原生命令边界**：偏好（`0311 preference_command`）、写入（`0314 append_notification`）、已读（`0316 read_state_command`）、删除（`0318 delete_command`）与收件箱/投递读取均由 `yoao_notifications_v1` 持有；严格授权（`infra/docker/notifications-grants.sql`）撤销普通 API LOGIN 对通知私表的直接读写。`mark_read`/`delete` 在 `db.commit()` 后且确有变更时发布 `notifications.sync`。
+- **原生命令边界与纯游标收件箱**：偏好（`0311 preference_command`）、写入（`0314 append_notification`）、已读（`0316 read_state_command`）、删除（`0318 delete_command`）与游标收件箱读取（`yoao_notifications_v1.inbox_page_cursor[_scoped]`，迁移 `0535`，按 `(created_at DESC, id DESC)` 稳定排序并配备复合索引）均由 `yoao_notifications_v1` 持有；严格授权撤销普通 API LOGIN 对通知私表的直接读写。`GET /api/v1/notifications` 使用纯 Keyset 游标分页（`cursor`、`limit`、`unread_only`、`include_total`，移除 `offset`，非法游标返 `422`），响应返回 `{items, unread, next_cursor, has_more, total}`。`mark_read`/`delete` 在 `db.commit()` 后且确有变更时发布 `notifications.sync`。
 - **偏好静音与弹出门控**：`notification_preferences.channels` 含 `in_app`（关闭时整个通知链**不写表也不推 PubSub**）、`toast`（缺省按 `preferences.policy.json` 的 `DEFAULT_TOAST_TYPES` 计算，关 `in_app` 不重置选择）、`email`（保留）。PUT 采用 JSONB 浅合并 `channels || patch` 并发布 `notifications.sync reason=preferences`。
 - **可配置通知类型（`preferences.policy.json`）**：`bug_report.{commented,reopened,status_changed}`、`batch.{rejected,review_reopened,admin_locked,admin_unlocked,unarchived}`、`task.{approved,rejected,reopened}`、`failed_prediction.retry.{started,succeeded,failed}`（历史保留）、`export.{ready,failed}`、`job.{completed,failed,cancelled}`、`user.deactivation_{requested,completed}`、`feedback.{reply_created,status_changed,comment_mentioned}`、`annotation.comment_mentioned`。**不可静音特例**：`feedback.reconcile_drift`（仅发 `super_admin`）。
 - **讨论事件（`discussion_notifications.py`）**：按当前项目/任务/批次与账号状态过滤收件人（状态变更递归收集全部有效后代作者），以 `defer_publish=True` 提交后推送；payload 不复制评论正文。

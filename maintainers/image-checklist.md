@@ -12,7 +12,7 @@
 ## 历史废弃与替代说明（防重复补拍）
 
 - `images/projects/ai-pre-empty-alias.png`：PromptComposer 已在 `ai-pre` 重构中移除。
-- `images/export/progress.png`：导出已异步化并迁至顶栏后台任务（JobsBell）。
+- `images/export/progress.png`：导出已异步化并迁至通知中心「后台任务」页签。
 - `images/superadmin/model-market-runtime-card.png`：运行时视图已改为服务池 → 实例面板 → 详情 Sheet。
 - `images/sam/text-three-modes.png`：输出形态改为按模型能力动态裁剪。
 - `images/polygon/{vertex-edit,close-hint}.png`、`images/keypoint/{human-pose,hand}.png`：旧问题图/占位图已删，确有需求时再按需实拍。

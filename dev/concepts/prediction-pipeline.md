@@ -2,7 +2,7 @@
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-10-27
+last_reviewed: 2026-12-07
 ---
 
 # 预标注流水线（Prediction Pipeline）
@@ -48,7 +48,7 @@ AAP_FRAME_CELERY_ACCEPTANCE=1 apps/api/.venv/bin/python scripts/verify_module_da
 />
 
 - **先提交再派发**：HTTP 统一先提交 `AsyncJob`，再以该 UUID 作为 Celery task ID 入队；派发异常仅将仍为 `pending` 的行原子置 `failed`。普通图片在受理事务固定输入清单成员，排队后新增任务不进入原作业。
-- **实时推送**：前端订阅 `project:{id}:preannotate`（项目高频进度）与 `global:prediction-jobs`（全局 in-flight），并以 `/api/v1/async-jobs` 轮询作为用户可见任务真值（`JobsBell` / `/ai-pre/jobs`）。Web 仅用派发回执展示已受理，不缓存模型驻留推断。
+- **实时推送**：前端订阅 `project:{id}:preannotate`（项目高频进度）与 `global:prediction-jobs`（全局 in-flight），并以 `/api/v1/async-jobs` 游标轮询作为用户可见任务真值（通知中心「后台任务」页签 / `/ai-pre/jobs`）。Web 仅用派发回执展示已受理，不缓存模型驻留推断。
 - **托管与引用混合输入（`ReferencePredictionJob`）**：服务端冻结原请求凭据、Task 集合、执行快照与 canonical 原件事实；托管成员统一解析 `TaskOriginal` / 直接 `Item` / primary 关联并按保存位置完整核验（不退回当前桶 URL）。每题整图与全部 ROI 共用同一严格快照。`PredictionInputLease` 独立于业务删除，目标桶须开启版本控制，条件 PUT 后完整核对内容、非 null 不可变 `VersionId` 与 lease 标记再签名投递；失败重试刷新权限与 Task 版本而不重采来源，离线恢复仅重映射位置。
 
 ## 模型目录与执行快照

@@ -3,7 +3,7 @@ title: 通知、反馈与预标注
 audience: [dev]
 type: how-to
 status: beta
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-07
 ---
 
 # 通知、反馈与预标注
@@ -13,13 +13,14 @@ last_reviewed: 2026-12-01
 ## 通知管理
 
 ```bash
-yoao notifications list --unread-only --limit 20 --offset 0 --json
+yoao notifications list --unread-only --limit 20 --json
+yoao notifications list --cursor "$NEXT_CURSOR" --limit 20 --json
 yoao notifications unread-count --json
 yoao notifications preferences --json
 yoao notifications delete "$NOTIFICATION_ID" --yes --json
 ```
 
-- `list` 上限 100 条（offset 分页非快照）；`mark_read` 对已读/不存在项可能返 `404`；`mark_all_read` / `delete` / `clear_read` 仅作用于当前账号通知状态，不影响原始反馈或任务。
+- `list` 与 `jobs list` 均使用纯 Keyset 游标分页（`--cursor`、`--limit`，默认仅首页计算 `total`，可用 `--include-total` / `--no-include-total` 控制，不再支持 `--offset`；非法游标返 `422`）。`notifications list` 单页上限 100 条；`mark_read` 对已读/不存在项可能返 `404`；`mark_all_read` / `delete` / `clear_read` 仅作用于当前账号通知状态，不影响原始反馈或任务。
 - **偏好更新**：`NotificationPreferenceUpdate` 仅传变更频道（`in_app` / `toast`），禁止显式 `null` 或空补丁；`email` 为只读字段不可写入。
 
 ## 阅读完整反馈线程并明确处理

@@ -2,12 +2,12 @@
 audience: [project_admin, super_admin, developer]
 type: reference
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-07
 ---
 
 # 异步任务（`async_jobs`）
 
-`async_jobs` 是任务铃（5s 轮询）与 `/ai-pre/jobs` 历史的统一汇总索引；各类长任务按需保留各自专表（如 `VideoTrackerJob`）作为领域真值。同终态重复写入不重算 `completed_at`，也不覆盖已有 `cancelled`。
+`async_jobs` 是通知中心「后台任务」页签（管理端 5s 轮询，工作台独立顶栏打开后按需拉取）与 `/ai-pre/jobs` 历史的统一汇总索引；各类长任务按需保留各自专表（如 `VideoTrackerJob`）作为领域真值。同终态重复写入不重算 `completed_at`，也不覆盖已有 `cancelled`。
 
 ## 派发、恢复与保留策略
 
@@ -18,7 +18,7 @@ last_reviewed: 2026-12-01
 
 | 端点 | 权限与契约 |
 | --- | --- |
-| `GET /api/v1/async-jobs` | 按 `user_id` 过滤（超管全局）；支持重复 `status`/`kind`、`project_id`、`search`、`limit`（1–200，默认 50）、`offset` |
+| `GET /api/v1/async-jobs` | 按 `user_id` 过滤（超管全局）；支持重复 `status`/`kind`、`project_id`、`search`、纯 Keyset 游标分页 `cursor`、`limit`（1–200，默认 50）与 `include_total`（默认首页计算 `total`，深页跳过 `COUNT(*)` 返 `null`；不再支持 `offset`，非法游标返 `422`），响应返回 `{items, next_cursor, has_more, total}` |
 | `GET /api/v1/async-jobs/{id}` | owner 或超管（非 owner 返 `403`，缺失 `404`）；导出仅在完成且 `download_url`/`expires_at` 有效时提供下载（见[导出归属与期限](export.md#产物归属与固定期限)） |
 | `POST /api/v1/async-jobs/{id}/cancel` | 协作软取消，返 `{id, status: "cancelled"\|"cancel_requested"}`（终态返 `409`，不可取消 kind 返 `400 not cancellable`）。保留 API Key 领域 scope 校验（如扫描/登记/质量需 `datasets:write`，存储维护需 `*`） |
 | `POST /api/v1/async-jobs/{id}/retry-failed` | 仅 `batch_predict` owner（project_admin/super_admin），按 `result.failed_prediction_ids` 投递重试返 `202`（无记录返 `409`） |
@@ -31,4 +31,4 @@ last_reviewed: 2026-12-01
 - **终态通知**：`batch_predict`、`prediction_retry`、`video_tracker`、`predictions_import`、`dataset_import`、`create_tasks`、`audit_archive`、`point_cloud_cross_frame` 发 `job.completed/failed/cancelled`（`target_type=async_job`，同用户同作业去重）；`export` 仍发 `export.ready` / `export.failed`（`target_type=export`）。
 - **存储实际推进观测**：`dataset_scan`、`dataset_registration`、`storage_usage`、`storage_migration_inventory`、`storage_migration_copy` 额外返回可空 `last_progress_at` 与 `progress_observation`（`schema=1`、`execution_id`、`stage`、`unit`、`completed`、`sequence`、`idle_seconds`、`attention_after_seconds=900`）。**仅真实业务提交进展刷新时间**（claim/续租/普通百分比不刷新）；`idle_seconds >= 900` 仅作核实提示，不等于卡死（见[无进展提示](../../ops/runbooks/celery-worker-stuck.md#存储任务的无进展提示)）。
 
-> `PreannotateJobsBadge`（Redis pub/sub，秒级，仅 `batch_predict` 进行中）与 `JobsBell`（5s 轮询全量 `async_jobs`）并存互补。
+> 实时预标注进度（`global:prediction-jobs` Redis pub/sub，秒级，仅 `batch_predict` 进行中）与全量 `async_jobs` 游标轮询统一汇聚在 `NotificationsPopover` 的「后台任务」页签（`BackgroundJobsTab` + `useBackgroundJobsFeed`）中互补呈现。

@@ -3,7 +3,7 @@ title: 筛选状态与结果范围
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-10-19
+last_reviewed: 2026-12-07
 ---
 
 # 筛选状态与结果范围
@@ -21,7 +21,7 @@ last_reviewed: 2026-10-19
 | `hooks/useUrlFilterState`              | 解码当前 URL 并按页面 codec 原子更新/重置，不发请求、不替业务选默认值      |
 | 页面 codec 与查询 hook                 | 参数白名单、默认值、依赖重置、query key、`AbortSignal` 与结果范围          |
 
-- **呈现组件**：`FilterTrigger`（漏斗图标）、`FilterPanel`（桌面非模态 Popover / 窄屏底部 Sheet，仅管展示不持草稿）、`FilterGroup` / `FilterToggle` / `FilterSelect` / `ActiveFilterChip`（编辑与移除并列、标出无效条件，不用无 tabpanel 的 tablist）。项目页由 `ProjectFilterControl` 同步渲染入口，首次展开懒加载 `ProjectFilterPanel`（`ProjectFilterSummary` 保持独立同步，防主包膨胀；改动后须运行 `pnpm --filter web size`）。
+- **呈现组件**：`FilterTrigger`（滑块图标 `slidersHorizontal`）、`FilterCombobox` / `DeferredFilterCombobox`（基于 `@ui-sdk/react/combobox` 原生顶层，支持容器内前缀标签、单选/多选/异步搜索与嵌套弹层防误关）、`FilterPanel`（桌面非模态 Popover / 窄屏底部 Sheet，仅管展示不持草稿）、`FilterGroup` / `FilterToggle` / `FilterSelect` / `ActiveFilterChip`（编辑与移除并列、标出无效条件，不用无 tabpanel 的 tablist）。项目页由 `ProjectFilterControl` 同步渲染入口，首次展开懒加载 `ProjectFilterPanel`（`ProjectFilterSummary` 保持独立同步，防主包膨胀；改动后须运行 `pnpm --filter web size`）。
 - **静态门禁**：`pnpm --filter web lint:filters`（随 Web lint 执行）校验已纳入页面/面板使用 `components/filters` 对应导出。
 - 恢复的无效条件须可见报错，不可静默丢弃导致结果扩大；已保存但不在建议列表中的枚举值保留并可移除。
 
@@ -37,7 +37,7 @@ last_reviewed: 2026-10-19
 
 ## 数量与操作范围
 
-业务列表使用 `components/ui/ListPagination`（默认每页 20，可选 10/20/50/100；容量入 query key 并归零页码；空列表保留分页栏、加载中禁用；禁止对服务端单页再次客户端分页）。
+业务列表使用 `components/ui/ListPagination`（默认每页 20，可选 10/20/50/100；容量入 query key 并归零页码；空列表保留分页栏、加载中禁用；禁止对服务端单页再次客户端分页）；游标流式列表（如通知中心与 `/ai-pre/jobs`）统一复用 `VirtualListViewport` / `VirtualTableViewport` / `VirtualGridViewport` + `useVirtualInfiniteList` + `VirtualListFooter`，搭配后端 `apps/api/app/core/cursor.py` 纯 Keyset 游标协议实现滚底自动续载与单页失败行内重试。
 
 | 数量       | 含义                                     |
 | ---------- | ---------------------------------------- |
