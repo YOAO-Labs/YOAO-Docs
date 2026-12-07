@@ -3,7 +3,7 @@ title: 设计系统（Design System）
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-10-19
+last_reviewed: 2026-12-07
 ---
 
 # 设计系统（Design System）
@@ -150,6 +150,26 @@ last_reviewed: 2026-10-19
 - 独立页根节点与原生 `textarea` 预留 gutter，主壳层与全屏工作台关闭根节点预留（由内部滚动区承担）；禁止全局设置 gutter（会侵占 `overflow: hidden` 画布）。
 - Radix 弹窗保留根 gutter 并关闭 `react-remove-scroll-bar` 额外右外边距；Radix ScrollArea、隐藏滚动条工具栏与 Dockview 自绘滚动条不加 gutter（Dockview 纵向溢出菜单单独覆盖）。
 - 文档站独立在 `docs-theme.css`、Scalar iframe 独立在 `public/api-reference.html` 配置 gutter。浏览器回归：`pnpm --filter web test:e2e:layout`。
+
+<span id="motion-system" aria-hidden="true"></span>
+
+## 动效系统与双层架构（Motion System）
+
+`apps/web` 的界面动效遵循双层架构，在统一物理手感的同时严格保护冷启动与工作台渲染性能：
+
+1. **第一层（零新增 JS，纯 CSS 动效令牌 + `@ui-sdk/react` 原生状态）**：
+   - 动效曲线、时长与形变令牌集中定义在 `apps/web/src/styles/shadcn.css`（`--sc-ease-*`、`--sc-duration-*`、`--sc-spring-*`、`--sc-scale-press: 0.97`、`--sc-scale-choice: 0.985`、`--sc-lift-card: -2px`），并通过 `motion-overlays.css`、`motion-controls.css` 与 `theme-transition.css` 按域组织。
+   - 弹层、菜单、选择器、页签指示条、分段器、开关、复选框、抽屉与全站进度条直接消费 `@ui-sdk/react` 原生状态（`data-starting-style`、`data-ending-style`、`TabsIndicator`、`SegmentedControlIndicator`、`SheetPhysics`）和 GPU 合成层 `transform`/`opacity`/`filter`，不与底层组件抢夺焦点或卸载生命周期。
+   - 主题切换在管理端通过 View Transition 径向扩散（`types: ['theme']`）配合单帧过渡抑制消除全页色差拖影；工作台（`[data-density="workbench"]`）与减动效模式强制降级为单帧无闪烁瞬切。
+2. **第二层（隔离懒加载 `vendor-motion` chunk，`@animate-ui/react` + `motion`）**：
+   - 仅在懒加载的 `AppShell` 根部挂载 `AppMotionProvider`（`<AnimateUIProvider>` + `<LazyMotion features={domAnimation} strict>` + `<ReducedMotionConfig>`），禁止在 `main.tsx`、`App.tsx` 或 `FullScreenWorkbench` 直接引入。
+   - 业务组件（`CopyButton`、`CopyValueButton`、`SelectionBar`、`Sidebar`、`StatCard`、`WizardStepTransition`、`Empty` 与精选 `AnimateIcon`）通过零 Motion 依赖的 `MotionRuntimeContext` 桥接消费动态能力，并在冷路由或无 Provider 环境下自动退化为纯 CSS / 静态回退。
+
+### 约束与门禁
+
+- **禁用 Animate UI Path A / Path B**：`apps/web/src/components/shadcn/ui` 统一构建于 `@ui-sdk/react`，ESLint `no-restricted-imports` 禁止导入 `radix-ui`、`@radix-ui/*`、`@base-ui/react`、`react-aria-components` 以及 `@animate-ui/react/primitives/{radix-ui,base-ui,react-aria}`。在 `<LazyMotion features={domAnimation} strict>` 下仅允许使用 `m.*`、`useMotionValue` 与无全量 `motion.*` 依赖的原语。
+- **冷启动零加载与体积预算**：冷访问 `/login`、`/projects/:id/annotate`、`/projects/:id/review` 时 `vendor-motion-*.js` 传输量必须为 `0 bytes`；`vendor-motion` 分包由 `apps/web/.size-limit.json` 约束在 `160 KB` 以内。
+- **减动效与可访问性**：所有位移、缩放、高度滑移与循环动画必须提供 `prefers-reduced-motion: reduce` 路径（位移动画清零、加载指示保留低干扰脉动、数字计数直接显示终值、空态与切步收敛为短淡入）；离场面板必须挂载 `inert` 与 `pointer-events-none`，多步向导切换须在非首屏时将焦点语义落位至新步骤标题；可滚动弹窗与独立列表容器须设置 `overscroll-behavior: contain`。
 
 <span id="validation" aria-hidden="true"></span>
 
