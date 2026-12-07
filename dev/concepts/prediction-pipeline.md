@@ -10,13 +10,10 @@ last_reviewed: 2026-12-07
 AI 预标注以 `async_jobs(kind=batch_predict)` 作为用户可见任务真值，以 `predictions` / `failed_predictions` 保存可采纳候选与失败项（决策依据：[ADR-0014](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0014-prediction-jobs-table.md)）。
 
 - **分层与派发**：`application/preannotation_execution.py::run_preannotation` 持有作业/资源生命周期与最终写回；模型阶段图、ROI、上下文与二次推理逻辑位于 `yoao_inference.{execution_pipeline,execution_context,roi,secondary}`，统一经不可变 `ModelExecutionPort` 调用 [Inference 私有执行协议](/api/guides/inference-runtime)。HTTP 经 `BatchPredictionDispatcher` 派发至 `workers/tasks.py::batch_predict`（保留原注册名与设备队列）。
-- **逐帧持久化结算**：帧模式在同 Session 读取任务帧数，交由 `workers/frame_preannotate.py` 按冻结段 ID 分段执行；Jobs 在受理事务保存帧段 ID 与派发信封，每段写入一份聚合回执，末段回执与 Job 终态同事务提交（不依赖 Celery chord 结果或 Redis 进度缓存，避免写锁延期丢兄弟段；旧缓存过期且无法证全时标 `frame_segment_receipts_unavailable`）。隔离验收命令：
+- **逐帧持久化结算**：帧模式在同 Session 读取任务帧数，交由 `workers/frame_preannotate.py` 按冻结段 ID 分段执行；Jobs 在受理事务保存帧段 ID 与派发信封，每段写入一份聚合回执，末段回执与 Job 终态同事务提交（不依赖 Celery chord 结果或 Redis 进度缓存，避免写锁延期丢兄弟段；旧缓存过期且无法证全时标 `frame_segment_receipts_unavailable`）。分帧派发前的重置和普通图片提交、取消的并发边界可在隔离工作区运行以下测试。
 
 ```bash
-AAP_FRAME_CELERY_ACCEPTANCE=1 apps/api/.venv/bin/python scripts/verify_module_data_boundary.py \
-  --output .artifacts/frame-celery-acceptance.json \
-  --test-file tests/test_frame_preannotate_celery.py \
-  --test-file tests/test_frame_segment_receipts.py
+pnpm dev:worktree -- exec --mode test -- sh -c 'cd apps/api && .venv/bin/python -m pytest tests/test_prediction_commit_boundary.py'
 ```
 
 ## 状态机
@@ -36,6 +33,7 @@ AAP_FRAME_CELERY_ACCEPTANCE=1 apps/api/.venv/bin/python scripts/verify_module_da
 | `cancelled` | pending 可直接取消；运行中先记 `payload.cancel_requested`，worker 在下一处理边界协作收敛 | `completed_at`、已提交成功/失败/跳过计数；持久批量另带 `result.batch_result_scope`   |
 
 - `cancel_requested` 是 `running` 上的 payload 标记（非第六态）；`revoke(terminate=False)` 不会立即跳到 `cancelled`。
+- 持久图片批量任务取消时，按该次执行已提交的成员和写入回执结算。最终结果保留费用、失败重试范围以及已写入的候选。冻结范围内尚未完成的成员计入跳过数。
 - 单题 backend 5xx/timeout 记为 `FailedPrediction`，全部失败才使根 job 进入 `failed`。
 - `retry-failed` 创建独立 `kind=prediction_retry` 作业，不把原 job 重置为 `pending/running`。每日清理仅删按 `created_at` 过期的终态行。
 

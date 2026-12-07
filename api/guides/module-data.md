@@ -170,10 +170,11 @@ Migration 0200 在 `async_jobs` 保存不可重绑、无 Project 外键的 `reta
 
 ## Notifications 即时发布
 
-独立 `yoao-notifications-publisher` 提供私网 `POST /v1/notifications/publish`（`aap-notifications-immediate-publication/v1`，冻结 Schema `apps/notifications/src/yoao_notifications/publication.schema.json`，独立 service bearer 在读请求体前鉴权）：
+独立 `yoao-notifications-publisher` 提供私网 `POST /v1/notifications/publish`（`aap-notifications-immediate-publication/v1`，冻结 Schema `apps/api/app/modules/notifications/publication.schema.json`，独立 service bearer 在读请求体前鉴权）：
 - 请求恰好 4 字段：`schema`、`user_id`（owner 生成 `notify:{UUID}`）、`message`（原通知事件或 `notifications.sync`）、`authorization`（sync 为 `null`，业务事件为 `{restricted, project_id, export_required, member, reviewer, owner, super_admin}`）。
 - 响应 `{schema, published: boolean}`（策略拒绝 `200/false`，Redis 接受 `200/true`，非法 `400`，未认证 `401`，依赖失败 `503`，不重试 / 不回退本地）。
 - 默认由 API 处理即时发布，`celery-beat` 每 10s 触发 `relay-notification-deliveries` 消费 durable outbox；可选 `NOTIFICATION_PUBLISH_{DATABASE,REDIS}_URL(_FILE)` 与 `NOTIFICATION_SUBSCRIBE_REDIS_URL(_FILE)`。
+- 发布器使用 API 镜像。镜像内可直接运行 `yoao-notifications-publisher`，在源码工作树的 `apps/api` 目录运行 `uv run ./scripts/yoao-notifications-publisher`。
 - 需要隔离 Redis 发布权的 LAN 生产环境在 `docker-compose.lan-prod.yml` 后叠加 `docker-compose.notifications-publisher.yml`，通过 `--env-file` 注入：
 
 | 文件选择器 | 内容 |
