@@ -2,14 +2,14 @@
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-10-24
+last_reviewed: 2026-12-07
 ---
 
 # 任务与标注
 
 ## 任务模型与文件入口
 
-`tasks` 表每行对应一条待标数据（图片 / 视频 / 点云等），状态流转为 `uploading`（直传占位）→ `pending / in_progress / review / completed / rejected`。批次操作历史经 `GET /api/v1/projects/{project_id}/batches/{batch_id}/audit-logs`（`limit` 默认 50，1–200；`offset`）倒序分页。
+`tasks` 表每行对应一条待标数据（图片 / 视频 / 点云等），状态流转为 `uploading`（直传占位）→ `pending / in_progress / review / completed / rejected`。批次操作历史经 `GET /api/v1/projects/{project_id}/batches/{batch_id}/audit-logs`（纯 Keyset 游标分页：`limit` 默认 50，1–200；`cursor`、`include_total`；返回 `{items, next_cursor, has_more, total}`）倒序分页。
 
 ### 独立任务原件上传与场景入口
 

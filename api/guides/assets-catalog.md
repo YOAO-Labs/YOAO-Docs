@@ -2,7 +2,7 @@
 audience: [dev, ops]
 type: reference
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-07
 ---
 
 # 素材目录及可移植合同
@@ -19,7 +19,7 @@ last_reviewed: 2026-12-01
 
 - **幂等重放**：创建/更新回显实际 `Idempotency-Key`；同键同请求返回原快照与 UUID，换内容/目标/操作返 `409`；旧键不复建已删数据集。
 - **字段规则**：`name` ≤ 255、`data_type` ≤ 30；`PUT` 忽略 `name`/`description` 的 `null`，`axis_convention: null` 显式移除该键；点云 `lidar`/`point_cloud`/`pointcloud` 共享筛选族；重命名不移动对象。
-- **分页与 URL 核验**：`limit` 1–200、`offset >= 0`（`created_at DESC, id DESC`，单 SQL 快照）。图片/视频 URL 由公开网关向媒体 owner 核验来源身份后签发，来源漂移/核验失败返回 `null`（不回退目录 key）；`thumbnail_path` 不回传。
+- **分页与 URL 核验**：纯 Keyset 游标分页 `limit` 1–200、`cursor`、可选 `include_total`（按 `created_at DESC, id DESC` 单 SQL 快照返回 `{items, next_cursor, has_more, total}`）。图片/视频 URL 由公开网关向媒体 owner 核验来源身份后签发，来源漂移/核验失败返回 `null`（不回退目录 key）；`thumbnail_path` 不回传。
 
 ## 内部协议（`aap-assets-catalog/v1`）
 

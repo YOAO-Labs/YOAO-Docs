@@ -3,7 +3,7 @@ title: 在线学习与模型训练 API
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-11-26
+last_reviewed: 2026-12-07
 ---
 
 # 在线学习与模型训练 API
@@ -38,7 +38,7 @@ last_reviewed: 2026-11-26
 | --- | --- | --- |
 | POST | `:preflight` | 校验范围并冻结候选，返回 `ready`、`digest`、`classes`、`summary`、`issues`、`excluded` |
 | POST | 空 | 携带 `name`、UUID `request_id`、`preflight_digest` 与相同选择排队构建，返回 `202`（摘要变化返回 `409`） |
-| GET | 空 | 列表（`limit` 默认 20/≤100，`offset`；不含完整 manifest），支持 `q`（≤120 字面匹配）、`status`、`task`、`task_dataset_id`、`created_from`/`created_to`（UTC `YYYY-MM-DD`，起止均含整天） |
+| GET | 空 | 纯游标分页列表（`limit` 默认 20/≤100、`cursor`、`include_total`，返回 `{items, next_cursor, has_more, total}`；不含完整 manifest），支持 `q`（≤120 字面匹配）、`status`、`task`、`task_dataset_id`、`created_from`/`created_to`（UTC `YYYY-MM-DD`，起止均含整天） |
 | GET | `/{version_id}` | 完整清单；`include_manifest=false` 仅读摘要 |
 | POST | `/{version_id}/retry` | 对 `failed`/`cancelled` 重试同一快照，返回 `202` |
 | GET | `/{version_id}/download` | 就绪且对象可用时签发 10 分钟 `url` 与包 `sha256` |
@@ -80,9 +80,9 @@ last_reviewed: 2026-11-26
 | 路径后缀 | 参数与返回 |
 | --- | --- |
 | `/{version_id}/insights` | 统计、`contract_profile`、`adapter`、`capabilities`、`evidence` 与 `task_statistics`（detect 含 6 档宽高、20×20 中心/尺寸与每图目标分布；segment 含 `known_instances`/`polygon_area_sum`） |
-| `/{version_id}/insights/classes` | 类别频次；`search`、`order_by=index\|instances\|images`、`split=train\|val`、`limit`（默认 25/≤100）、`offset` |
+| `/{version_id}/insights/classes` | 类别频次；`search`、`order_by=index\|instances\|images`、`split=train\|val`、纯游标分页 `limit`（默认 25/≤100）、`cursor`、`include_total` |
 | `/{version_id}/insights/compare` | 传同项目就绪 `baseline_id`，按唯一内容 SHA 返回方向性变化、`source_comparison_status=complete\|partial\|unavailable` 与 `validation_comparison_basis=canonical-profile-validation-1`（跨任务 `422 task_mismatch`，契约不兼容 `422 data_contract_mismatch`） |
-| `/{version_id}/insights/samples` | 先筛选后分页；`class_index`、`split`、`kind`（`all\|positive\|negative\|excluded\|unavailable`）、`baseline_id`、`change`（非 `all` 须传基线）、`content_sha256`（64 位小写 hex） |
+| `/{version_id}/insights/samples` | 先筛选后纯游标分页（`limit`/`cursor`/`include_total`）；`class_index`、`split`、`kind`（`all\|positive\|negative\|excluded\|unavailable`）、`baseline_id`、`change`（非 `all` 须传基线）、`content_sha256`（64 位小写 hex） |
 | `/{version_id}/insights/samples/{task_id}` | 冻结标签（`bbox` 或 `polygon`，`limit` 500/≤1000）与 `source_lineage={kind,status,reasons,evidence,managed_evidence}` |
 | `/{version_id}/insights/samples/{task_id}/media` | 认证二进制读取冻结成员（校验大小与 SHA，不回退可变源）；`preview=true` 返回最大边 1,600px PNG |
 | `/{version_id}/insights/samples/{task_id}/masks/{annotation_id}` | 返回冻结原生掩码 canonical RLE、来源 annotation 版本与像素摘要 |
@@ -130,8 +130,8 @@ last_reviewed: 2026-11-26
 
 基路径 `/api/v1/training`（活跃 `project_admin` / `super_admin` + `annotations:read` + `datasets:read`，仅统计当前可管理项目）：
 - `GET /catalog`：受控框架、基础权重（含 `model_family/model_size/compatible/unavailable_reason`）、共享资源、执行器与心跳。`compatible` 离线时为 `null`；节点须声明已校验 SHA 缓存方就绪。
-- `GET /projects`：按 `search` 与分页返回 `can_prepare_dataset`（仅结构资格）、`ready_dataset_count` 与活跃实验数。
-- `GET /runs`：`state=active|finished|failed|all`（`failed` 含 `lost`）、可选 `framework`/`project_id` 筛选分页；沿用失联对账。
+- `GET /projects`：按 `search` 与纯游标分页（`limit`/`cursor`/`include_total`）返回 `can_prepare_dataset`（仅结构资格）、`ready_dataset_count` 与活跃实验数。
+- `GET /runs`：`state=active|finished|failed|all`（`failed` 含 `lost`）、可选 `framework`/`project_id` 筛选与纯游标分页；沿用失联对账。
 
 ## 训练实验 API
 
@@ -141,9 +141,9 @@ last_reviewed: 2026-11-26
 | --- | --- | --- |
 | GET | `/catalog` · `/parameter-schema?framework=...&base_model=...` | 框架 / 权重 / 执行器状态与完整参数 schema 身份 |
 | POST | `:preflight` · 空 | 校验就绪数据与参数（`parameters` 或 `configuration` 二选一），创建返回 `202` |
-| GET | 空 / `/{run_id}` | 分页列表（支持 `q/status/task/framework/created_{from,to}`，`failed` 不含 `lost`）/ 详情（含顶层 `registered_models` 与 `registration_eligibility`） |
+| GET | 空 / `/{run_id}` | 纯游标分页列表（支持 `q/status/task/framework/created_{from,to}` 与 `limit/cursor/include_total`，`failed` 不含 `lost`）/ 详情（含顶层 `registered_models` 与 `registration_eligibility`） |
 | GET | `/{run_id}/events` | 传 `attempt_id`、`after`（≤100 条）或 `latest=true`（最近 100 条） |
-| GET | `/{run_id}/attempts/{attempt_id}/evaluation` | 完整核验 ≤8 MiB 最终评估报告与分类别分页（`limit` 1–100，默认 50） |
+| GET | `/{run_id}/attempts/{attempt_id}/evaluation` | 完整核验 ≤8 MiB 最终评估报告与分类别纯游标分页（`limit` 1–100，默认 50，`cursor`、`include_total`） |
 | GET | `/{run_id}/attempts/{attempt_id}/{telemetry,logs}` | 近期采样（≤120）与脱敏日志（`after`/`before` 互斥，≤120）；原始观测保留 7 天（每执行 ≤720 采样 / ≤512×2048B 日志块） |
 | GET | `/{run_id}/recovery` | 续训资格、检查点轮次与环境 / 在线状态 |
 | POST | `/{run_id}/{cancel,resume,storage-pin}` | 取消 / 续训 / 显式核验固定历史终态实验产物 |
@@ -211,7 +211,7 @@ POST /api/v1/projects/{project_id}/active-learning-rounds/{round_id}/storage-pin
 
 | 方法 | 路径后缀 | 行为 |
 | --- | --- | --- |
-| POST / GET | `/trained-models` | 注册同项目成功权重（`201`，同执行仅可注册 1 次）/ 分页筛选（`q`、`framework`、`created_{from,to}`、`archive=exclude\|include\|only`） |
+| POST / GET | `/trained-models` | 注册同项目成功权重（`201`，同执行仅可注册 1 次）/ 纯游标分页筛选（`q`、`framework`、`created_{from,to}`、`archive=exclude\|include\|only`、`limit/cursor/include_total`） |
 | GET / POST / GET | `/trained-models/{version_id}` · `/deploy` · `/download` | 详情 / 指定 `registry_id` 校验安装并试用 / 签发权重下载 URL |
 | GET / POST | `/model-releases` | 当前选择（`current_releases` 与检测默认 `current_release`）、`generation` 与历史 / 按 `expected_generation` + `sample_confirmed=true` 发布、回退（`rollback_from_id`）或清除 |
 | GET | `/trained-models/{version_id}/deployments/{deployment_id}/mask-content/{shape_index}` | 认证读取分割模型试用实例 RLE |

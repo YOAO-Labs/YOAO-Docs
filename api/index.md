@@ -5,7 +5,7 @@ aside: false
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-07
 ---
 
 # API 与 SDK 文档
@@ -24,6 +24,7 @@ last_reviewed: 2026-12-01
 - **本地基地址 / 前缀**：`http://localhost:8000` · `/api/v1`
 - **认证**：`Authorization: Bearer <jwt-or-ak-key>`（登录 `POST /api/v1/auth/login`）
 - **错误与限流**：`{"detail": "<message>"}` / `{"detail": {"code": "..."}}` / Pydantic 校验数组；用户级限流超限返 `429`
+- **分页约定**：全站列表接口统一采用纯 Keyset 游标分页（查询参数 `cursor`、`limit`、可选 `include_total`；响应信封 `{items, next_cursor, has_more, total}`）。首页默认返回精确 `total`，携带 `cursor` 的深页默认跳过 `COUNT(*)` 返回 `total: null`（需精确总数时显式传 `include_total=true`）；游标与当前筛选/排序条件绑定，篡改、格式错误或跨条件复用返 `422`；已全面移除 `offset` / `page` / `page_size` / `pages`
 
 ### 超管模型服务运维与插件资产契约要点
 

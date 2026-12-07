@@ -3,7 +3,7 @@ title: Data Manager 查询与聚合
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-10-19
+last_reviewed: 2026-12-07
 ---
 
 # Data Manager 查询与聚合
@@ -15,7 +15,7 @@ Data Manager 提供项目级只读 read model，支持 `task`、`object` 与 `lo
 | 端点                                                               | 用途                                                                        |
 | ------------------------------------------------------------------ | --------------------------------------------------------------------------- |
 | `GET /projects/{id}/data-manager/schema?entity_scope=...`          | 返回当前 grain 可用字段、操作符、列、排序、指标与 `available_entity_scopes` |
-| `POST /projects/{id}/tasks/query`                                  | task grain 过滤、排序与 offset 分页                                         |
+| `POST /projects/{id}/tasks/query`                                  | task grain 过滤、排序与 keyset cursor 分页                                  |
 | `POST /projects/{id}/data-manager/summary`                         | 同过滤范围项目聚合（不受分页影响）                                          |
 | `POST /projects/{id}/tasks/{task_id}/data-manager/matches`         | 命中的 annotation / prediction shape / tracker job 摘要（不含 raw geometry）|
 | `POST /projects/{id}/data-manager/objects/query`                   | active annotation grain 过滤、facet、排序与 keyset 分页                     |
@@ -44,7 +44,7 @@ Data Manager 提供项目级只读 read model，支持 `task`、`object` 与 `lo
 
 ## Grain、分页与轨迹标识
 
-- **task**：一行一任务，offset 分页；summary 聚合「匹配任务中的全部对象」。
+- **task**：一行一任务，使用版本化不透明 keyset cursor（`cursor`、`limit` 1–200、`include_total`，绑定排序指纹与 `id` tie-breaker；改筛选/排序须重置 cursor）；summary 聚合「匹配任务中的全部对象」。
 - **object**：一行一 active、非 cancelled、非 compact-track 标注，使用版本化不透明 keyset cursor（绑定 sort/direction/值/tie-breaker；改筛选/排序须回首页）。
 - **track**：普通视频以 compact track annotation 为实体（`track_ref` 绑 annotation UUID）；Scene 图片/点云按 `(project_id, track_id)` 聚合（`track_ref` 为 URL-safe 编码 `track_id`）。
 - **`Annotation.track_id` 权威列**：compact video 同时双写 `geometry.track_id`（创建、接受 prediction、导入、tracker 接受、拆分、合并均须双写）。详情始终重连 visible-task scope，隐藏批次成员不入统计或定位。
@@ -53,7 +53,7 @@ Data Manager 提供项目级只读 read model，支持 `task`、`object` 与 `lo
 
 - **summary**：返回 `scope.{visible,matched}_task_total`、任务状态分布、active annotation 分布、single-frame/tracked/distinct track 计数、AI 检测/低置信/追踪待审、当前待审模型版本与置信度桶、未解决问题（兼容名 `unresolved_feedback`）、属性 `eligible/present/missing`（同时套用 `applies_to` 与 `visible_if`）及模态摘要。
 - **AI 检测待审**：按 shape 计算 `全部 shape - rejected_shape_indexes - active annotation 已接受 (parent_prediction_id, attributes._shape_index)`（不可用 `Task.total_predictions`）。低置信待审阈值 `< 0.5`（读 shape `score`/`confidence`，缺失按 `0`）。追踪待审仅计非空 `staged_result.results` 且状态为 `pending_review`/`partially_reviewed`/可审阅 `cancelled` 的 job（非特权用户加 `created_by` 限制）。
-- **Matches 抽屉**：`OR` 仅贡献成立分支（单布尔数组列返回，防触发 PG 列数上限）；同 `AND` 内直接 annotation 条件共享见证对象；空分组 `rules: []` 恒真。固定按 `annotation` → `prediction shape` → `tracker job` 共用 `offset/limit`。
+- **Matches 抽屉**：`OR` 仅贡献成立分支（单布尔数组列返回，防触发 PG 列数上限）；同 `AND` 内直接 annotation 条件共享见证对象；空分组 `rules: []` 恒真。固定按 `annotation` → `prediction shape` → `tracker job` 共用 `cursor`/`limit` 分页窗口。
 
 ## Saved View 与 URL
 

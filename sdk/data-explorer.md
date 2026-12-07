@@ -3,7 +3,7 @@ title: Data Explorer 与保存视图
 audience: [dev]
 type: how-to
 status: beta
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-07
 ---
 
 # Data Explorer 与保存视图
@@ -20,7 +20,7 @@ from yoao import Client, ProjectTaskQueryRequest, DataManagerEntityQueryRequest
 with Client() as client:
     task_schema = client.data_manager.schema("<project-uuid>")
     tasks = client.task_views.query("<project-uuid>", ProjectTaskQueryRequest(
-        filter_json={}, columns_json=task_schema.default_columns, limit=20, offset=0,
+        filter_json={}, columns_json=task_schema.default_columns, limit=20,
     ))
     obj_schema = client.data_manager.schema("<project-uuid>", entity_scope="objects")
     objects = client.data_manager.query_objects("<project-uuid>", DataManagerEntityQueryRequest(
@@ -38,7 +38,7 @@ yoao data-manager query-tracks --project "$PROJECT_ID" --body track-query.json -
 
 | 粒度 | 分页方式 | 关键边界 |
 | --- | --- | --- |
-| `task` | `limit`/`offset`（1–200，无 cursor/ETag） | 显式传 `columns_json` 避免昂贵投影；未请求列可能返回兼容默认值（**非真实 0**） |
+| `task` | `limit`（1–200）+ 不透明 `cursor`（可选 `include_total`，无 ETag） | 显式传 `columns_json` 避免昂贵投影；未请求列可能返回兼容默认值（**非真实 0**） |
 | `object` | `limit` + 不透明 `cursor` | 仅取首个排序项；`columns_json` 只做白名单校验不裁剪行字段；改筛选/排序须重置 cursor |
 | `track` | `limit` + 不透明 `cursor` | 一行一条逻辑轨迹；详情须传查询返回的 `track_ref`（非业务 `track_id`），返回全部可见成员无分页 |
 
@@ -50,7 +50,7 @@ yoao data-manager query-tracks --project "$PROJECT_ID" --body track-query.json -
 ```bash
 yoao task-views list --project "$PROJECT_ID" --scope tasks --json
 yoao task-views create --project "$PROJECT_ID" --body view.json --json
-yoao task-views tasks "$VIEW_ID" --project "$PROJECT_ID" --limit 20 --offset 0 --json
+yoao task-views tasks "$VIEW_ID" --project "$PROJECT_ID" --limit 20 --json
 yoao task-views copy "$VIEW_ID" --project "$PROJECT_ID" --body '{"visibility":"private"}' --json
 yoao task-views delete "$VIEW_ID" --project "$PROJECT_ID" --yes --json
 ```

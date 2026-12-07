@@ -127,15 +127,16 @@ last_reviewed: 2026-12-07
 
 ## 筛选器视觉与交互规范
 
-- 入口统一 `Icon name="slidersHorizontal"`（已移除旧 `filter` 漏斗映射；常规 `size-4`，紧凑 `size-3`），展开用 `FilterTrigger`，行内切换用 `FilterGroup`，可搜索单选/多选/异步枚举筛选优先使用 `FilterCombobox`（冷路由与工作台边界使用 `DeferredFilterCombobox`）。
+- 工具栏采用统一单行 `30px` 高度布局：常用筛选以不超过 2 组左对齐 `SegmentedControl` 呈现，搜索框与纯图标筛选按钮右对齐，其余筛选条件收拢进筛选面板。
+- 筛选入口统一 `Icon name="slidersHorizontal"`（已移除旧 `filter` / `Funnel` 漏斗映射，并由静态守卫阻断回流；常规 `size-4`，紧凑 `size-3`），展开用 `FilterTrigger`，行内切换用 `FilterGroup`，可搜索单选/多选/异步枚举筛选统一使用容器内兼承描述与搜索的 `FilterCombobox`（冷路由与工作台边界使用 `DeferredFilterCombobox`）。
 - `FilterPanel` 桌面为非模态受控 Popover（8px 间距、12px 视口安全边距），窄屏切底部 Sheet，父级保草稿态；浮层表面采用 `--sc-shadow-popover` / `.surface-shadow-popover`（亮暗双主题分层阴影环 + `border-transparent`），列表悬停显隐操作统一挂 `.sc-row-reveal-action`（`@media (hover: hover)` 门控，触屏常驻可见）。
-- 复用 `FilterToggle` / `FilterSelect` / `FilterCombobox` / `FilterSection` / `ActiveFilterChip`（移除按钮须为兄弟节点）。状态与分页见[筛选状态与结果作用域](./filtering.md)。
+- 复用 `FilterToggle` / `FilterSelect` / `FilterCombobox` / `FilterSection` / `ActiveFilterChip`（移除按钮须为兄弟节点）。状态与游标滚动见[筛选状态与结果作用域](./filtering.md)。
 
 <span id="icon-semantics" aria-hidden="true"></span>
 
 ## 业务列表与下拉选项
 
-- **业务列表**：传统页码列表复用 `components/ui/listStyles` 与 `ListPagination`（默认 20 行，可选 10/20/50/100，空结果保留控件，加载中禁用；宽表格容器内横向滚动）；流式游标列表复用 `VirtualListViewport` / `VirtualTableViewport` / `VirtualGridViewport` 与 `VirtualListFooter`。分页与计数见[数量与操作范围](./filtering.md#数量与操作范围)。
+- **业务列表**：全站分页业务列表已全面移除传统页码条（`ListPagination`、`TrainingListPagination`、`PickerPage`、`useOffsetListPagination`、`useListPageState` 均已删除），统一复用 `components/ui/listStyles`、`VirtualListViewport` / `VirtualTableViewport` / `VirtualGridViewport`、`useVirtualInfiniteList` 与 `VirtualListFooter`，搭配后端 `apps/api/app/core/cursor.py` 纯 Keyset 游标协议实现近底预加载、骨架提示、单页失败行内重试与加载完结提示；宽表格保持局部横向滚动。异构异步下拉选择复用 `AsyncPaginatedCombobox`（仅提供 `hasMore` / `onLoadMore` 游标续载）。分页与计数见[数量与操作范围](./filtering.md#数量与操作范围)。
 - **下拉提示与选项**：原生 `select` 占位项用 `<option disabled hidden>`（主题自动弱化为 `--sc-muted-foreground`）；「全部」「不绑定」「首次划分」等有语义空值保留为正常选项，清除动作单独提供；异步加载/权限变化时保留既有精确 ID 不自动改选首项；Radix Select 用 `SelectValue` `placeholder`，不把提示建成 `SelectItem`。回归测试：`pnpm --filter web test:e2e:layout --grep 'native prompts|real empty filter|Radix placeholders'`。
 
 ## 图标语义规范（Icon Semantics）
@@ -177,10 +178,11 @@ last_reviewed: 2026-12-07
 
 ```bash
 pnpm --filter web lint:css-tokens
+pnpm --filter web lint:pagination
 pnpm --filter web lint
 ```
 
-`lint:css-tokens` 告警裸色值/非语义状态色/任意字号/裸 `z-index`，读取废弃 `--color-*` 时直接报错。
+`lint:css-tokens` 告警裸色值/非语义状态色/任意字号/裸 `z-index`，读取废弃 `--color-*` 时直接报错；`lint:pagination`（`apps/web/scripts/check-no-legacy-pagination.mjs`，随 `web lint` 执行）禁止重新引入传统页码分页组件/Hook、`data-list-pagination` 属性及 Lucide `Filter`/`Funnel` 漏斗图标。
 
 ## 管理页面结构（Management Page Shell）
 
@@ -191,7 +193,7 @@ pnpm --filter web lint
 └─ Page                    最大宽度 1480px，居中；padding 20px 28px 40px（<=900px 为 16px 16px 24px）；layout="flow" | "fill"
    ├─ PageHeader           mb-5；title 读取 NAV.<id>.label，description 必填，可选 meta / actions / notice
    ├─ PageTabsList / PageNavTabs（可选）  线形页签，整宽底线，mb-5；位于页头正下方（y=96）
-   └─ 视图主体             可选 StatStrip + StatCard、工具栏、列表面板与 ListPagination 或 PageSection
+   └─ 视图主体             可选 StatStrip + StatCard、工具栏、VirtualList/Table/GridViewport + VirtualListFooter 或 PageSection
 ```
 
 | 层级     | 组件／元素            | 字号阶梯                    | 用途                       |

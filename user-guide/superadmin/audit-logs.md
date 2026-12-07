@@ -2,7 +2,7 @@
 audience: [super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-07
 ---
 
 # 审计日志
@@ -63,6 +63,6 @@ docker exec ai-annotation-platform-postgres-1 psql -U user -d annotation -c \
 
 - 月报：`GET /api/v1/audit-logs/monthly-summary?month=2026-08&business_only=true`
 - 导出：`GET /api/v1/audit-logs/export?format=csv&from=2026-01-01&action=task.reject`
-- 归档分页：`GET /api/v1/audit-logs/archives/{year}/{month}?limit=100&offset=0`
+- 归档分页：`GET /api/v1/audit-logs/archives/{year}/{month}?limit=100`（续页传 `&cursor=<next_cursor>`）
 
 </details>

@@ -3,7 +3,7 @@ title: Python SDK 参考
 audience: [dev]
 type: reference
 status: beta
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-07
 ---
 
 # Python SDK 参考
@@ -66,6 +66,7 @@ SDKError
 ## 响应模型与前向兼容
 
 - **响应模型**：`extra="allow"`，容忍服务端新增字段（未声明字段可用 `getattr(obj, "field", None)` 访问）。
+- **纯游标分页模型**：全部 HTTP 分页列表统一使用 Keyset 游标协议（`limit`、`cursor`、可选 `include_total`），返回 `CursorPage` 及其子类（`items`、`next_cursor`、`has_more`、`total: int | None`）；已移除旧 `Page` 基类与 `offset`/`page`/`page_size`/`pages` 字段。携带 `cursor` 的深页默认跳过总数统计（`total=None`），需精确总数时传 `include_total=True`。
 - **新写请求模型**：`extra="forbid"`，发送前即拒绝未知字段与非法数值（`NaN`/`Infinity`）。
 
 ## 在线学习命名空间

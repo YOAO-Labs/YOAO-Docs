@@ -3,7 +3,7 @@ title: Agent 接入与操作
 audience: [dev]
 type: how-to
 status: beta
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-07
 ---
 
 # Agent 接入与操作
@@ -54,7 +54,7 @@ yoao --error-format json learning runs create --project "$PROJECT_ID" --body - -
 
 ## 控制返回量与导出边界
 
-- 优先短分页（`limit`/`offset` 或不透明 cursor）；不需要冻结清单时传 `include_manifest=False`。日志不能同时传 `after` 与 `before`，切换 attempt 后须重置游标。
+- 所有 HTTP 分页列表统一使用纯 Keyset 游标分页（`limit`/`cursor`/`include_total` → `{items, next_cursor, has_more, total}`，改筛选或排序须重置游标，不再支持 `offset`/`page`/`page_size`）；不需要冻结清单时传 `include_manifest=False`。日志不能同时传 `after` 与 `before`，切换 attempt 后须重置游标。
 - 视频范围与点云选项通过 `ExportRequestBody` JSON body 发送；VOC 为同步 ZIP，须走专用 `download_voc` / CLI 同步路径（无 Job ID）。流式下载校验摘要/大小后原子替换目标，失败保留原文件。
 
 各业务域细则见[Python SDK 参考](./python-client) · [CLI 参考](./cli) · [Data Explorer](./data-explorer) · [通知、反馈与预标注](./workflows) · [项目与数据运维](./project-workflows) · [账户与运维](./account-and-operations) · [质量处理](./annotation-quality) · [任务工作流](./task-workflows) · [公开事件流](./streams)。

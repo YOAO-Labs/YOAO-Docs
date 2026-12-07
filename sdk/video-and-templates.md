@@ -3,7 +3,7 @@ title: 视频、模板与存储运维
 audience: [dev]
 type: how-to
 status: beta
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-07
 ---
 
 # 视频、模板与存储运维
@@ -56,7 +56,7 @@ yoao projects create --name source-copy --source-project "$PROJECT_ID" --copy-an
 ```bash
 yoao storage health --json
 yoao storage buckets --json
-yoao storage video-asset-failures --limit 20 --offset 0 --json
+yoao storage video-asset-failures --limit 20 --json
 yoao storage retry-video-asset --body retry.json --yes --json
 ```
 

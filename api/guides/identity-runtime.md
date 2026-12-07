@@ -2,7 +2,7 @@
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-10-23
+last_reviewed: 2026-12-07
 ---
 
 # Identity 私有运行协议
@@ -131,7 +131,7 @@ last_reviewed: 2026-10-23
 
 | operation | payload | data |
 | --- | --- | --- |
-| `list_groups` / `query_groups` | `{}` / `page≥1, page_size 1–500, search?` | `{items}` / `{items,total,page,page_size,pages}` |
+| `list_groups` / `query_groups` | `{}` / `limit 1–500, cursor?, include_total?, search?` | `{items}` / `{items,next_cursor,has_more,total}` |
 | `create_group` / `update_group` | `name`（1–100）、`description?`（≤500） | `{group}`（create ID = `operation_id`） |
 | `delete_group` | `group_id` | `{group_id,deleted:true}` |
 | `preview_group_assignments` / `apply_group_assignments` | 1–500 个 `user_ids`、可空 `group_id` | 既有批量预览 / 响应 DTO（保留顺序与重复项） |
@@ -165,7 +165,7 @@ last_reviewed: 2026-10-23
 | operation | 核心参数与返回 |
 | --- | --- |
 | `list_users` | `role?`、`status=active\|inactive\|all`、`project_id?` → `{users}`（按 `created_at DESC`） |
-| `query_users` | `page≥1`、`page_size 1–500`、filters、`search`（≤255，ILIKE）、`group_id?` → `{items,total,page,page_size,pages}`，项带 `is_managed`/`is_lifecycle_managed` |
+| `query_users` | `limit 1–500`、`cursor?`、`include_total?`、filters、`search`（≤255，ILIKE）、`group_id?` → `{items,next_cursor,has_more,total}`，项带 `is_managed`/`is_lifecycle_managed` |
 | `user_stats` | 同 query filters → `{total,online,weekly_active}`（7 天含等号，同 SQL 快照） |
 | `export_users` | 同 filters + `format=csv\|json` → 冻结 8 列（`id/email/name/role/group_name/group_id/status/created_at`）+ 唯一 `user.export` 审计与回执 |
 

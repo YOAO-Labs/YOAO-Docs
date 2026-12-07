@@ -3,7 +3,7 @@ title: yoao tui 终端运维台
 audience: [dev]
 type: reference
 status: beta
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-07
 ---
 
 # yoao tui 终端运维台
@@ -19,7 +19,7 @@ yoao tui
 
 - **启动加载**：仅请求 Projects、`me()` 与 Jobs；Jobs 每 **3 秒**后台轮询。
 - **按需懒加载**：Datasets、Training、ML Backends、看板、绩效首次切入时加载，再次切入读缓存，按 `r` 手动刷新；ML Backends 主表不做 N+1 轮询，仅进入 Backend 详情时订阅 1s WebSocket `/ws/ml-backend-stats`（离开即断开；鉴权失败不重连，瞬时错误指数退避，降级时保留 REST 快照）。
-- **独立容错**：每视图独立保留最近成功数据与错误状态（`0 条` 与请求失败严格区分）；文本筛选防抖 300ms，新筛选重置 offset 且丢弃过期请求结果。因服务端无统一排序参数，不支持列头本地排序。
+- **独立容错**：每视图独立保留最近成功数据与错误状态（`0 条` 与请求失败严格区分）；文本筛选防抖 300ms，新筛选重置游标历史栈并回到首页且丢弃过期请求结果。因服务端无统一排序参数，不支持列头本地排序。
 
 ## 主视图与下钻边界
 
@@ -38,7 +38,7 @@ yoao tui
 | --- | --- | --- | --- |
 | `r` | 刷新当前视图 | `o` / `Enter` | 打开选中行详情 |
 | `/` | 聚焦筛选栏 | `e` | Projects 发起导出 |
-| `p` / `n` | 上一页 / 下一页 | `c` | Jobs 软取消 pending/running 任务 |
+| `p` / `n` | 游标上一页 / 下一页 | `c` | Jobs 软取消 pending/running 任务 |
 | `esc` | 清筛选 / 返回上级 | `q` | 返回 / 退出；`ctrl+p` 命令面板 |
 
 - 破坏性确认框默认聚焦「取消」；服务端 `403`/`409`/`422` 仅在状态栏显示，不打印 traceback。

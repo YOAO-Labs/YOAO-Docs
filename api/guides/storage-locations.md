@@ -3,7 +3,7 @@ title: 受控存储位置与迁移
 audience: [dev, project_admin, super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-10-26
+last_reviewed: 2026-12-07
 ---
 
 # 受控存储位置
@@ -20,7 +20,7 @@ last_reviewed: 2026-10-26
 | --- | --- | --- |
 | GET | `/roots` | 超管；返回配置的根句柄（不暴露绝对路径） |
 | GET | `/bindings` | 超管；只读返回九个用途映射，不初始化也不探测对象存储 |
-| GET | `/` | 超管看全部，项目管理员看 global 或获授权位置；支持 `agent_id`、`limit`（默认 100，≤200）、`offset`；附 `health` 与 `source_usage` |
+| GET | `/` | 超管看全部，项目管理员看 global 或获授权位置；支持 `agent_id`、`limit`（默认 100，≤200）、`cursor`、`include_total`（返回 `{items, next_cursor, has_more, total}`）；附 `health` 与 `source_usage` |
 | POST | `/` / `/agent` | 超管；登记 filesystem 或已配对 Agent 只读位置，返回 `201` |
 | GET | `/{id}` | 可见管理员；脱敏详情 |
 | GET | `/{id}/source-summary` | 可见管理员；当前可见来源、逻辑规模 `usage` 与后台任务（独立分页） |
@@ -39,7 +39,7 @@ last_reviewed: 2026-10-26
 ### 通用切换契约
 
 九种用途均提供统一三端点（仅超管；候选 GET 需 `datasets:read`，预览 / 确认需 `datasets:write`）：
-- `GET /bindings/{purpose}/candidates`：已启用默认托管位置或已登记全局 S3，`limit` 默认 20（≤200）、`offset` 默认 0。
+- `GET /bindings/{purpose}/candidates`：已启用默认托管位置或已登记全局 S3，纯游标分页 `limit` 默认 20（≤200）、`cursor`、`include_total`（返回 `{items, next_cursor, has_more, total}`）。
 - `POST /bindings/{purpose}/change-preview`：请求 `{expected_generation, target_location_id, target_config_revision}`，在 SQL 锁外执行真实存储探针，返回 `previous / target / history / capabilities / can_apply / measured_at / expires_at / impact_token`（5 分钟有效）。
 - `PATCH /bindings/{purpose}`：提交同一请求体 + `impact_token`。按 `Connection → Location → Binding` 锁序复核操作者 / Key、代次、目标 / 连接修订、维护代次与影响摘要，成功递增 `generation` 并写 `storage_binding.update` 审计；过期 / 篡改 / 竞争返回 409 `storage_binding_preview_{expired,invalid,changed}`。
 
@@ -116,10 +116,10 @@ last_reviewed: 2026-10-26
 
 ## 本地来源故障关联与来源摘要
 
-- **`GET /{location_id}/faults`**：`state=active|recovered|all`（默认 `active`）、`limit`（1–100，默认 20）、`offset`。返回 `items / total / counts.{active,recovered} / observation_only:true / rates?`。
+- **`GET /{location_id}/faults`**：`state=active|recovered|all`（默认 `active`）、`limit`（1–100，默认 20）、`cursor`、`include_total`。返回 `items / next_cursor / has_more / total / counts.{active,recovered} / observation_only:true / rates?`。
   - `rates` 统计当日 UTC 零点至 `measured_at` 的 `original_read` 与 `preview_generate` 尝试（`success_count / failure_count / total_count / failure_rate`，总数为 0 时 rate 为 `null`），仅计实际严格回源与新发布预览。
   - 状态转换记 `storage.fault`（`opened/reopened`）与 `storage.fault.recovered` 审计，可用 `detail_key=fault_id` 或 `source_id` 查询；`category` 为 `root_unavailable / access_denied / source_changed / preview_failed`。仅同范围实际成功可恢复故障。
-- **`GET /{location_id}/source-summary`**：返回 `items / total / dataset_count / usage / jobs:{items,total}`（来源与任务独立分页，默认 20、≤200）。
+- **`GET /{location_id}/source-summary`**：返回 `items / next_cursor / has_more / total / dataset_count / usage / jobs:{items,next_cursor,has_more,total}`（来源与任务各自通过 `limit`/`cursor` 与 `jobs_limit`/`jobs_cursor` 独立游标分页，默认 20、≤200，共享 `include_total`）。
   - `usage`：`scope=visible_current_accepted_source_heads`、`deduplication_basis=location_frozen_address_and_object_version`；含 `reference_count / file_count / duplicate_reference_count / known_size_bytes / total_size_bytes / unknown_reference_count / conflict_file_count / incomparable_file_count / inactive_reference_count`。详见[来源规模计量](/dev/concepts/storage-connections#当前已采纳源索引规模)。
   - `diagnostics` 仅聚合当前页来源的 `DatasetReference`：`references.original_counts`、`preview_counts`（`ready/failed/unrecorded/not_requested/blocked`）及 `scan`/`preflight` 的 `recent` 与 `last_complete`。
   - 位置输出附 `allowed_actions`（`read/probe/browse/manage_location/manage_connection`）作前端提示，不替代服务端复查。
@@ -172,7 +172,7 @@ last_reviewed: 2026-10-26
 | 方法与路径 | 行为 |
 | --- | --- |
 | `POST /migration-inventories` | `202 {item, reused}`，请求 `{limits?, handling?, window_id?}`；输入冲突 `409` |
-| `GET /migration-inventories?limit=20&offset=0` | 分页历史与报告状态 |
+| `GET /migration-inventories?limit=20` | 纯游标分页历史（`cursor`、`include_total`）与报告状态 |
 | `POST /migration-inventories/{job_id}/dispatch` | 仅重投 pending 的原 task ID |
 | `GET /migration-inventories/{job_id}/report` | 认证下载封存 JSONL（上限 32 MiB，保留 30 天） |
 
@@ -209,7 +209,7 @@ last_reviewed: 2026-10-26
 
 ### 保留预演与策略设置
 
-- **`GET /managed-original-reclamation?limit=50&offset=0`**（`limit` 1–100，`offset` ≤1,000,000）：只读保留账本（`execution_permission=false`、`reclaimable_bytes=null`），按 `owner_type` 区分互斥身份：
+- **`GET /managed-original-reclamation?limit=50`**（`limit` 1–100，纯 Keyset 游标 `cursor`，返回 `items / next_cursor / has_more / counts`）：只读保留账本（`execution_permission=false`、`reclaimable_bytes=null`），按 `owner_type` 区分互斥身份：
   - `dataset_asset`：必填 `dataset_item_id`、`asset_id`，`auxiliary_original_id=null`。
   - `dataset_auxiliary`：必填 `auxiliary_original_id`，`dataset_item_id=asset_id=null`。
   - 项按同桶同键保守归组计算 `effective_retain_until / indefinite_retention / peer_assertions / declared_{backup,migration}_holds`，归类为 `protected | retained | blocked` 并列 `roots` 与 `blockers`。

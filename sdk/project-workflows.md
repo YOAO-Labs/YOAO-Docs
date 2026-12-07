@@ -3,7 +3,7 @@ title: 项目、批次与数据运维
 audience: [dev]
 type: how-to
 status: beta
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-07
 ---
 
 # 项目、批次与数据运维
@@ -20,7 +20,7 @@ last_reviewed: 2026-12-01
 
 ## 项目查询、清理与转移
 
-- `projects.query` `page_size` 为 1–100；`readiness` 仅检查配置/数据/成员就绪，不证明执行器在线。
+- `projects.query` 使用纯 Keyset 游标分页（`limit` 1–100、`cursor`、`include_total`）；`readiness` 仅检查配置/数据/成员就绪，不证明执行器在线。
 - 类别重命名即使指定 `tool_unit_id`，同名 annotation 也会跨项目任务更新。`cleanup_annotation_orphans`（默认 dry-run）停用已删类别标注并剪除无效属性；`cleanup_orphan_tasks` 清理无数据来源任务（预览只有计数无 CAS token）。
 - `transfer` 仅限超管，目标须为启用 `project_admin`；注意勿混用 user / dataset-item / task / membership UUID。
 

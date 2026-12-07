@@ -2,7 +2,7 @@
 audience: [dev, super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-07
 ---
 
 # 审计归档
@@ -14,7 +14,7 @@ last_reviewed: 2026-12-01
 | 端点 | 参数与响应契约 |
 | --- | --- |
 | `GET /api/v1/audit-logs/archives` | 按月倒序返回已发布归档数组（`year`/`month`/`object_key`/`size_bytes`/`archived_at`）；仅查数据库，不受新写入 bucket 切换或目标离线影响，未发布记录不可见 |
-| `GET /api/v1/audit-logs/archives/{year}/{month}` | `year` 2000..9999、`month` 1..12、`limit` 1..1000（默认 100）、`offset >= 0`；响应 `{items, total, limit, offset, year, month}`，不返回对象存储 URL |
+| `GET /api/v1/audit-logs/archives/{year}/{month}` | `year` 2000..9999、`month` 1..12、`limit` 1..1000（默认 100）、纯游标 `cursor` 与可选 `include_total`；响应 `{items, next_cursor, has_more, total, year, month}`，不返回对象存储 URL（非法游标返 `422`） |
 
 - **固定归属与用途切换**：历史归档按创建时保存的 endpoint、bucket、object_key 与内容摘要读取，[审计归档用途切换](./storage-locations#审计归档用途切换)仅影响后续新分配；全局 S3 连接允许正常密钥轮换，物理地址不可改向；公开 `object_key` 始终为逻辑键。
 - **全量核验与 `_partition_meta`**：每次分页请求均完整核验压缩文件、全部 JSONL 行、月份、顺序、行数、摘要与末尾元数据后再切片返回（分页不降低读取量）。末尾 `_partition_meta` 占一行，`total = 审计行数 + 1`；读取不要求原数据库分区仍存在。
