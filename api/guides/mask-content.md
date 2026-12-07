@@ -26,7 +26,7 @@ last_reviewed: 2026-12-01
 ## 持久回收协议（`aap-assets-mask-gc/v1` & `aap-labeling-mask-gc/v1`）
 
 - 清理端提供 `POST /v1/mask-gc/{scan,execute,status}`（≤ 1000 项/页、≤ 1 MiB）。执行前条件创建不可变 `raster-mask-gc/v1/<operation_id>/request.json` 抢占唯一执行权，结果写 `receipt.json`（`deleted`/`missing`/`content_changed`）；丢失回包保留待定态，绝不凭后续 HEAD 不存在补造成功。
-- Labeling 侧维护每键代次、删除意图与引用根（含区域审核、跟踪输入与上传预约）；预检与最终写匹配同代次，冲突返 `409`。可选的 `labeling-mask-gc` 服务复用 API 镜像，提供 `POST /v1/mask-gc/{run,progress}`（`LABELING_MASK_GC_URL/TOKEN` 启用，不回退本地）：`scan_pages` 1–20（默认 1）、`delete_limit` 1–100（默认 100）、`dry_run`（`after_key` 仅 dry-run 可传）。默认 Celery Beat `purge_unreferenced_raster_masks` 仅维护已登记保存目标，不扫历史 SHA 对象。
+- Labeling 侧维护每键代次、删除意图与引用根（含区域审核、跟踪输入与上传预约）；预检与最终写匹配同代次，冲突返 `409`。可选的 `labeling-mask-gc` 服务复用 API 镜像，由 `mask-gc` profile 启用，通过私有 bearer 访问 `POST /v1/mask-gc/{run,progress}`。运行请求支持`scan_pages` 1–20（默认 1）、`delete_limit` 1–100（默认 100）、`dry_run`（仅预览可传 `after_key`）。默认 Celery Beat `purge_unreferenced_raster_masks` 仅维护已登记保存目标，不扫历史 SHA 对象。
 
 ## 手动回收运行入口 {#mask-gc-operator}
 

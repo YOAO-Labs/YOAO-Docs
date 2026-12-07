@@ -604,7 +604,7 @@ last_reviewed: 2026-12-08
 | `NOTIFICATION_PUBLISH_REDIS_URL_FILE` | `—` | — |
 | `NOTIFICATION_PUBLISH_DATABASE_URL` | `—` | 默认由 Beat 每 10 秒恢复耐久投递，是否启用独立 Identity 与之无关。 窄发布 DSN 可仅注入实际 relay worker；独立 publisher 必须使用该仅函数 LOGIN。 |
 | `NOTIFICATION_PUBLISH_DATABASE_URL_FILE` | `—` | — |
-| `NOTIFICATION_PUBLICATION_URL` | `—` | 仅当需要进程级 publish-only Redis 隔离时使用 publisher overlay。 API／producer 使用下列私网 origin 和 bearer，远程故障不回退到 Redis。 |
+| `NOTIFICATION_PUBLICATION_URL` | `—` | LAN 部署可叠加 docker-compose.notifications-publisher.yml。独立发布进程接管耐久投递，Beat 停止调度该任务。 API／producer 使用下列私网 origin 和 bearer，远程故障不回退到 Redis。 |
 | `NOTIFICATION_PUBLICATION_TOKEN` | `—` | — |
 | `NOTIFICATION_PUBLICATION_TOKEN_FILE` | `—` | — |
 | `NOTIFICATION_PUBLISH_API_TOKEN_FILE` | `—` | overlay 宿主 secret：同一个即时发布 bearer，挂载到 publisher 和所需调用进程。 |
@@ -742,10 +742,7 @@ last_reviewed: 2026-12-08
 | `ASSETS_MASK_CLEANUP_URL` | `—` | — |
 | `ASSETS_MASK_CLEANUP_TOKEN` | `—` | — |
 | `ASSETS_MASK_CONTENT_TIMEOUT_SECONDS` | `30` | — |
-| `LABELING_MASK_GC_URL` | `—` | Mask 回收默认仍由本地保存目标任务处理；独立 SHA 对象回收使用手动 GC overlay。 显式私有 URL/token 不会失败回退；GC 不启动 Class Query 或 Video Writer。 |
-| `LABELING_MASK_GC_TOKEN` | `—` | — |
-| `LABELING_MASK_GC_TIMEOUT_SECONDS` | `300` | — |
-| `LABELING_RUNTIME_MASK_GC_DATABASE_URL_FILE` | `—` | 操作 overlay 宿主 secret 文件；只允许固定 GC 函数及独立的 Assets cleanup bearer。 |
+| `LABELING_RUNTIME_MASK_GC_DATABASE_URL_FILE` | `—` | 手动回收历史 SHA 对象时，向 mask-gc profile 提供六函数数据库账号和协调服务 bearer 的文件路径。 |
 | `LABELING_RUNTIME_MASK_GC_CONTROL_TOKEN_FILE` | `—` | — |
 | `MASK_GC_DATABASE_URL` | `—` | GC 直接启动的进程设置；与 overlay 宿主 secret 路径不是同一层。 |
 | `MASK_GC_DATABASE_URL_FILE` | `—` | — |
@@ -755,7 +752,7 @@ last_reviewed: 2026-12-08
 | `MASK_GC_CONTENT_URL_FILE` | `—` | — |
 | `MASK_GC_CONTENT_TOKEN` | `—` | — |
 | `MASK_GC_CONTENT_TOKEN_FILE` | `—` | — |
-| `MASK_GC_HOST` | `0.0.0.0` | — |
+| `MASK_GC_HOST` | `127.0.0.1` | — |
 | `MASK_GC_PORT` | `8771` | — |
 | `MASK_GC_POLL_SECONDS` | `5` | — |
 | `MASK_GC_POLL_ENABLED` | `false` | Compose 固定关闭后台回收轮询；直接运行同样先使用手动／预览模式。 |
