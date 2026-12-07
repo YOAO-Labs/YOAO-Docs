@@ -50,6 +50,8 @@ docker compose ps celery-worker-jobs-recovery celery-beat
 
 > `celery-worker-jobs-recovery` 仅消费 `jobs.recovery`，凭据缺失或混用将启动失败；其余服务不挂载 claim 文件。
 
+已有开发库升级时，迁移账号运行 `alembic upgrade head`。若迁移新增 SQL 函数，还需为现有运行角色应用部署清单中的新增授权。普通 API 账号使用 `infra/docker/m2b-runtime-grants.sql` 中的函数清单，`infra/docker/ordinary-runtime-verify.sql` 可核验最终权限。按[升级指南](../upgrade-guide)选择与本库所有者模型对应的脚本。
+
 更新后端依赖时，重新同步宿主虚拟环境，再用当前项目的 Compose 文件和环境文件重建 worker 与 Beat 镜像并重新创建容器。仅修改挂载的 Python 代码时，重启其消费者即可。Jobs 恢复进程的源码变更同样需要重建镜像。
 
 ### 2.3 启动 API（宿主机）
