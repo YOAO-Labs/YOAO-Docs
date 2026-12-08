@@ -49,4 +49,4 @@ docker compose -f docker-compose.yml -f docker-compose.assets-source.yml \
   python -m yoao_assets_source_import --healthcheck
 ```
 
-先按[同库迁移约束](./module-data#持久连接器导入)排空旧导入，再应用迁移、`assets-grants.sql`（`-v grant_import=1`）并核对 maintenance relay `app.workers.dataset_import_delivery.relay_dataset_import_deliveries` 已调度（`--once` 会推进业务，非探针）。
+升级前先排空旧导入，再应用数据库迁移、`assets-grants.sql`（`-v grant_import=1`）并核对 maintenance relay `app.workers.dataset_import_delivery.relay_dataset_import_deliveries` 已调度（`--once` 会推进业务，非探针）。

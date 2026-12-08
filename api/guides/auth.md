@@ -7,7 +7,7 @@ last_reviewed: 2026-12-01
 
 # 认证
 
-SDK/CLI 会话与敏感输出说明见[账户、管理与运维](/sdk/account-and-operations)；独立 Identity 进程私协议与恢复规则见[Identity 运行协议](./identity-runtime)。
+SDK/CLI 会话与敏感输出说明见[账户、管理与运维](/sdk/account-and-operations)。
 
 ## 登录、刷新、登出与 CAPTCHA
 
@@ -18,12 +18,11 @@ SDK/CLI 会话与敏感输出说明见[账户、管理与运维](/sdk/account-an
 | `POST /api/v1/auth/refresh` | 仅 JWT（无需 body），允许过期 ≤ **7 天**换新 token，**不撤销原 JWT**；已登出/代际失效/停用/跨受控 issuer 切换返 `401` |
 | `POST /api/v1/auth/logout` / `logout-all` | 撤销当前 JWT / 撤销全部 JWT 会话（**保留 API Key**）；切勿自动重试会话变更 POST |
 
-> 私有回执与冻结声明恢复规则见[核心会话请求](./identity-runtime#核心会话请求)。
 
 ## 工作台时长上报与账号偏好
 
 - **时长批量上报**：`POST /api/v1/auth/me/task-events:batch`（1–200 条，`collector_version=session-v2`，幂等 `client_id` 冲突不覆盖；返回 `accepted`/`queued_async`/`discarded`，单条永久失效不阻断其余项）。详见[项目成员绩效数据](../../dev/concepts/project-performance.md)。
-- **稀疏偏好与布局 CAS**：`GET`/`PATCH /api/v1/auth/me/preferences`（由 `apps/api/app/modules/identity/` 单事务持有，见[自助账户命令](./identity-runtime#自助账户命令)）：
+- **稀疏偏好与布局 CAS**：`GET`/`PATCH /api/v1/auth/me/preferences`：
   - `ui` 子树：`theme`（`light|dark|system`）、`secondary_bar_hidden`、`changelog_seen_version`；`workbench.common.showAnnotationComments` 默认 `true`。
   - `workbench.layout.workspace.contexts`：按 `annotate|review × image|video|3d` 原子替换单键，写入须带 `engine`（更新版引擎降级返 `409 layout_engine_downgrade`）。
   - `workbench.shortcuts`：按 `common`/`image`/`video` 桶内命令深合并（`null` 恢复默认、`[]` 停用、最多 2 条组合，修饰键限 `mod|alt|shift`，**禁传 `schemaVersion` 或 `null` 整桶**）。
@@ -33,7 +32,7 @@ SDK/CLI 会话与敏感输出说明见[账户、管理与运维](/sdk/account-an
 
 - **邀请与接受**：`POST /api/v1/users/invite` 分别保存平台 `role`（项目管理员仅可邀 `employee`/`viewer`）与可选 `project_id`/`project_member_role`（兼容校验：平台 `viewer` 仅限只读项目角色）；`GET /api/v1/auth/invitations/{token}` 校验；新账号 `POST /api/v1/auth/register` 同事务建账号/组/成员；已有账号登录后 `POST /api/v1/auth/invitations/accept`（**不静默合并、不改平台角色**）。响应 `acceptance` 含 `next_action` 与 `active_batch_count`。
 - **邀请邮件**：`POST /api/v1/invitations/{id}/send-email` 写 durable send intent 后由独立 MailV2 异步发信（API 等 60–120s，超时仍返 `502` 且**不作废/不轮换链接**；须调「新链接」才轮换 token）。
-- **找回密码**：`POST /api/v1/auth/forgot-password` 统一返 `202`（1 小时有效，仅存 SHA-256 摘要，SMTP 明确拒绝作废该重置链）；`POST /api/v1/auth/reset-password` 要求 8–128 位含大小写及数字，重置后吊销全部 JWT。详见[开放注册与账号恢复](./identity-runtime#开放注册与账号恢复)。
+- **找回密码**：`POST /api/v1/auth/forgot-password` 统一返 `202`（1 小时有效，仅存 SHA-256 摘要，SMTP 明确拒绝作废该重置链）；`POST /api/v1/auth/reset-password` 要求 8–128 位含大小写及数字，重置后吊销全部 JWT。
 
 ## 停用、交接、恢复与注销
 

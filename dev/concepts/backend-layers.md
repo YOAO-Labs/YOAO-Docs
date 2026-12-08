@@ -3,7 +3,7 @@ title: 后端分层
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-10-27
+last_reviewed: 2026-12-08
 ---
 
 # 后端分层
@@ -21,12 +21,13 @@ flowchart LR
 
 **单向依赖**：入口（`api/v1`、`workers`）可调用 `application` 或 `services`，`application` 组合 `services`，`services` 调用 `db/models` 与外部端口。`services` **禁止反向导入** `app.api`、`app.workers`、`app.application` 或 `app.deps`。
 
-## 模块语言与隔离实验
+## 模块语言与核心独立边界
 
-完整目标与逐模块缺口见[模块独立部署与语言替换](./module-deployment)。
+完整模块边界与按需部署清单见[核心模块边界与按需部署](./module-deployment)与 [ADR-0211](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0211-core-cross-language-modules-and-monolith-simplification.md)。
 
-- **语言策略（[ADR-0090](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0090-module-languages-and-audit-summary-process.md)）**：身份、项目、标注、学习及常规审计月报保留 Python；视频探测已独立至 `apps/media-probe`（文件流 + JSON/NDJSON 契约，授权与 SQL 写入仍归原所有者）。
-- **实验隔离**：`apps/audit-summary`（Go 归并实验）与 `apps/api/experiments` 仅经独立 Compose profile / 显式实验测试启动，不进入默认或生产部署；正常月报仍由 `services/audit_summary.py` 本地执行（详见[执行器交接专项](../how-to/run-specialized-tests#本地执行器交接与负载观测)）。
+- **普通业务域保留 Python 单体**：Identity、Workspace、Labeling、Notifications、Jobs、Audit、Assets Catalog、Learning 与 Insights 直接留在 `apps/api` 中演进，不追求按业务模块全量拆出或跨语言替换。
+- **核心独立模块保留跨语言潜力**：`apps/media-probe`、`apps/assets-media`、`apps/assets-mask-content`、`apps/assets-source`、`apps/inference`、`apps/training-executor` 与 `apps/storage-agent` 因计算密集、GPU 隔离、外部 I/O 安全隔离或跨站网络边界保留独立契约。
+- **实验隔离**：`apps/audit-summary`（Go 归并实验）与 `apps/api/experiments` 仅经独立 Compose profile 启动，不进入默认或生产部署；正常月报由 `services/audit_summary.py` 本地执行。
 
 ## 路由（`api/v1`）
 
@@ -41,7 +42,7 @@ flowchart LR
 | 业务域 | 核心工作流 / 入口 | 编排职责与关键边界 |
 | :--- | :--- | :--- |
 | **作业终态与取消** | `job_terminal.py`、`job_cancellation.py` | 按 kind 路由到 `mask_qc`、`point_cloud_quality`、`mask_repair`、`mask_formats`、`training_datasets`（`TrainingDatasetCancellationPort`）的领域回填与取消；评估与主动学习维持自身失联/attempt fencing。`JobExecutionControl` 注入 Celery 非强制撤销；通用作业行由 `jobs_lifecycle_data.py` 写入（不自行提交）。 |
-| **失败预测重试** | `prediction_retry.py`、`durable_prediction_retry.py` | 准入事务固定管理权、失败项、Labeling 作用域、pending Job 与 outbox；Jobs 持租约/派发账本，Labeling 持不可变 attempt 与结算；成功写入 Prediction/Meta、删失败行与结算同事务。详见[失败预测重试](/api/guides/module-data#失败预测重试)。 |
+| **失败预测重试** | `prediction_retry.py`、`durable_prediction_retry.py` | 准入事务固定管理权、失败项、Labeling 作用域、pending Job 与 outbox；Jobs 持租约/派发账本，Labeling 持不可变 attempt 与结算；成功写入 Prediction/Meta、删失败行与结算同事务。 |
 | **素材入库与建题** | `dataset_task_creation.py`、`dataset_ingest.py`、`nuscenes_import.py`、`dataset_reset.py` | 初始/追加建题通过 `LabelingTaskService` 调用冻结原生 SQL（默认每块 5000 项，持久游标断点恢复；nuScenes 关闭内部分块提交，与素材/标定共单事务）。普通上传走 `DatasetUploadWorkflow`（intent → staging ETag 条件拷贝 → 原子 Item/Labeling append）。图片尺寸回填复用 `DatasetService.set_item_dimensions`。`DatasetResetWorkflow` 仅清库不删对象。 |
 | **素材解绑与删除** | `dataset_deletion.py` | 项目解绑调用 `yoao_workspace_v1.unlink_dataset`，同事务组合保留检查、Diagnostics 解绑、Assets 派生清理 outbox、Jobs 精确代次取消、Labeling 删除与计数、Audit 与回执（保留原始文件）。公开 Dataset/Item 删除走 Assets 原生命令，清理 outbox 由 `assets-cleanup` 进程轮询执行（见 [ADR-0096](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0096-assets-source-deletion-and-cleanup.md)）。 |
 | **项目删除与孤儿清理** | `project_deletion.py`、`project_task_cleanup.py` | 项目删除调用 `yoao_workspace_v1.delete_project` 同事务组合各 owner 清理、Audit 与回执（不删原始素材，见 [ADR-0094](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0094-transactional-project-deletion.md)）。`cleanup_annotation_orphans` 锁项目并按批次→任务→标注序修剪（默认 dry-run，NOWAIT 忙锁返回冲突）。 |
@@ -79,31 +80,21 @@ flowchart LR
 
 ### 关键领域边界与权限锁序
 
-- **统一权限与锁序（ADR-0088、ADR-0130、ADR-0131、ADR-0132）**：
+- **统一权限与锁序（ADR-0088）**：
   - `yoao_workspace_contract.access` 持有纯 `ProjectAccess` 与能力枚举；`services/project_access.py`、`project_write_guard.py` 与 `task_access.py` 负责当前权威解析与同事务锁定（**锁序固定为 账号 → 项目 → 成员 → 批次/任务**）。
-  - 写路径账号锁由 `IdentityAccountLockData` 调用 `yoao_identity_v1.lock_accounts_{share,update,key_share}` 绑定调用方事务并投影 5 字段只读 `IdentityActorFacts`。项目权威采用 `FOR KEY SHARE`（与所有权转移/删除的 `FOR UPDATE` 互斥，但不阻塞项目计数原子增减）；Group 指派调用 `yoao_workspace_v1.lock_group_assignment_scope`（按 Group → User 顺序与账号安全变更协调）。
-  - 请求级认证上下文（`get_current_user` / `get_current_principal`）与 WebSocket 身份事实**不可替代**写事务内的锁后重读与最新权威校验。
-- **Identity 可移植所有者（`apps/api/app/modules/identity/`）**：
-  - 已独立承接自有 API Key（`aap-identity-keys/v1`）、核心会话（`aap-identity-sessions/v1`）、自助注销（`deactivation_*`）、完整邀请生命周期（`aap-identity-invitations/v1`，SMTP 交由 `identity-mail-v2` 异步投递）、用户目录查询/导出（`aap-identity-directory/v1`，ADR-0123）、批量摘要 `resolve_briefs`（ADR-0129）、管理员密码重置（ADR-0124）、平台角色变更（ADR-0125）、停用/恢复（ADR-0126）、软删（ADR-0127）、离职交接（ADR-0128）与运维 provisioning（ADR-0132）。
-  - 在线状态（presence）与账号偏好拆分为一对一私有行，避免普通原件读取的账号锁与偏好写入争用。
-  - 自助注销、管理员停用/删除与离职保持各自独立副作用（如自助注销不推凭据 generation、不转交任务）；所有降级/停用/离职共享最终超管 advisory try-lock 防并发清空最后超管。
-- **Workspace 可移植所有者（`apps/api/app/modules/workspace/`）**：
-  - 承接项目/模板配置与查询（ADR-0136、ADR-0139）、访问上下文（ADR-0141）、成员命令与目录/提及（`aap-workspace-membership/v1`、ADR-0140）、类别重命名（ADR-0143）及指南素材受管引用（`guide_assets_step`，Workspace 不持对象凭据，见[指南素材命令与对象能力](./module-deployment#指南素材命令与对象能力)）。
-  - 所有命令通过绑定调用方 `AsyncSession` 的进程内适配器执行，默认运行凭据收紧私表 ACL（见[默认存储围栏](./module-deployment#workspace-default-private-storage)）。
-- **Assets 媒体、目录、空间与导入**：
-  - 目录（`AssetsCatalogGateway` / `aap-assets-associations/v1`）、空间元与标定（`aap-assets-spatial/v1`）、独立连接器导入（[ADR-0100](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0100-durable-connector-import.md)）及本地/nuScenes 运维导入（`aap-assets-operator/v1`）均由原生能力维护不可变操作回执。
-  - `apps/assets-media`（`aap-assets-media/v1`、`aap-assets-images/v1`）持有视频探测/时间表/帧/分块与图片尺寸/缩略图/金字塔执行；API 经 `ImagePyramidApiPort`、`TaskMediaSummaryReader` 与 `VideoContextReader` 读取脱离 ORM 的纯值投影；独立任务上传由 `task_uploads.py` 走 `create_uploading_task` → 验证 → `publish_task_original` CAS。
-- **Inference、GPU 与命名编排**：
-  - `yoao_inference.gpu` 持有 GPU 策略（off/observe/enforce）、Redis 账本、签发与 fence；`ml_routing` 经 `RoutingAuthority` 消费原生 scope/attempt/control，`safety` 在未知状态下失败关闭。
-  - 命名预标编排由 `PipelineManager` + `yoao_inference_pipelines_v1`（迁移 `0271`）持有；规范化请求 schema 位于 `yoao_inference.preannotate`。
+  - 项目权威采用 `FOR KEY SHARE`（与所有权转移、删除的 `FOR UPDATE` 互斥，但不阻塞项目计数原子增减）；请求级认证上下文（`get_current_user` / `get_current_principal`）与 WebSocket 身份事实**不可替代**写事务内的锁后重读与最新权威校验。
+- **单体业务域边界（Identity / Workspace / Labeling / Notifications / Jobs / Audit）**：
+  - 这些业务域归属 `apps/api` 单体，由 `application/` 编排跨领域事务，由 `services/` 持有领域规则。历史遗留的 `app/modules/*` JSONB 协议包装层正按 [ADR-0211](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0211-core-cross-language-modules-and-monolith-simplification.md) 分波次简化回直接 SQLAlchemy 访问。
+  - 在线状态（presence）与账号偏好拆分为一对一独立行，避免原件读取与偏好写入争用；所有超管降级、停用与离职共享最终超管 advisory try-lock 防止并发清空最后超管；标注贡献证据与首次审核事实统一由 `services/annotation_evidence.py` 持有。
+- **Assets 媒体、来源与掩码（核心独立边界）**：
+  - `apps/assets-media` 持有视频探测/时间表/帧/分块与图片尺寸/缩略图/金字塔执行；API 经 `ImagePyramidApiPort`、`TaskMediaSummaryReader` 与 `VideoContextReader` 读取脱离 ORM 的值投影。
+  - `apps/assets-source` 隔离外部 S3/SFTP 连接器凭据与持久导入；`apps/assets-mask-content` 隔离内容寻址 RLE 掩码字节读写与回收；`apps/media-probe` 持有无状态媒体探测。
+- **Inference、GPU 与命名编排（核心独立边界）**：
+  - `apps/inference`（`yoao_inference.gpu`、`yoao_inference.preannotate`）持有 GPU 策略（off/observe/enforce）、Redis 账本、签发与 fence，以及命名预标编排；`ml_routing` 在未知状态下失败关闭。
   - 预测上下文、ROI 裁剪/回映与进度频道收敛在 `prediction_context.py` / `prediction_roi.py` / `prediction_progress.py`，消除同步推理与 worker 的循环导入。
 - **Learning（训练、评估与主动学习）**：
   - 公共叶模块：`training_adapters`（资源/参数/模板）、`training_claims`（项目事务锁与领取准入）、`training_artifacts`（流式产物校验）、`TrainingAuthorityPort`（共享训练权限围栏）、`active_learning_references`（删除引用保护）。
-  - 数据构建通过 `ProjectTaskSourceReader`（上限 20,001 题）读取不可变标注事实；评估与主动学习分别通过 `CurrentTaskSourceReader`、`LabelingActiveLearningSources` 与 `assets_active_learning_fence` 读取脱离 ORM 的来源切片并各自维护 Run/Round/Attempt 账本。
-  - 业务删除仅暂存 `training_storage_cleanup.stage_deletion` 删除意图，提交后由清理器按已保存 bucket/key 回收。
-- **Notifications 与 Discussion**：
-  - `apps/api/app/modules/notifications/`（`yoao_notifications_v1` 迁移 `0311`/`0314`/`0316`/`0318`）持有偏好、写入、已读与删除原生能力；普通 API LOGIN 无通知表直接写权限，变更提交后由 API 发布 `notifications.sync` 或交由 delivery outbox 投递。
-  - 标注贡献证据与首次审核事实统一由 `services/annotation_evidence.py` 持有。
+  - 数据构建通过 `ProjectTaskSourceReader`（上限 20,001 题）读取不可变标注事实；业务删除仅暂存 `training_storage_cleanup.stage_deletion` 删除意图，提交后由清理器按已保存 bucket/key 回收。
 
 ## 模型、Schemas、Middleware 与 Workers
 
@@ -166,7 +157,7 @@ flowchart LR
 
 ## 事务与外部副作用边界
 
-建题、删除、解绑、导入等已通过 `yoao_{identity,workspace,assets,jobs,labeling}_v1` 版本化 PostgreSQL 能力共享外层事务提交权（详见[首个带状态的数据接口](./module-deployment#首个带状态的数据接口)），但仍依赖共享 PostgreSQL。
+跨领域业务写操作在单体请求事务内提交，依赖共享 PostgreSQL。以下业务与外部副作用边界在简化过程中保持不变：
 
 | 用例 / 介质 | 必须保留的边界 | 不能推导出的保证 |
 | :--- | :--- | :--- |
@@ -186,16 +177,13 @@ flowchart LR
 | 执行器与分析缓存 | journal/SQLite/S3/HTTP/SQL 分阶段确认；DuckDB 按 watermark 维护 | 缓存不取代 PostgreSQL 权威 |
 | 审计冷归档 | 先确认归档上传成功再删热分区 | 备份建议不等于部署已启用对象锁 |
 
-## 跨语言提取前的条件
+## 核心独立模块与跨语言边界
 
-当前多数命令仍绑定本地 `AsyncSession`、ORM、Pydantic 与部分 `HTTPException`，SCC 守卫与所有权台账不等于语言无关协议。提取模块前须先明确目标语言、批量读事实、标识、错误码、权限上下文、幂等/attempt/generation 与 Blob 身份，并证明强事务保持本地、随同迁移或已有显式新一致性设计，再实现网络适配器并验证真实进程提交、失败、重启与回退。
-
-独立训练执行器继续使用专用 HTTP 协议（训练 6 操作 + CPU 增强预览 4 操作，含 claim 分配、heartbeat 停机指令、按名上传授权与完成/恢复回执），不纳入普通 SDK。
+普通业务域继续使用 Python 单体与本地 `AsyncSession`，不再为它们维护语言无关协议。只有列入[核心独立模块清单](./module-deployment)的算力、媒体、存储与推理组件保留版本化 wire 协议与独立运行边界；独立训练执行器继续使用专用 HTTP 协议（训练 6 操作与 CPU 增强预览 4 操作，含 claim 分配、heartbeat 停机指令、按名上传授权与完成回执），不纳入普通 SDK。
 
 ## 相关
 
-- [模块独立部署与语言替换](./module-deployment)
+- [核心模块边界与按需部署](./module-deployment)
 - [仓库地图](./repository-map)
 - [存储桶布局与前缀台账](../reference/storage-buckets)
-- [同库事务数据接口](/api/guides/module-data)
-- [连接器 API](/api/guides/storage-connections) · [空间素材协议](/api/guides/assets-spatial) · [媒体执行边界](/api/guides/assets-media)
+- [连接器 API](/api/guides/storage-connections) · [场景、位姿与标定](/api/guides/assets-spatial) · [媒体执行边界](/api/guides/assets-media)

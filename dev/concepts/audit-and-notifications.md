@@ -29,7 +29,7 @@ last_reviewed: 2026-12-07
 
 - **模型与写入**：`AuditLog` 含 `actor_{id,email,role}`、`action`、`target_{type,id}`、`method`/`path`/`status_code`/`ip`/`request_id`、`detail_json`、`created_at`（历史行受 append-only trigger 保护；旧记录 `actor_email` 为空时仅在响应 DTO 投影当前 `User.email`，不回写 ORM）。
 - **`AuditService.log()` / `log_many()`**：经 `yoao_audit_v1.append_events(jsonb)` 在调用方事务内追加并恢复 ORM identity（不自行 commit）；自动补 `actor_*`/HTTP 元数据/`request_id`。`log_many()` 用于单请求多条细粒度审计（如逐属性 `annotation.attribute_change`）。
-- **查询与权限隔离（`GET /api/v1/audit`）**：基于 security-barrier 视图 `yoao_audit_v1.audit_events`（物理行键 `(id, created_at)`）。`super_admin` 独占全局查询、月报、冷归档（`POST /audit/archive`）与全量导出（上限 `50,000` 行）；`project_admin` 经 `_managed_audit_scope` 严格限于所负责项目（含已删批次的 `detail_json.project_id` 追溯）。分区维护与冷归档由 Audit owner 维护能力持有。详见[Audit 运行时](/api/guides/audit-runtime)。
+- **查询与权限隔离（`GET /api/v1/audit`）**：`super_admin` 独占全局查询、月报、冷归档（`POST /audit/archive`）与全量导出（上限 `50,000` 行）；`project_admin` 严格限于所负责项目（含已删批次的 `detail_json.project_id` 追溯）。分区维护与冷归档说明见[审计归档](/api/guides/audit-archives)。
 
 ### `AuditAction`
 

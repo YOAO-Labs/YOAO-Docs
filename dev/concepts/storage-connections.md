@@ -182,4 +182,4 @@ flowchart TD
 - **未选择 owner**：API 保存归属生效，逻辑引用 `raster-masks/sha256/...json[.gz]` 映射至物理 `raster-masks/objects/{uuid}.json[.gz]`，由 `RasterMaskObject`/`RasterMaskPublication` 与 `purge_unreferenced_raster_masks` 保护回收。
 - **选择 owner**：仅经该 owner 在可移植逻辑键 `raster-masks/sha256/...json[.gz]` 存取，操作员通过 `mask-gc` profile 预览和回收历史 SHA 对象。
 
-部署见[Mask 内容字节服务](./module-deployment#mask-内容字节服务)，协议见[Mask 字节接口](/api/guides/mask-content)。
+部署见[核心模块边界与按需部署](./module-deployment)，协议见[Mask 字节接口](/api/guides/mask-content)。

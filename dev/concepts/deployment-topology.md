@@ -2,7 +2,7 @@
 audience: [dev, ops]
 type: explanation
 status: stable
-last_reviewed: 2026-10-19
+last_reviewed: 2026-12-08
 ---
 
 # 部署拓扑
@@ -39,13 +39,14 @@ prompt、媒体和 pipeline 参数是推理输入，不是直接选择物理主�
 
 Kubernetes 编排目前不是既定路线；如果 Compose 和服务池已无法满足调度、容错或运维要求，应先新建 ADR 论证迁移边界。
 
-### Assets Source 可选运行时
+### 核心可选运行时（Assets Source 与 Assets Media）
 
-`apps/assets-source` 是现有上传、删除、ZIP/扫描和连接管理流程使用的独立 Python 运行时。它不进入默认或生产主 Compose；需要远程部署时由 `docker-compose.assets-source.yml` 以独立项目启动，内部监听 8767。API 的 `ASSETS_SOURCE_URL` 留空时用本地 Source 工作流；配置远程地址后，只调用该服务，超时或错误不会回退成本地数据库实现。
+`apps/assets-source` 与 `apps/assets-media` 是保留独立边界的核心模块，不进入默认或生产主 Compose，按需通过对应 overlay 启用：
 
-Source 使用专用 PostgreSQL LOGIN 精确执行 42 项 Assets 能力，不直接读取业务关系或序列。连接器导入使用另一个只有 18 项能力的 LOGIN，Catalog 保持自己的 29 项 LOGIN 能力。Source 的 Fernet key 在进程启动时可留空；创建凭据或解密已有密文时才需要配置与现有连接器 key 相同的值。主机 allowlist 的数据库设置覆盖 Source JSON 环境回退值，SFTP 可选加载只读 `known_hosts` 文件。
+- **Assets Source**：负责外部连接器凭据隔离、上传、删除、ZIP/扫描与持久连接器导入。通过 `docker-compose.assets-source.yml` 独立启动（内部监听 8767）。API 的 `ASSETS_SOURCE_URL` 留空时走本地工作流；配置远程地址后仅调用该服务，超时或错误不回退。Source 的 Fernet key 在仅读场景可留空，创建凭据或解密已有密文时须与现有连接器 key 一致；主机 allowlist 以数据库设置为准，SFTP 可选加载只读 `known_hosts`。
+- **Assets Media**：承载视频与图片派生执行（视频时间表、抽帧、分块与图片金字塔、缩略图），通过 `docker-compose.assets-media.yml` 按需拆出独立控制端或执行 worker，减轻主 API 与普通 Celery worker 的 FFmpeg 与内存压力。
 
-共享 `apps/assets-media` 工件承载视频与图片控制协议：控制 LOGIN 为 49 项能力，视频 worker LOGIN 为 20 项；图片 worker 使用独立 LOGIN，限于 10 项图片/图片输入执行能力。cleanup LOGIN 提供 8 项 outbox、图片和受理输入垃圾清理能力。视频输入的 HTTP、轮询进程和 Cleanup 已完成隔离本地联调；业务预测消费者仍待迁移。这些角色只执行发布的 Assets 函数，不直接读取业务表或其它 owner schema。独立图片 worker 的镜像入口和数据库角色已定义；此处不将其列为默认 Compose 服务或生产资格证明。
+两者的专用最小权限数据库角色仅授予对应能力，不直接读取无关业务表；完整核心模块清单见[核心模块边界与按需部署](./module-deployment)。
 
 ### 受控训练计算节点（Training Executor）与在线学习协同
 

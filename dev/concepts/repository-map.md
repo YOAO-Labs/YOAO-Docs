@@ -3,7 +3,7 @@ title: 仓库地图：模块归属与调用链
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-10-26
+last_reviewed: 2026-12-08
 ---
 
 # 仓库地图：模块归属与调用链
@@ -18,9 +18,8 @@ last_reviewed: 2026-10-26
 | API 路由 / 工作流 / 服务 / Worker | `apps/api/app/{api/v1,application,services,workers}/**` | 路由 → 工作流/服务；服务禁反导入口/工作流/worker；项目授权在 `project_access`，任务准入在 `task_access`，聚合在 `project_aggregates` |
 | ML 共享运行时与掩码工具 | 外部 `Plugin-SDK/packages/inference/{runtime,mask-utils}`（固定 wheel） | `ManagedLruPool` 池内核、RLE/多边形无状态工具 |
 | 共享纯契约包 | `apps/_shared/{protocol_v2,task_contract,training_contract,filesystem_read,site_agent_contract,workspace_contract,audit_contract}` | 推理协议、视觉任务词表、训练参数快照、Linux `openat2` 只读锚点、站点 Agent 契约、Project 只读快照、审计请求上下文 |
-| 后端领域所有者 | `apps/api/app/modules/`、`apps/{inference,assets-source,assets-media,media-probe}` | API 内的领域实现，以及保留独立发行入口的推理、来源、媒体与探测服务（完整演进状态见[模块部署](./module-deployment)） |
+| 核心独立模块 | `apps/{inference,assets-source,assets-media,assets-mask-content,media-probe}` | 保留跨语言优化与安全/算力隔离边界的核心服务（详见[核心模块边界与按需部署](./module-deployment)） |
 | 独立执行进程 | `apps/training-executor`、`apps/storage-agent` | 拉取式训练监督器（OS flock 独占 GPU）；出站 HTTPS 只读站点 Agent（零入站监听） |
-| 事务数据能力 | `apps/api/alembic/sql/0190*` 起 | 同库冻结 SQL/JSON 能力 |
 | 官方推理与训练插件 | 外部 `YOAO-Plugins/plugins/{inference,trainer}/*` | 独立容器镜像与权重声明（见[官方插件目录](/plugins/official/)） |
 
 ## 2. 授权真值与核心所有者索引
@@ -29,11 +28,10 @@ last_reviewed: 2026-10-26
 | :--- | :--- | :--- |
 | **项目与平台权限** | `yoao_workspace_contract.access`（纯值）+ `services/project_access.py`（`resolve_project_access`、`is_privileged_for_project`）+ `services/project_aggregates.py` | 每次重读账号与项目，未知角色 fail closed；前端 `useProjectAccess`/`RequireProjectAccess` 不重算矩阵 |
 | **任务访问与写围栏** | `services/task_access.py`、`services/project_write_guard.py`、`services/labeling_write_guard.py` | 统一锁序：账号 → 项目 → 成员 → 批次/任务；推理候选由 `ApplyPredictionResultPort` 经 `labeling_write_scope` 复核 |
-| **Identity 所有者** | `apps/api/app/modules/identity/` + `services/identity_*` | 承接会话、API Key、邀请（配 `identity-mail-v2`）、目录/导出、批量 `resolve_briefs`（ADR-0129）、分组、自助注销、管理员密码重置/角色变更/停用/软删/离职、运维 provisioning 与同事务账号锁（ADR-0131/0132） |
-| **Workspace 所有者** | `apps/api/app/modules/workspace/` + `services/workspace_*` | 承接项目/模板配置与查询、访问上下文、成员命令与目录/提及、类别重命名、指南素材受管引用与项目删除/素材解绑 |
-| **Assets 与媒体** | `apps/api/app/modules/{assets_catalog,assets_cleanup}/`、`apps/{assets-source,assets-media}`、`apps/media-probe`、`services/task_uploads.py`、`services/image_pyramid.py` | 目录/空间/上传/连接器导入/视频与图片派生经原生能力与受限 LOGIN 驱动；`assets-cleanup` 进程从 API 镜像启动，轮询清理 outbox |
-| **Inference 与编排** | `yoao_inference.{pipeline_manager,preannotate,capabilities,gpu}`、`services/ml_routing/`、`application/ml_registry_deletion.py` | 命名预标 CRUD/apply、能力快照、路由/GPU 仲裁与 registry 删除清项目主绑定 |
-| **Labeling / 质检 / 通知** | `application/{task_lifecycle,task_review,task_submission,annotation_*,candidate_decision,quality_execution,raster_mask_retention}.py`、`services/{annotation_evidence,labeling_assignment}.py`、`apps/api/app/modules/notifications/` | 所有写命令消费 actor UUID 与值端口；通知写/偏好/已读/删由 `yoao_notifications_v1` 持有；作业读取/取消/重试走 `async_job_contracts` |
+| **Identity / Workspace（单体域）** | `services/identity_*`、`services/workspace_*`、`services/project_*` | 账号、会话、API Key、邀请、分组、项目/模板配置、成员与指南素材均归 `apps/api` 单体维护（历史 `app/modules/` 包装层正按 ADR-0211 分波次简化） |
+| **Assets 与媒体（核心独立边界）** | `apps/{assets-source,assets-media,assets-mask-content,media-probe}`、`services/assets_catalog.py`、`services/task_uploads.py`、`services/image_pyramid.py` | 媒体派生、掩码字节、连接器 I/O 与无状态探测保留独立边界；目录与空间查询留在 API 单体；`assets-cleanup` 进程轮询清理 outbox |
+| **Inference 与编排（核心独立边界）** | `apps/inference`（`yoao_inference.{pipeline_manager,preannotate,capabilities,gpu}`）、`services/ml_routing/`、`application/ml_registry_deletion.py` | 命名预标 CRUD/apply、能力快照、路由/GPU 仲裁与 registry 删除清项目主绑定 |
+| **Labeling / 质检 / 通知（单体域）** | `application/{task_lifecycle,task_review,task_submission,annotation_*,candidate_decision,quality_execution,raster_mask_retention}.py`、`services/{annotation_evidence,labeling_assignment}.py` | 所有写命令消费 actor UUID 与值端口；作业读取/取消/重试走 `async_job_contracts` |
 
 ## 3. 核心调用链速查
 
@@ -43,7 +41,7 @@ last_reviewed: 2026-10-26
 2. **取题与上下文**：`services/scheduler.py` + `services/task_lock.py`；媒体摘要经 `TaskMediaSummaryReader`，视频共享上下文经 `VideoContextReader`，点云清单经 `application/point_cloud_manifest.py`。
 3. **工作台编辑与写入**：`WorkbenchShell.tsx` / `useWorkbenchShellModel.tsx`（导航 `taskNavigation.ts`、Mask `useMaskMutationWorkflows.ts`、视频追踪种子 `useTrackerSeedCollection.ts`）→ 后端 `application/annotation_{create,mutation,cross_frame}.py`、`candidate_decision.py`、`mask_mutation.py` 与 `task_{lifecycle,review,submission}.py`。
 4. **领域执行派发与终态**：各域通过纯端口注入 Celery 适配器（`BatchPredictionDispatcher`、`QualityJobDispatcher`、`MediaJobDispatcher`、`TrainingDatasetDispatcher`、`JobExecutionControl`、`PredictionRetryDispatcher`、`VideoTrackerJobDispatcher`）；`workers/signals.py` 将失败/撤销交给 `application/job_terminal.py` 路由至各域 `reconcile_job_terminal`。
-5. **通知派送**：审核/生命周期通知在 `commit()` 后 `publish_committed()`；通用作业终态按 `async_job_notify.py` 既有合同写入并发布；讨论通知实时复核当前成员与任务可见性；写/偏好/已读/删均走 `yoao_notifications_v1`。
+5. **通知派送**：审核/生命周期通知在 `commit()` 后 `publish_committed()`；通用作业终态按 `async_job_notify.py` 既有合同写入并发布；讨论通知实时复核当前成员与任务可见性。
 
 ### 3.2 ML Backend 调用链
 
@@ -153,4 +151,4 @@ last_reviewed: 2026-10-26
 | ML wire / lifecycle / masks | `apps/_shared/protocol_v2` |
 | 冻结训练 / preview / observation / budget / model return | `apps/_shared/training_contract` |
 
-> 部分 API DTO 与本地 contracts 仍含 Session/ORM 耦合，跨语言提取条件以[后端分层](./backend-layers#跨语言提取前的条件)为准。
+> 普通业务域不再追求跨语言提取，仅核心独立模块保留版本化 wire 协议，详见[核心模块边界与按需部署](./module-deployment)。

@@ -63,7 +63,7 @@ pnpm dev:worktree -- exec --mode dev -- sh -c \
 
 ### Workspace 旧拆分安装 {#workspace-split-upgrade}
 
-当前默认 API 进程内借用调用方事务调用六组 Workspace owner，不再支持按操作拆分 Workspace URL / 专用 DSN。仍有六组独立服务的旧安装**严禁带旧选择器与 Compose 文件链滚动升级**，须在维护窗口备份、隔离验证并排空旧消费者后切回默认装配；切勿把专用 / owner / 迁移 DSN 抄入 `DATABASE_URL`。详见[Workspace 部署说明](/api/guides/workspace-runtime#workspace-deployment)。
+当前默认 API 直接在进程内处理 Workspace 业务，不再支持按操作拆分 Workspace URL 或专用 DSN。仍有旧拆分服务的安装**严禁带旧选择器与 Compose 文件链滚动升级**，须在维护窗口备份、隔离验证并排空旧消费者后切回默认装配；切勿把专用、owner 或迁移 DSN 抄入 `DATABASE_URL`。
 
 ### 旧模块拓扑升级门禁 {#split-topology-upgrade}
 

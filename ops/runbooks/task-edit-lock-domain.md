@@ -121,6 +121,6 @@ ORDER BY p.oid::regprocedure::text;
 
 ## 相关 {#相关}
 
-- [Labeling 运行协议](/api/guides/labeling-runtime#任务编辑锁与生命周期)
+- [Task Lock 架构](/dev/concepts/task-locking)
 - [升级指南](/ops/upgrade-guide)
 - [模块部署](/dev/concepts/module-deployment)

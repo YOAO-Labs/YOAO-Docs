@@ -76,7 +76,7 @@ pnpm dev:worktree -- exec --mode test -- sh -c 'cd apps/api && .venv/bin/python 
   - 二次推理经 `SecondaryInferenceWritePort` 核对源 `Annotation` 版本后直接写属性/子框并推进标注版本。
   - 专用 `create_test_seed_prediction()` 仅允许非生产、显式 E2E 开关且库名带 `_e2e`/`_test` 后缀时无主体写入。
 - **工具单位派生（`predictions.tool_unit_id`）**：`derive_tool_unit_from_result` 按 `result[0].type` 映射：`polygonlabels`/`brushlabels`/`multi_polygon` → `region`；`polylinelabels` → `polyline`；`rectanglelabels` → `bbox`（含 `value.rotation` → `rotated_bbox`）；`keypointlabels` → `keypoint`；其余占位 `bbox`（见[标注模块](./annotation-module#工具单位-tool-unit-维度)）。
-- **普通批量结果恢复**：冻结成员与作用域后，Jobs 持租约/代次/游标/费用，Labeling 持分块原始结果（`512 KiB` 分块、`2 MiB` 传输上限，不限整题总量）、准备结果与稳定 Prediction ID。完整原始字节落库后，Mask 生成与最终写入可重试（每轮 3 次快速重试，仍忙则延后同一消息；late ack 与 worker 丢失直接从检查点恢复，不重调模型）。完整契约见[普通批量结果检查点](/api/guides/module-data#普通批量结果检查点)。
+- **普通批量结果恢复**：冻结成员与作用域后，Jobs 持租约/代次/游标/费用，Labeling 持分块原始结果（`512 KiB` 分块、`2 MiB` 传输上限，不限整题总量）、准备结果与稳定 Prediction ID。完整原始字节落库后，Mask 生成与最终写入可重试（每轮 3 次快速重试，仍忙则延后同一消息；late ack 与 worker 丢失直接从检查点恢复，不重调模型）。
 - **失败兜底**：`_BatchPredictTask.on_failure` 仅兜底未绑定持久执行摘要的旧调用；持久批量终态由当前租约持有者写入（详见 [Docker rebuild vs restart](../troubleshooting/docker-rebuild-vs-restart)）。
 
 ## 能力协商、模态分流与预标模式
@@ -163,7 +163,7 @@ crop 模式默认通过 **presigned URL** 将 ROI 投递到 import 桶 `predicti
 
 - 同事务固定原失败项、Task 作用域、执行快照、pending `prediction_retry` Job（UUID 作 Celery task ID）与派发 outbox；单项按原设备选队列，按作业走默认路由。
 - 模型或 Mask 永久失败仅加一次 `retry_count`（最多 `3` 次）；完整原始输出保存后的重投递、临时输入等待、短写入重试耗尽与提交确认丢失均不增失败次数；账号/来源/dismiss/作业失效则放弃 attempt 不计模型失败。
-- 发布确认丢失保留 outbox 由定时 relay 以原 UUID 重投；详见[失败预测重试](/api/guides/module-data#失败预测重试)。
+- 发布确认丢失保留 outbox 由定时 relay 以原 UUID 重投。
 
 ## 代码索引
 

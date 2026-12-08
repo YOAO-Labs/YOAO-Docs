@@ -20,7 +20,7 @@ last_reviewed: 2026-12-01
 | `list` / `delete` | `cleanup` | 游标列举（≤ 1000/页）/ 按观测 ETag 与修改时间条件删当前逻辑键（禁写内容） |
 
 - **对象键与限额**：`raster-masks/sha256/{sha[0:2]}/{sha[2:4]}/{sha}.json[.gz]`（兼容旧 `coco_rle_gzip`）。规范 JSON ≤ **4 MiB**、压缩 ≤ **8 MiB**、gzip 展开比 ≤ **20**、runs ≤ **100 万**；单进程并发 1（忙返 `503`）。
-- **归属模式**：配置 `ASSETS_MASK_CONTENT_URL` 时 API 仅走独立 owner（失败不回退，对象在 `raster-masks/sha256/...`）；未配置时走 API 自身保存归属（`raster-masks/objects/{uuid}.json[.gz]`，见[持久 RLE 归属](/dev/concepts/storage-connections#持久-rle-的独立归属与发布保护)）。切换模式不迁移、不双写。部署边界见[独立部署台账](/dev/concepts/module-deployment#mask-内容字节服务)。
+- **归属模式**：配置 `ASSETS_MASK_CONTENT_URL` 时 API 仅走独立 owner（失败不回退，对象在 `raster-masks/sha256/...`）；未配置时走 API 自身保存归属（`raster-masks/objects/{uuid}.json[.gz]`，见[持久 RLE 归属](/dev/concepts/storage-connections#持久-rle-的独立归属与发布保护)）。切换模式不迁移、不双写。部署边界见[核心模块边界与按需部署](/dev/concepts/module-deployment)。
 - **S3 策略红线**：cleanup 身份 IAM 必须显式 Deny `s3:DeleteObjectVersion`，绝不物理删历史版本。
 
 ## 持久回收协议（`aap-assets-mask-gc/v1` & `aap-labeling-mask-gc/v1`）

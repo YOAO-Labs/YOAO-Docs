@@ -34,11 +34,11 @@ last_reviewed: 2026-12-07
 
 ## 专题分区
 
-- **认证与账号**：[认证](./guides/auth) · [Identity 运行时](./guides/identity-runtime) · [Identity 运维与测试数据](./guides/identity-operator-data)
-- **项目与标注**：[项目](./guides/projects)（含[项目可用模型目录](./guides/projects#项目可用模型目录)）· [任务与标注](./guides/tasks-and-annotations) · [预测与作业](./guides/predictions) · [Labeling 运行时](./guides/labeling-runtime) · [Mask 内容服务](./guides/mask-content) · [Workspace 运行时](./guides/workspace-runtime)
-- **数据集与存储**：[数据集上传与扫描](./guides/datasets) · [目录来源与观测扫描](./guides/dataset-sources) · [受控存储位置与迁移](./guides/storage-locations) · [存储连接器](./guides/storage-connections) · [内容核验与严格读取](./guides/verified-content) · [只读站点 Agent](./guides/site-agents) · [视频派生媒体](./guides/video-derivatives) · [独立素材探测](./guides/media-probe)
-- **异步任务与导入导出**：[异步任务](./guides/async-jobs) · [视频追踪作业](./guides/video-tracker-jobs) · [导出](./guides/export) · [预测导入](./guides/import) · [模块数据边界](./guides/module-data)
-- **模型、训练与治理**：[在线学习与模型训练](./guides/training-datasets) · [ML Backend](./guides/ml-backend) · [Inference 运行时](./guides/inference-runtime) · [WebSocket](./guides/websocket) · [系统设置](./guides/system-settings) · [审计归档](./guides/audit-archives) · [审计月报](./guides/audit-summary) · [Audit 运行时](./guides/audit-runtime) · [BUG 反馈与截图附件](./guides/bug-reports)
+- **认证与账号**：[认证](./guides/auth)
+- **项目与标注**：[项目](./guides/projects)（含[项目可用模型目录](./guides/projects#项目可用模型目录)）· [任务与标注](./guides/tasks-and-annotations) · [预测与作业](./guides/predictions) · [Mask 内容服务](./guides/mask-content)
+- **数据集与存储**：[素材目录与关联](./guides/assets-catalog) · [场景、位姿与标定](./guides/assets-spatial) · [数据集上传与扫描](./guides/datasets) · [目录来源与观测扫描](./guides/dataset-sources) · [受控存储位置与迁移](./guides/storage-locations) · [存储连接器](./guides/storage-connections) · [内容核验与严格读取](./guides/verified-content) · [只读站点 Agent](./guides/site-agents) · [媒体派生与执行边界](./guides/assets-media) · [视频派生媒体](./guides/video-derivatives) · [独立素材探测](./guides/media-probe)
+- **异步任务与导入导出**：[异步任务](./guides/async-jobs) · [视频追踪作业](./guides/video-tracker-jobs) · [导出](./guides/export) · [预测导入](./guides/import)
+- **模型、训练与治理**：[在线学习与模型训练](./guides/training-datasets) · [ML Backend](./guides/ml-backend) · [Inference 运行时](./guides/inference-runtime) · [WebSocket](./guides/websocket) · [系统设置](./guides/system-settings) · [审计归档](./guides/audit-archives) · [审计月报](./guides/audit-summary) · [BUG 反馈与截图附件](./guides/bug-reports)
 - **全量路由**：[全部路由索引（自动生成）](./guides/_routes.generated)
 
 ## OpenAPI 静态契约与实时文档

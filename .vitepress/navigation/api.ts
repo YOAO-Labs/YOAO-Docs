@@ -15,8 +15,8 @@ export const apiSidebar: DefaultTheme.SidebarItem[] = [
     collapsed: true,
     items: [
       { text: "项目", link: "/api/guides/projects" },
-      { text: "独立素材目录", link: "/api/guides/assets-catalog" },
-      { text: "独立视频媒体", link: "/api/guides/assets-media" },
+      { text: "素材目录与关联", link: "/api/guides/assets-catalog" },
+      { text: "媒体派生与执行边界", link: "/api/guides/assets-media" },
       { text: "场景、位姿与标定", link: "/api/guides/assets-spatial" },
       { text: "任务与标注", link: "/api/guides/tasks-and-annotations" },
       { text: "预测与作业", link: "/api/guides/predictions" },
@@ -56,7 +56,6 @@ export const apiSidebar: DefaultTheme.SidebarItem[] = [
       { text: "WebSocket", link: "/api/guides/websocket" },
       { text: "系统设置", link: "/api/guides/system-settings" },
       { text: "审计归档", link: "/api/guides/audit-archives" },
-      { text: "审计运行时", link: "/api/guides/audit-runtime" },
       { text: "BUG 反馈", link: "/api/guides/bug-reports" },
     ],
   },

@@ -47,7 +47,7 @@ last_reviewed: 2026-10-26
 - **克隆与模板继承**：`POST /api/v1/projects` 支持互斥参数 `source_project_id` 或 `template_id`，由 `resolve_project_kind` 推导并断言 `type_key`/`data_type` 一致；`copy_annotation_guide=True`（仅限克隆）复用 `guide_assets` 引用；任务、标注、数据集关联、成员与批次不复制。模板库由 `/api/v1/project-templates` 管理。
 - **成员与两层权限**：平台角色 `users.role`（`super_admin`/`project_admin`/`employee`/`viewer`）与项目角色 `ProjectMember.role`（`annotator`/`reviewer`/`viewer`）分离，由 `services/project_access.py::resolve_project_access`（值模型位于 `yoao_workspace_contract.access`）统一解析，无成员关系拒绝访问（不回退历史全局角色）；角色变更走预检 + CAS 交接（见[可见性与权限](./visibility-and-permissions#成员角色变更与交接)）。
 - **Project ↔ Dataset 与生命周期**：`ProjectDataset` 关联校验媒体/场景兼容性与归档/创建者权限，样本数 `<= task_create_sync_threshold` 同步分块建题，否则创 `AsyncJob(kind=create_tasks)`；数据集工作台组合筛选可在创建训练版本时冻结至 `TrainingDatasetVersion.snapshot`。项目删除走 `application/project_deletion.py`（检查学习引用保护，保留原始素材与全局 ML 后端）；孤儿任务清理走 `application/project_task_cleanup.py`。
-- **读取所有权（[ADR-0139](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0139-workspace-project-query-owner.md)）**：项目普通读取、成员与访问上下文由 Workspace 查询 owner 在 API 原事务内通过 `0260` 固定读取能力与 Identity `resolve_briefs` 组合返回，不跨 owner 直读原表（见[Workspace 运行指南](/api/guides/workspace-runtime)）。
+- **读取边界**：项目普通读取、成员与访问上下文在 API 同一请求事务内组合返回，统一经 `services/project_access.py` 校验最新权限。
 
 ## 常见修改落点与联动点
 

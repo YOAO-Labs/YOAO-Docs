@@ -57,7 +57,7 @@ last_reviewed: 2026-12-01
 ## 外部数据集转换
 
 - **SUSTechPOINTS / xtreme1**：目录布局已兼容，直接打 ZIP 上传。
-- **nuScenes**：使用 [`apps/api/scripts/import_nuscenes_scene.py`](https://github.com/YOAO-Labs/YOAO/blob/dev/apps/api/scripts/import_nuscenes_scene.py)（仅依赖 numpy + Pillow；首次使用前管理员须先准备版本化托管桶，见[可信导入器部署](/api/guides/module-data#可信导入器数据集与素材登记)）：
+- **nuScenes**：使用 [`apps/api/scripts/import_nuscenes_scene.py`](https://github.com/YOAO-Labs/YOAO/blob/dev/apps/api/scripts/import_nuscenes_scene.py)（仅依赖 numpy 与 Pillow；首次使用前管理员须先准备版本化托管桶）：
 
 ```bash
 cd apps/api

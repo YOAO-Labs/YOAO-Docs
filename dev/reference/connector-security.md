@@ -50,7 +50,7 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 
 - API 受理时冻结 `DATASET_IMPORT_MAX_FILES` 与 `DATASET_IMPORT_MAX_TOTAL_BYTES`（超限失败，须缩小 `source_path` 或配 `include_globs`）；修改部署配置不影响已受理作业。
 - 协议硬限：不可变清单 ≤ 16 MiB；单对象 ≤ 10,000 分块 × 64 MiB（625 GiB）。
-- 导入执行器用独立租约函数账号，不读业务表、不连 Redis/Celery，内建目的端仅限写/中止 `dataset-sources/*`；未登记的复制对象保留不自动回收（见[独立连接器导入](/dev/concepts/module-deployment#独立连接器导入执行)）。
+- 导入执行器用独立租约函数账号，不读业务表、不连 Redis/Celery，内建目的端仅限写/中止 `dataset-sources/*`；未登记的复制对象保留不自动回收（见[持久连接器导入](/api/guides/assets-source#持久连接器导入)）。
 
 ## 相关文档
 

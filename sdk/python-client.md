@@ -8,7 +8,7 @@ last_reviewed: 2026-12-07
 
 # Python SDK 参考
 
-包名 `yoao-sdk`，导入名 `yoao`（同步 `Client`，底层 httpx + Pydantic v2）。本包用于调用平台公开 API，与插件作者套件 [Plugin-SDK](/plugins/sdk/) 分离（边界见[模块部署](/dev/concepts/module-deployment#api-sdk-and-plugin-sdk)）。
+包名 `yoao-sdk`，导入名 `yoao`（同步 `Client`，底层 httpx + Pydantic v2）。本包用于调用平台公开 API，与插件作者套件 [Plugin-SDK](/plugins/sdk/) 分离（边界见[核心模块边界与按需部署](/dev/concepts/module-deployment#api-sdk-and-plugin-sdk)）。
 
 > **兼容范围**：仅保证 `Client`、公开资源命名空间与顶层导出的模型、异常及离线发现函数（`list_capabilities` / `describe_operation`）；内部传输层 `yoao._http` 不受兼容承诺。REST 覆盖全部 558 项公开接口（10 项执行器内部协议排除）。
 

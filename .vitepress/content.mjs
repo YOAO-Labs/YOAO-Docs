@@ -21,6 +21,12 @@ export const rewrites = {
   "redirects/dev-sdk-tui.md": "dev/sdk/tui.md",
   "redirects/dev-sdk-video-and-templates.md": "dev/sdk/video-and-templates.md",
   "redirects/dev-sdk-workflows.md": "dev/sdk/workflows.md",
+  "redirects/api-guides-identity-runtime.md": "api/guides/identity-runtime.md",
+  "redirects/api-guides-identity-operator-data.md": "api/guides/identity-operator-data.md",
+  "redirects/api-guides-workspace-runtime.md": "api/guides/workspace-runtime.md",
+  "redirects/api-guides-labeling-runtime.md": "api/guides/labeling-runtime.md",
+  "redirects/api-guides-module-data.md": "api/guides/module-data.md",
+  "redirects/api-guides-audit-runtime.md": "api/guides/audit-runtime.md",
 };
 
 export const srcExclude = [

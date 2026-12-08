@@ -114,7 +114,7 @@ python3 scripts/verify_docker_host_forwarding.py \
   --output .worktree/host-forwarding-diagnosis.json
 ```
 
-仅建临时网络/容器/监听器，不连业务库；`diagnosed_not_repaired` + 非零退出码表示复现问题。需本机 TCP 元数据时先交互 `sudo -v` 再加 `--host-trace` 并换新输出路径。详见[宿主机转发台账](../concepts/module-deployment#runtime-host-forwarding)。
+仅建临时网络/容器/监听器，不连业务库；`diagnosed_not_repaired` + 非零退出码表示复现问题。需本机 TCP 元数据时先交互 `sudo -v` 再加 `--host-trace` 并换新输出路径。
 
 ## 相关
 

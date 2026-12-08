@@ -18,7 +18,7 @@ last_reviewed: 2026-12-07
 | `PATCH /projects/:id` | 部分更新；改 `guide_assets` 必带 `guide_assets_revision`（见下） |
 | `POST /projects/:id/classes/rename` | 原子迁移类别配置（可选 `tool_unit_id`）及项目内全部同名标注；与标注写锁争用返 `409`（勿直接 PATCH 改名导致失联） |
 | `GET /projects/:id/class-usage` & `POST .../cleanup-orphans` | `cleanup-orphans` 默认 `dry_run=true`；执行软删孤儿类别标注并剪除 schema 外用户属性（保留 `_` 系统字段，锁忙返 `409`） |
-| `DELETE /projects/:id` | 负责人/超管返 `204`，保留原数据集与素材；存在未退役视频执行返 `409 video_execution_not_retired`（全回滚，见[视频退役与删除围栏](./module-data#视频退役与删除围栏)） |
+| `DELETE /projects/:id` | 负责人/超管返 `204`，保留原数据集与素材；存在未退役视频执行返 `409 video_execution_not_retired` 并整事务回滚 |
 | `GET /projects/:id/readiness` & `/dashboard/{annotator,reviewer}/batches` | 读真实数据/非空批次/有效成员就绪度与分页工作批次（`limit` 1–200）；`GET /dashboard/annotator/projects/:id/onboarding` 返回本人分派与最近审核结论 |
 
 > 模板库 `GET/POST/PATCH/DELETE /project-templates` 与 `POST .../duplicate` 详见[视频、模板与存储运维](/sdk/video-and-templates)。`GET /admin/projects/:id/alias-frequency` 返回历史预测 alias 频次。
@@ -39,7 +39,7 @@ DELETE /api/v1/projects/:id/guide-assets?key=<key>                    # 仅解�
 - `GET /projects/:id/access` 返回权威权限对象（`platform_role`/`project_role`/`access_kind`/`membership_id`/`membership_version`/`is_manager`/`capabilities`：`project.read/manage`、`member.read/manage`、`task.read`、`annotation.write`、`review.write`、`export.annotations`、`performance.read`）。
 - `GET/POST/DELETE /projects/:id/members`（返回扁平 `role`/`platform_role`/`version`，平台 `viewer` 仅限 `viewer` 成员；删含未完成工作/锁成员返 `409`）。
 - **角色变更两步 CAS**：`POST .../members/:mid/role/preview`（只读返回阻塞项、快照与一次性 `preview_token`）→ `PATCH .../role`（传 `project_role`/`expected_version`/`preview_token`/`reason` 1–500 字及可选接替人，冲突 `409`）。详见[可见性与权限](../../dev/concepts/visibility-and-permissions.md)与[迁移手册](../../ops/runbooks/project-role-migration.md)。
-- `GET /projects/:id/mention-candidates` 按负责人 → 启用超管 → 项目成员去重返回 `@` 候选（仅需项目可见权，见[Workspace 运行协议](./workspace-runtime#项目成员与提及候选)）。
+- `GET /projects/:id/mention-candidates` 按负责人 → 启用超管 → 项目成员去重返回 `@` 候选（仅需项目可见权）。
 
 ## Data Manager 查询与任务操作
 

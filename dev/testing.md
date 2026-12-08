@@ -68,7 +68,7 @@ pnpm dev:worktree -- exec --mode e2e -- \
 
 ### 夹具与清理
 
-API fixture 见 `apps/api/tests/conftest.py`；E2E 门控夹具契约见 [Identity 夹具](/api/guides/identity-operator-data#门控-e2e-夹具)与 [Workspace 夹具](/api/guides/workspace-runtime#门控-e2e-夹具)。夹具按运行登记资源与对象版本清理，忙锁或未知归属保留责任不扫桶强删（旧案例见[历史记录](https://github.com/YOAO-Labs/YOAO/blob/5f2da55125d9ce647e07ee5351b5f6ee71153a7f/docs-site/dev/testing.md?plain=1)）。
+API fixture 见 `apps/api/tests/conftest.py`；受控 E2E 夹具按运行登记资源与对象版本清理，忙锁或未知归属保留责任不扫桶强删。
 
 <span id="module-boundary-acceptance" aria-hidden="true"></span>
 

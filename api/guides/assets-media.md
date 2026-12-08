@@ -45,4 +45,4 @@ docker compose -f docker-compose.yml -f docker-compose.assets-media.yml \
 ## 图片输入与批量输入清单
 
 - **单图输入（`aap-assets-inputs/v1`）**：`POST /v1/inputs/{accept,find,record,reference,verify-source}` 冻结 Job/Task 版本与来源绑定，输入副本存 versioning 桶（整图与 ROI 共用）。
-- **普通图片批量清单（`aap-assets-input-manifest/v1`）**：`POST /v1/input-manifests/{record,page,prepare,seal}`（请求 ≤ 64 KiB、响应 ≤ 2 MiB、每页 ≤ 100 项，按 `next_cursor` 推进）。捕获随 Job 同事务提交（显式 `task_ids` ≤ 200），`selection_digest` 固定逻辑选择，`sealed_digest` 固定最终准备/失败结果。旧预测与已采纳 AI 标注在写入准入通过后才同事务替换；推理结果检查点恢复见[普通批量结果检查点](./module-data#普通批量结果检查点)。
+- **普通图片批量清单（`aap-assets-input-manifest/v1`）**：`POST /v1/input-manifests/{record,page,prepare,seal}`（请求 ≤ 64 KiB、响应 ≤ 2 MiB、每页 ≤ 100 项，按 `next_cursor` 推进）。捕获随 Job 同事务提交（显式 `task_ids` ≤ 200），`selection_digest` 固定逻辑选择，`sealed_digest` 固定最终准备/失败结果。旧预测与已采纳 AI 标注在写入准入通过后才同事务替换。

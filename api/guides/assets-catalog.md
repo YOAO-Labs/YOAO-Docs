@@ -2,12 +2,12 @@
 audience: [dev, ops]
 type: reference
 status: stable
-last_reviewed: 2026-12-07
+last_reviewed: 2026-12-08
 ---
 
-# 素材目录及可移植合同
+# 素材目录与关联
 
-公开目录、关联与空间素材由 API 在调用方会话内执行 `yoao_assets_v1` 原生能力。API 网关位于 `apps/api/app/services/assets_catalog.py`，领域契约在 `apps/api/app/modules/assets_catalog/`。
+公开目录、关联与空间素材由 API 在请求事务内处理，对应服务入口位于 `apps/api/app/services/assets_catalog.py`。
 
 ## 公开 REST 与幂等契约
 
@@ -21,15 +21,11 @@ last_reviewed: 2026-12-07
 - **字段规则**：`name` ≤ 255、`data_type` ≤ 30；`PUT` 忽略 `name`/`description` 的 `null`，`axis_convention: null` 显式移除该键；点云 `lidar`/`point_cloud`/`pointcloud` 共享筛选族；重命名不移动对象。
 - **分页与 URL 核验**：纯 Keyset 游标分页 `limit` 1–200、`cursor`、可选 `include_total`（按 `created_at DESC, id DESC` 单 SQL 快照返回 `{items, next_cursor, has_more, total}`）。图片/视频 URL 由公开网关向媒体 owner 核验来源身份后签发，来源漂移/核验失败返回 `null`（不回退目录 key）；`thumbnail_path` 不回传。
 
-## 内部协议（`aap-assets-catalog/v1`）
+## 关联读取
 
-API 网关将已认证的 `actor_id` 和参数传给 PostgreSQL 原生能力，并校验返回的 `{schema, ok, data}` 或 `{schema, ok, error: {code}}`。业务错误码：`invalid_request`、`account_not_active`、`account_busy`、`invalid_account_role`、`catalog_manager_required`、`dataset_missing`、`source_busy`、`operation_conflict`、`reserved_namespace`（网关映射 `401/403/404/409/422`）。
+| 公开 REST | 权限与边界 |
+| --- | --- |
+| `GET /api/v1/datasets/{dataset_id}/projects` | `datasets:read`（不套项目成员过滤，缺失或无关联返空数组）；任务计数与 `batch_summary` 读项目汇总投影，不补查负责人、成员或 AI 完成量 |
+| `GET /api/v1/projects/{project_id}/datasets` | 项目可见性（无需 `datasets:read`，不可见返 `404`）；`tasks_in_project` 仅计直接 `Task.dataset_item_id` 引用；按关联时间倒序并按 UUID 去重 |
 
-## 关联读取（`aap-assets-associations/v1`）
-
-| 公开 REST | 同事务 PostgreSQL 函数 | 权限与边界 |
-| --- | --- | --- |
-| `GET /api/v1/datasets/{dataset_id}/projects` | `yoao_assets_v1.list_dataset_projects` | `datasets:read`（不套项目成员过滤，缺失/无关联返空数组）；任务计数与 `batch_summary` 读 Labeling 投影，不补查负责人/成员/AI 完成量 |
-| `GET /api/v1/projects/{project_id}/datasets` | `yoao_assets_v1.list_project_datasets` | 项目可见性（无需 `datasets:read`，不可见返 `404`）；`tasks_in_project` 仅计直接 `Task.dataset_item_id` 引用；按关联时间倒序 + UUID 去重 |
-
-原生入口 `yoao_assets_v1.{list_catalog_datasets,get_catalog_dataset_detail,list_catalog_items,create_catalog_dataset,update_catalog_dataset,list_dataset_projects,list_project_datasets}`（冻结 SQL：`0211_dataset_catalog.sql` / `0212_asset_association_reads.*`）。回退迁移前须停止目录写入并保全 `dataset_catalog_operations` 回执。空间素材协议见[场景、位姿与标定](./assets-spatial)。
+空间素材契约见[场景、位姿与标定](./assets-spatial)。

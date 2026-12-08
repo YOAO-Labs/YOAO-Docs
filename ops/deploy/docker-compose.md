@@ -23,7 +23,7 @@ last_reviewed: 2026-10-26
 
 ### 默认进程、可选服务与凭据 {#module-process-selection}
 
-完整进程清单与退役工件见[模块部署收敛](../../dev/concepts/module-deployment#deployment-convergence)。
+完整进程清单与核心模块边界见[核心模块边界与按需部署](../../dev/concepts/module-deployment#deployment-convergence)。
 - 默认必需独立 [Jobs 恢复身份](#jobs-recovery-provisioning)与[媒体执行角色](#media-executor-provisioning)；普通应用、恢复、维护与迁移连接不可互换。
 - Inference 执行 / Registry / 健康 / 探测共用私网 `inference:8768`，各用途 bearer、窄 DSN 与签名身份独立。
 
