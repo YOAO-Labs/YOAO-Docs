@@ -8,7 +8,7 @@ last_reviewed: 2026-12-08
 
 # 仓库地图：模块归属与调用链
 
-> 本文回答「一个行为改哪里、沿着哪些真实符号走」，不重复角色矩阵（见[可见性与权限](./visibility-and-permissions)）或逐切片细节（见[后端分层](./backend-layers)）。正常月报由 Python `app/services/audit_summary.py` 本地归并；`apps/audit-summary` 与 `apps/api/experiments` 仅为隔离实验（[ADR-0090](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0090-module-languages-and-audit-summary-process.md)）。
+> 本文回答「一个行为改哪里、沿着哪些真实符号走」，不重复角色矩阵（见[可见性与权限](./visibility-and-permissions)）或逐切片细节（见[后端分层](./backend-layers)）。正常月报由 Python `app/services/audit_summary.py` 本地归并；`experiments/audit-summary` 与 `apps/api/experiments` 仅为隔离实验（[ADR-0090](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0090-module-languages-and-audit-summary-process.md)）。
 
 ## 1. 顶层结构与依赖方向
 
@@ -17,8 +17,8 @@ last_reviewed: 2026-12-08
 | 前端页面 / 状态 / 授权 | `apps/web/src/pages/**`、`Workbench/state/**`、`hooks/useProjectAccess.ts` | 页面 → hooks → API client → 生成类型；URL/几何状态保持纯函数；授权仅消费后端能力集 |
 | API 路由 / 工作流 / 服务 / Worker | `apps/api/app/{api/v1,application,services,workers}/**` | 路由 → 工作流/服务；服务禁反导入口/工作流/worker；项目授权在 `project_access`，任务准入在 `task_access`，聚合在 `project_aggregates` |
 | ML 共享运行时与掩码工具 | 外部 `Plugin-SDK/packages/inference/{runtime,mask-utils}`（固定 wheel） | `ManagedLruPool` 池内核、RLE/多边形无状态工具 |
-| 共享纯契约包 | `apps/_shared/{protocol_v2,task_contract,training_contract,filesystem_read,site_agent_contract,workspace_contract,audit_contract}` | 推理协议、视觉任务词表、训练参数快照、Linux `openat2` 只读锚点、站点 Agent 契约、Project 只读快照、审计请求上下文 |
-| 核心独立模块 | `apps/{inference,assets-source,assets-media,assets-mask-content,media-probe}` | 保留跨语言优化与安全/算力隔离边界的核心服务（详见[核心模块边界与按需部署](./module-deployment)） |
+| 共享纯契约包 | `packages/{python-sdk,filesystem-read,site-agent-contract,workspace-contract,audit-contract,owner-data}` | Python SDK / 推理与训练契约、Linux `openat2` 只读锚点、站点 Agent 契约、Project 只读快照、审计请求上下文与角色校验工具 |
+| 核心独立模块 | `apps/{inference,storage-gateway,media,mask-store,media-probe}` | 保留跨语言优化与安全/算力隔离边界的核心服务（详见[核心模块边界与按需部署](./module-deployment)） |
 | 独立执行进程 | `apps/training-executor`、`apps/storage-agent` | 拉取式训练监督器（OS flock 独占 GPU）；出站 HTTPS 只读站点 Agent（零入站监听） |
 | 官方推理与训练插件 | 外部 `YOAO-Plugins/plugins/{inference,trainer}/*` | 独立容器镜像与权重声明（见[官方插件目录](/plugins/official/)） |
 
@@ -29,7 +29,7 @@ last_reviewed: 2026-12-08
 | **项目与平台权限** | `yoao_workspace_contract.access`（纯值）+ `services/project_access.py`（`resolve_project_access`、`is_privileged_for_project`）+ `services/project_aggregates.py` | 每次重读账号与项目，未知角色 fail closed；前端 `useProjectAccess`/`RequireProjectAccess` 不重算矩阵 |
 | **任务访问与写围栏** | `services/task_access.py`、`services/project_write_guard.py`、`services/labeling_write_guard.py` | 统一锁序：账号 → 项目 → 成员 → 批次/任务；推理候选由 `ApplyPredictionResultPort` 经 `labeling_write_scope` 复核 |
 | **Identity / Workspace（单体域）** | `services/identity_*`、`services/workspace_*`、`services/project_*` | 账号、会话、API Key、邀请、分组、项目/模板配置、成员与指南素材均归 `apps/api` 单体维护（历史 `app/modules/` 包装层正按 ADR-0211 分波次简化） |
-| **Assets 与媒体（核心独立边界）** | `apps/{assets-source,assets-media,assets-mask-content,media-probe}`、`services/assets_catalog.py`、`services/task_uploads.py`、`services/image_pyramid.py` | 媒体派生、掩码字节、连接器 I/O 与无状态探测保留独立边界；目录与空间查询留在 API 单体；`assets-cleanup` 进程轮询清理 outbox |
+| **媒体与存储（核心独立边界）** | `apps/{storage-gateway,media,mask-store,media-probe}`、`services/assets_catalog.py`、`services/task_uploads.py`、`services/image_pyramid.py` | 媒体派生、掩码字节、连接器 I/O 与无状态探测保留独立边界；目录与空间查询留在 API 单体；`assets-cleanup` 进程轮询清理 outbox |
 | **Inference 与编排（核心独立边界）** | `apps/inference`（`yoao_inference.{pipeline_manager,preannotate,capabilities,gpu}`）、`services/ml_routing/`、`application/ml_registry_deletion.py` | 命名预标 CRUD/apply、能力快照、路由/GPU 仲裁与 registry 删除清项目主绑定 |
 | **Labeling / 质检 / 通知（单体域）** | `application/{task_lifecycle,task_review,task_submission,annotation_*,candidate_decision,quality_execution,raster_mask_retention}.py`、`services/{annotation_evidence,labeling_assignment}.py` | 所有写命令消费 actor UUID 与值端口；作业读取/取消/重试走 `async_job_contracts` |
 
@@ -45,7 +45,7 @@ last_reviewed: 2026-12-08
 
 ### 3.2 ML Backend 调用链
 
-`apps/_shared/protocol_v2`（协议 schema/词表）→ `Plugin-SDK` `ManagedLruPool`（池内核）→ 各插件本地 `model_pool.py`/`gpu_lifecycle.py` → 平台 `services/ml_client.py` + `api/v1/ml_backends.py`；共享预测上下文/ROI/进度收敛于 `prediction_{context,roi,progress}.py`，批量清空由 `application/bulk_clear_preannotate.py` 组合。
+`packages/python-sdk/src/yoao_protocol_v2`（协议 schema/词表）→ `Plugin-SDK` `ManagedLruPool`（池内核）→ 各插件本地 `model_pool.py`/`gpu_lifecycle.py` → 平台 `services/ml_client.py` + `api/v1/ml_backends.py`；共享预测上下文/ROI/进度收敛于 `prediction_{context,roi,progress}.py`，批量清空由 `application/bulk_clear_preannotate.py` 组合。
 
 ### 3.3 在线学习与训练调用链
 
@@ -147,8 +147,8 @@ last_reviewed: 2026-12-08
 | 几何 / tool bindings / attributes / calibration | `schemas/_jsonb_types.py` |
 | 视频媒体元信息 | `schemas/task.py::VideoMetadata` |
 | 独立素材探测 wire | `apps/media-probe/src/yoao_media_probe/protocol.py` + `openapi.json` |
-| 视觉任务词表与归一化 | `apps/_shared/task_contract` |
-| ML wire / lifecycle / masks | `apps/_shared/protocol_v2` |
-| 冻结训练 / preview / observation / budget / model return | `apps/_shared/training_contract` |
+| 视觉任务词表与归一化 | `packages/python-sdk/src/yoao_task_contract` |
+| ML wire / lifecycle / masks | `packages/python-sdk/src/yoao_protocol_v2` |
+| 冻结训练 / preview / observation / budget / model return | `packages/python-sdk/src/training_contract` |
 
 > 普通业务域不再追求跨语言提取，仅核心独立模块保留版本化 wire 协议，详见[核心模块边界与按需部署](./module-deployment)。

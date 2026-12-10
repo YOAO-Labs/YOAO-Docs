@@ -26,8 +26,8 @@ flowchart LR
 完整模块边界与按需部署清单见[核心模块边界与按需部署](./module-deployment)与 [ADR-0211](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0211-core-cross-language-modules-and-monolith-simplification.md)。
 
 - **普通业务域保留 Python 单体**：Identity、Workspace、Labeling、Notifications、Jobs、Audit、Assets Catalog、Learning 与 Insights 直接留在 `apps/api` 中演进，不追求按业务模块全量拆出或跨语言替换。
-- **核心独立模块保留跨语言潜力**：`apps/media-probe`、`apps/assets-media`、`apps/assets-mask-content`、`apps/assets-source`、`apps/inference`、`apps/training-executor` 与 `apps/storage-agent` 因计算密集、GPU 隔离、外部 I/O 安全隔离或跨站网络边界保留独立契约。
-- **实验隔离**：`apps/audit-summary`（Go 归并实验）与 `apps/api/experiments` 仅经独立 Compose profile 启动，不进入默认或生产部署；正常月报由 `services/audit_summary.py` 本地执行。
+- **核心独立模块保留跨语言潜力**：`apps/media-probe`、`apps/media`、`apps/mask-store`、`apps/storage-gateway`、`apps/inference`、`apps/training-executor` 与 `apps/storage-agent` 因计算密集、GPU 隔离、外部 I/O 安全隔离或跨站网络边界保留独立契约。
+- **实验隔离**：`experiments/audit-summary`（Go 归并实验）与 `apps/api/experiments` 仅经独立 Compose profile 启动，不进入默认或生产部署；正常月报由 `services/audit_summary.py` 本地执行。
 
 ## 路由（`api/v1`）
 
@@ -70,7 +70,7 @@ flowchart LR
 | **`point_cloud_quality/`** | 3D 点云场景与立体框质量度量与晋升 | `service` + `execution` 状态机 |
 | **`sources/`** | 外部 S3/MinIO 与 SFTP 适配器（复制导入与持续引用） | SSRF 防护、DNS 重绑定校验、主机公钥校验与条件读取 |
 
-此外，**数据集与受控存储服务群**围绕共享包 `apps/_shared/filesystem_read`、`apps/_shared/site_agent_contract` 及 `apps/storage-agent` 构建（见[存储位置、连接器与用途绑定](./storage-connections)）；**在线学习与训练服务群**围绕 `apps/_shared/task_contract`、`apps/_shared/training_contract` 及独立拉取式执行器 `apps/training-executor` 构建；**共享原生媒体原语**由 `media_process.py` 与 `media_probe.py` 提供。
+此外，**数据集与受控存储服务群**围绕共享包 `packages/filesystem-read`、`packages/site-agent-contract` 及 `apps/storage-agent` 构建（见[存储位置、连接器与用途绑定](./storage-connections)）；**在线学习与训练服务群**围绕 `packages/python-sdk`（`yoao_task_contract`、`training_contract`）及独立拉取式执行器 `apps/training-executor` 构建；**共享原生媒体原语**由 `media_process.py` 与 `media_probe.py` 提供。
 
 **架构审查约定**
 
@@ -86,9 +86,9 @@ flowchart LR
 - **单体业务域边界（Identity / Workspace / Labeling / Notifications / Jobs / Audit）**：
   - 这些业务域归属 `apps/api` 单体，由 `application/` 编排跨领域事务，由 `services/` 持有领域规则。历史遗留的 `app/modules/*` JSONB 协议包装层正按 [ADR-0211](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0211-core-cross-language-modules-and-monolith-simplification.md) 分波次简化回直接 SQLAlchemy 访问。
   - 在线状态（presence）与账号偏好拆分为一对一独立行，避免原件读取与偏好写入争用；所有超管降级、停用与离职共享最终超管 advisory try-lock 防止并发清空最后超管；标注贡献证据与首次审核事实统一由 `services/annotation_evidence.py` 持有。
-- **Assets 媒体、来源与掩码（核心独立边界）**：
-  - `apps/assets-media` 持有视频探测/时间表/帧/分块与图片尺寸/缩略图/金字塔执行；API 经 `ImagePyramidApiPort`、`TaskMediaSummaryReader` 与 `VideoContextReader` 读取脱离 ORM 的值投影。
-  - `apps/assets-source` 隔离外部 S3/SFTP 连接器凭据与持久导入；`apps/assets-mask-content` 隔离内容寻址 RLE 掩码字节读写与回收；`apps/media-probe` 持有无状态媒体探测。
+- **媒体、存储网关与掩码（核心独立边界）**：
+  - `apps/media` 持有视频探测/时间表/帧/分块与图片尺寸/缩略图/金字塔执行；API 经 `ImagePyramidApiPort`、`TaskMediaSummaryReader` 与 `VideoContextReader` 读取脱离 ORM 的值投影。
+  - `apps/storage-gateway` 隔离外部 S3/SFTP 连接器凭据与持久导入；`apps/mask-store` 隔离内容寻址 RLE 掩码字节读写与回收；`apps/media-probe` 持有无状态媒体探测。
 - **Inference、GPU 与命名编排（核心独立边界）**：
   - `apps/inference`（`yoao_inference.gpu`、`yoao_inference.preannotate`）持有 GPU 策略（off/observe/enforce）、Redis 账本、签发与 fence，以及命名预标编排；`ml_routing` 在未知状态下失败关闭。
   - 预测上下文、ROI 裁剪/回映与进度频道收敛在 `prediction_context.py` / `prediction_roi.py` / `prediction_progress.py`，消除同步推理与 worker 的循环导入。

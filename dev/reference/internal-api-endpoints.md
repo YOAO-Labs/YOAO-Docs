@@ -31,7 +31,7 @@ last_reviewed: 2026-10-26
 
 ## 2. 训练执行器内部端点（`/api/v1/internal/training/*`）
 
-路由在 `apps/api/app/api/v1/{training_runs,training_previews,training_observability}.py`，共享契约在 `apps/_shared/training_contract/`。
+路由在 `apps/api/app/api/v1/{training_runs,training_previews,training_observability}.py`，共享契约在 `packages/python-sdk/src/training_contract/`。
 
 - **鉴权**：`X-Training-Executor-Token: <token>`，匹配 `TRAINING_EXECUTOR_TOKEN`（执行器读 `/run/secrets/training_executor_token`，长度 ≥ 32，独立于 Backend Token；未启用/过短/不匹配均返回 403）。
 - **围栏（Lease Fencing）**：所有上报同时校验 `executor_id`、`boot_id`、有效 `TrainingResourceLease` 与活跃 `TrainingAttempt`，防旧进程覆盖状态。
@@ -51,7 +51,7 @@ last_reviewed: 2026-10-26
 
 ## 3. 跨网络只读站点 Agent 端点（`/api/v1/site-agents/commands/*`）
 
-路由在 `apps/api/app/api/v1/site_agent_transport.py`，共享协议在 `apps/_shared/site_agent_contract/`（详见 [API · 只读站点 Agent](/api/guides/site-agents) 与[存储迁移与站点 Agent 架构](/dev/concepts/storage-migration-and-ops#只读站点-agent-与显式引用副本)）。
+路由在 `apps/api/app/api/v1/site_agent_transport.py`，共享协议在 `packages/site-agent-contract/`（详见 [API · 只读站点 Agent](/api/guides/site-agents) 与[存储迁移与站点 Agent 架构](/dev/concepts/storage-migration-and-ops#只读站点-agent-与显式引用副本)）。
 
 - **鉴权**：`Authorization: Bearer <agent_token>` + `X-Agent-Protocol: 1`（分块另带 `X-Command-Digest`、`X-Chunk-Offset`、`X-Chunk-Sha256`）。仅接受一次性配对（`POST /api/v1/site-agents/pair`）签发的 Agent 凭据（校验 `credential_revision` 与到期时间）；撤销/过期凭据仅允许向 `/result`（`retired=True`）补交句柄关闭回执（`closed=true/false`）。
 

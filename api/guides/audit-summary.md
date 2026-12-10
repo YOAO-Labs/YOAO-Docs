@@ -11,4 +11,4 @@ last_reviewed: 2026-12-08
 
 成功响应保留 `month`、`timezone=UTC`、可空的 `materialized_through`、事件／错误／操作种类总数、完整自然日序列、前十操作、目标类型和角色分布。公开计数仍为整数；空维度使用空字符串，事件数相同按 key 升序，4xx／5xx 计入错误。
 
-Python 负责授权、物化视图与实时分区查询及本地归并，不依赖外部计算进程。SDK `client.audit_logs.monthly_summary()` 与 CLI `yoao audit-logs monthly-summary` 沿用同一公开接口。`apps/audit-summary` 仅作非生产实验保留，未接入公开端点。
+Python 负责授权、物化视图与实时分区查询及本地归并，不依赖外部计算进程。SDK `client.audit_logs.monthly_summary()` 与 CLI `yoao audit-logs monthly-summary` 沿用同一公开接口。`experiments/audit-summary` 仅作非生产实验保留，未接入公开端点。

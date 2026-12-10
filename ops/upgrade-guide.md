@@ -20,7 +20,7 @@ last_reviewed: 2026-10-28
    ```bash
    git fetch --tags origin
    git diff <deployed-commit>..<target-tag> -- apps/api/pyproject.toml apps/api/uv.lock \
-     apps/web/package.json pnpm-lock.yaml apps/_shared infra/docker \
+     apps/web/package.json pnpm-lock.yaml packages infra/docker \
      apps/*-backend/Dockerfile docker-compose*.yml
    ```
    共享包、依赖或 Dockerfile 变化时必须重建消费镜像（仅改挂载源码无需重建，但 Celery 不会热重载，环境变量变化须重建容器而非 `restart`）。

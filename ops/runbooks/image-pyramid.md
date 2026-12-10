@@ -47,12 +47,12 @@ images_stack() {
     -f docker-compose.assets-native.yml --profile assets-image-executor "$@"
 }
 images_stack up -d --build --wait assets-source assets-images-worker assets-cleanup
-images_stack exec assets-images-worker python -m yoao_assets_images_runtime.worker --healthcheck
+images_stack exec assets-images-worker python -m yoao_media_images_runtime.worker --healthcheck
 images_stack exec assets-cleanup python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/health/ready', timeout=2)"
 
 # 宿主直启入口
-uv run --project apps/assets-media --extra runtime --extra server python -m yoao_assets_media_runtime
-ASSETS_IMAGE_EXECUTOR=split uv run --project apps/assets-media --extra runtime python -m yoao_assets_images_runtime.worker
+uv run --project apps/media --extra runtime --extra server python -m yoao_media_runtime
+ASSETS_IMAGE_EXECUTOR=split uv run --project apps/media --extra runtime python -m yoao_media_images_runtime.worker
 ```
 
 ## 动态保存目标与 Native 清理

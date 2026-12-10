@@ -41,7 +41,7 @@ Kubernetes 编排目前不是既定路线；如果 Compose 和服务池已无法
 
 ### 核心可选运行时（Assets Source 与 Assets Media）
 
-`apps/assets-source` 与 `apps/assets-media` 是保留独立边界的核心模块，不进入默认或生产主 Compose，按需通过对应 overlay 启用：
+`apps/storage-gateway` 与 `apps/media` 是保留独立边界的核心模块，不进入默认或生产主 Compose，按需通过对应 overlay 启用：
 
 - **Assets Source**：负责外部连接器凭据隔离、上传、删除、ZIP/扫描与持久连接器导入。通过 `docker-compose.assets-source.yml` 独立启动（内部监听 8767）。API 的 `ASSETS_SOURCE_URL` 留空时走本地工作流；配置远程地址后仅调用该服务，超时或错误不回退。Source 的 Fernet key 在仅读场景可留空，创建凭据或解密已有密文时须与现有连接器 key 一致；主机 allowlist 以数据库设置为准，SFTP 可选加载只读 `known_hosts`。
 - **Assets Media**：承载视频与图片派生执行（视频时间表、抽帧、分块与图片金字塔、缩略图），通过 `docker-compose.assets-media.yml` 按需拆出独立控制端或执行 worker，减轻主 API 与普通 Celery worker 的 FFmpeg 与内存压力。

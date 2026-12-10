@@ -28,7 +28,7 @@ last_reviewed: 2026-10-19
 
 ## `scene_inference` 推断与历史 Backfill
 
-由 `app.modules.assets_catalog.spatial_workflow.SpatialWorkflow.backfill_scenes` 复用纯函数 `yoao_assets_source.{frame_layout,scene_layout}`：
+由 `app.modules.assets_catalog.spatial_workflow.SpatialWorkflow.backfill_scenes` 复用纯函数 `yoao_storage_gateway.{frame_layout,scene_layout}`：
 
 - **模式**：`single`（整数据集 1 个 scene，名取 `dataset.name`）；`per_subdirectory`（按 `dataset_name` 后首段目录分组）；`auto`（顶层全属 `{lidar,camera,calib,image,video,images,videos}` 走 `single`，否则 `per_subdirectory`）。ZIP 使用 `metadata.source_ingest.relpath` 避免把 publication UUID 误判为 scene 名。
 - **帧序号**：点云按 `frame_stem` 自然排序赋 `0..N-1`，同帧相机共享 `frame_index`，`calib` 仅写 `scene_id`；非点云按 `file_name` 自然排序。

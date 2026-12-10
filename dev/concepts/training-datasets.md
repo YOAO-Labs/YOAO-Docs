@@ -44,7 +44,7 @@ last_reviewed: 2026-11-26
 
 ### 2.1 任务契约与版本流
 
-- **规范视觉任务（`apps/_shared/task_contract`）**：`detect`、`segment`、`classify`、`pose`、`obb`；统一原生 JSON / COCO / Ultralytics YOLO 转换。
+- **规范视觉任务（`packages/python-sdk/src/yoao_task_contract`）**：`detect`、`segment`、`classify`、`pose`、`obb`；统一原生 JSON / COCO / Ultralytics YOLO 转换。
 - **多边形约束（`training_contract.dataset`）**：简单多边形实例分割采用 `schema 3`（兼容读 `schema 2`），强制规范起点/闭合方向，拒绝自相交、重复顶点与有损降采样，严控顶点数与每图实例数。
 - **负样本与视频边界**：构建按所选单一任务/工具过滤，未选工具仅计数不视作负样本；视频抽帧样本 `media_type=image`、来源 `media_type=video`，必须直接读取原始视频文件（禁止用浏览器转码副本）。
 - **任务版本流与占号**：`ProjectTaskDataset` 按 `(project_id, canonical_task)` 隔离；分配正整数 `ordinal` 前加项目级 PostgreSQL Advisory Lock；失败/取消/删除均不回收序号；重试沿用原序号并更新 `attempt_id`。父版本代表分区继承，不必是上一自然序号。普通 API 与构建 Worker 均经 `yoao_learning_v1` 固定能力读写版本。
@@ -134,7 +134,7 @@ last_reviewed: 2026-11-26
 
 ### 5.2 版本化参数契约与配方
 
-- `tools/snapshot_native.py` 在开发期以 AST 静态解析框架原生参数并固化到 `apps/_shared/training_contract`，运行期完全脱机。
+- `tools/snapshot_native.py` 在开发期以 AST 静态解析框架原生参数并固化到 `packages/python-sdk/src/training_contract`，运行期完全脱机。
 - 配方（`training_recipes` + 不可变 `training_recipe_revisions`）保存原始 `user_values`（不回写 `effective_values`），由 `training_recipes.write_revision` / `archive_recipe` 按 head CAS 原子维护。
 
 ### 5.3 存储前缀、清理与队列拓扑

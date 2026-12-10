@@ -7,7 +7,7 @@ last_reviewed: 2026-12-01
 
 # 素材来源与独立核验
 
-单文件上传、Dataset/Item 删除、同步 ZIP 入库与旧桶扫描在 API 内复用 `apps/assets-source` 工作流（调用方事务）；连接器导入的准确版本回读、持久恢复与 Native 金字塔签名由独立 Source 进程持有专用凭据执行。
+单文件上传、Dataset/Item 删除、同步 ZIP 入库与旧桶扫描在 API 内复用 `apps/storage-gateway` 工作流（调用方事务）；连接器导入的准确版本回读、持久恢复与 Native 金字塔签名由独立 Source 进程持有专用凭据执行。
 
 ## 公开入口与删除保护
 
@@ -38,7 +38,7 @@ docker compose -f docker-compose.yml -f docker-compose.assets-source.yml \
 
 `POST /api/v1/datasets/{dataset_id}/import-from-connection` 返回 `202` + `job_id`（支持 UUID `Idempotency-Key`，同键换请求 `409`），受理时冻结预算与加密凭据快照（删连接器不撤已受理作业；执行期重读最新主机白名单）。
 
-- **独立 Importer（`aap-dataset-import/v1`）**：`python -m yoao_assets_source_import` 持独立 DB 身份轮询作业，不依赖 API/ORM/Celery/Redis；清单先落盘再复制，单条目 + Labeling append + 游标同事务提交，失租/取消立即停 I/O。
+- **独立 Importer（`aap-dataset-import/v1`）**：`python -m yoao_storage_gateway_import` 持独立 DB 身份轮询作业，不依赖 API/ORM/Celery/Redis；清单先落盘再复制，单条目 + Labeling append + 游标同事务提交，失租/取消立即停 I/O。
 - **Source 所属核验**：Importer 调用内部 `POST /v1/import/verify` / `verify-status`（仅接收 `job_id/lease_token/entry_index/item_id/creation_id/operation_id/mode` 7 字段，不传 endpoint/key，不返回字节）。独立密钥 `ASSETS_SOURCE_IMPORT_VERIFY_TOKEN` / `ASSETS_IMPORT_VERIFY_TOKEN` **不得与 `ASSETS_SOURCE_TOKEN` 相同**；总超时 `ASSETS_SOURCE_IMPORT_VERIFY_TIMEOUT_SECONDS` 默认 120s、上限 600s。发布与重复跳过必须带匹配的 `verification_operation_id`（`0453_import_original_completion.schema.json`）；缺 `GetObjectVersion` 权限或准确版本即失败，不改读当前版本。
 
 ```bash
@@ -46,7 +46,7 @@ docker compose -f docker-compose.yml -f docker-compose.assets-source.yml \
   -f docker-compose.assets-import.yml up -d --build --wait assets-import
 docker compose -f docker-compose.yml -f docker-compose.assets-source.yml \
   -f docker-compose.assets-import.yml exec assets-import \
-  python -m yoao_assets_source_import --healthcheck
+  python -m yoao_storage_gateway_import --healthcheck
 ```
 
 升级前先排空旧导入，再应用数据库迁移、`assets-grants.sql`（`-v grant_import=1`）并核对 maintenance relay `app.workers.dataset_import_delivery.relay_dataset_import_deliveries` 已调度（`--once` 会推进业务，非探针）。

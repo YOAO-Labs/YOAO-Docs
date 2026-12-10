@@ -43,7 +43,7 @@ cd apps/api
 
 ## 受控目录原语、持续扫描与内容快照
 
-- **共享只读原语（`apps/_shared/filesystem_read`）**：中心目录与站点 Agent 共用不可变 `RootSpec` 与 Linux 5.6+ `openat2`（`RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | RESOLVE_NO_XDEV`，无普通 `open` fallback）；`dev/inode` + boot identity 前后复核，单目录扫描上限 `5,000` 项 / `2s`，`stage_content` 私有 `0600` unlinked 临时文件上限 `64 MiB` / `10s`，句柄未决标 `storage_operation_unsettled`。探测/扫描经 Celery `worker_direct` 路由至对应挂载节点。
+- **共享只读原语（`packages/filesystem-read`）**：中心目录与站点 Agent 共用不可变 `RootSpec` 与 Linux 5.6+ `openat2`（`RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | RESOLVE_NO_XDEV`，无普通 `open` fallback）；`dev/inode` + boot identity 前后复核，单目录扫描上限 `5,000` 项 / `2s`，`stage_content` 私有 `0600` unlinked 临时文件上限 `64 MiB` / `10s`，句柄未决标 `storage_operation_unsettled`。探测/扫描经 Celery `worker_direct` 路由至对应挂载节点。
 - **持久目录扫描基座（`DatasetSource` / `DatasetScanRun` / `DatasetScanEntry`，迁移 `0196`，[ADR-0093](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0093-resumable-directory-inventory.md)）**：`inventory` 仅观测不自动成样本；`DatasetScanRun` 持代次、`60s` 租约与随机 token，`DatasetScanEntry` 以 `(run_id, path_digest)` 唯一。统一锁序 `Location → Source → Job → Run`（I/O 在事务外），每来源活动运行由部分唯一索引防重。普通 API/worker 经 Assets 原生能力提交检查点。
 - **图片内容核验快照（`content_snapshot.py` / `dataset_content.py`，[ADR-0094](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0094-verified-request-content-snapshots.md)）**：目录 `stat` 不证内容一致；首次核验须与扫描 claim 同主机并比对目录/文件 identity，回执由数据库触发器禁止改写；非 Agent 图片拒绝 Range，Agent 图片支持单区间 Range。
 

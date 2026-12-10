@@ -64,7 +64,7 @@ docs(dev): 梳理工作台状态边界与在线学习协议参考文档
 
 ## 命名与代码组织约定
 
-### Python（`apps/api`、`apps/training-executor`、`apps/_shared`、`packages/sdk`）
+### Python（`apps/api`、`apps/training-executor`、`packages/*`）
 
 - **模块与函数**：`snake_case`
 - **类与异常**：`PascalCase`

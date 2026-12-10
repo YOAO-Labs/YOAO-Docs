@@ -35,7 +35,7 @@ last_reviewed: 2026-10-19
 | 注册、部署与发布     | `apps/api/tests/test_trained_models.py`                                                         |
 | 系统托管与并发认证   | `test_managed_inference_auth.py`、`test_managed_auth_routes.py`、`test_managed_observe_auth.py` |
 | Backend 安装与恢复   | YOLO 插件 `tests/test_managed_models.py`、`test_sample_evaluations.py`                          |
-| 回流资格             | `apps/_shared/training_contract/tests/test_model_return.py`                                     |
+| 回流资格             | `packages/python-sdk/tests/contracts/training_contract/test_lineage.py`                          |
 | 前端入口与类别绑定   | `apps/web/src/pages/Projects/ProjectModelsPanel.test.tsx`                                       |
 
 集成测试走[独立测试数据库](../testing)；执行器与服务升级见[受控训练执行器部署](/ops/deploy/docker-compose#_8-5-受控训练执行器-training-executor)与[本机 ML 服务维护](/ops/deploy/ml-backend-maintenance)。

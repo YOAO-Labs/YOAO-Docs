@@ -8,7 +8,7 @@ last_reviewed: 2026-10-26
 
 # 可见性与权限
 
-可见性按**项目层 → 批次层 → 任务层**三层叠加，代码真值位于 `apps/api/app/services/project_access.py`、`apps/_shared/workspace_contract/src/yoao_workspace_contract/access.py`、`app/deps.py`、`services/scheduler.py` 与 `api/v1/tasks/_shared.py`。
+可见性按**项目层 → 批次层 → 任务层**三层叠加，代码真值位于 `apps/api/app/services/project_access.py`、`packages/workspace-contract/src/yoao_workspace_contract/access.py`、`app/deps.py`、`services/scheduler.py` 与 `api/v1/tasks/_shared.py`。
 
 ## 项目层
 

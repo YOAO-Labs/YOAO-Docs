@@ -16,9 +16,9 @@ last_reviewed: 2026-12-08
 | 类别 | 模块 / 目录 | 定位与保留理由 |
 | :--- | :--- | :--- |
 | **单体业务域** | `apps/api`（Identity、Workspace、Labeling、Notifications、Jobs、Audit、Assets Catalog、Learning、Insights） | 以数据库事务和业务编排为主，无跨语言重写收益。通过 `application/` 与 `services/` 保持代码分层与单向依赖，按波次清理历史 `yoao_*_v1` JSONB 协议层，回归直接 SQLAlchemy 访问。 |
-| **核心独立模块（具跨语言优化或隔离潜力）** | `apps/media-probe`、`apps/assets-media`、`apps/assets-mask-content`、`apps/assets-source`、`apps/inference`、`apps/training-executor`、`apps/storage-agent` | 覆盖 FFprobe 流式探测、FFmpeg 视频派生与图像金字塔、内容寻址 RLE 掩码字节、外部 S3/SFTP 连接器凭据与 I/O、推理路由与 GPU 仲裁、拉取式 GPU 训练执行以及出站只读站点 Agent。保留版本化契约与独立运行边界，可按需独立部署或以更高性能语言替换。 |
+| **核心独立模块（具跨语言优化或隔离潜力）** | `apps/media-probe`、`apps/media`、`apps/mask-store`、`apps/storage-gateway`、`apps/inference`、`apps/training-executor`、`apps/storage-agent` | 覆盖 FFprobe 流式探测、FFmpeg 视频派生与图像金字塔、内容寻址 RLE 掩码字节、外部 S3/SFTP 连接器凭据与 I/O、推理路由与 GPU 仲裁、拉取式 GPU 训练执行以及出站只读站点 Agent。保留版本化契约与独立运行边界，可按需独立部署或以更高性能语言替换。 |
 
-`apps/audit-summary`（Go 审计月报）与 `apps/api/experiments` 仅保留为非生产实验，不进入默认或生产部署。
+`experiments/audit-summary`（Go 审计月报）与 `apps/api/experiments` 仅保留为非生产实验，不进入默认或生产部署。
 
 ## 部署形态：进程清单 {#deployment-convergence}
 

@@ -30,9 +30,9 @@ pnpm dev:worktree -- exec --mode test -- \
 Workspace 的共享契约、Inference 和 Assets Source 仍有独立 Python 项目。对应 CI `Owner` 测试使用各项目的测试依赖。
 
 ```bash
-uv run --directory apps/_shared/workspace_contract --extra test pytest -q
+uv run --directory packages/workspace-contract --extra test pytest -q
 uv run --directory apps/inference --extra test --extra runtime pytest -q
-uv run --directory apps/assets-source --extra test --extra server pytest -q
+uv run --directory apps/storage-gateway --extra test --extra server pytest -q
 ```
 
 可选服务的 Compose 凭据、进程和调度配置由 `python3 scripts/test_compose_mail.py` 检查，需要本机 Docker Compose。迁移的空库、历史库前向升级和快照修复由 CI 的 `API schema` 运行。在已初始化的独立工作树复验时使用以下命令。
@@ -84,10 +84,9 @@ pnpm dev:worktree -- exec --mode test -- \
 1. **只读原语与站点 Agent 单测（无 DB/Redis）**：
    ```bash
    PYTHONDONTWRITEBYTECODE=1 \
-   PYTHONPATH=apps/storage-agent:apps/_shared/filesystem_read/src:apps/_shared/site_agent_contract/src \
+   PYTHONPATH=apps/storage-agent:packages/filesystem-read/src:packages/site-agent-contract/src \
    apps/api/.venv/bin/python -m pytest --import-mode=importlib \
-     apps/_shared/filesystem_read/tests \
-     apps/_shared/site_agent_contract/tests \
+     packages/site-agent-contract/tests \
      apps/storage-agent/tests -p no:cacheprovider
    ```
 2. 在独立测试库验证**站点 Agent 中心 API** 的一次性配对、凭据轮换、撤销和已领取任务的关闭权限。

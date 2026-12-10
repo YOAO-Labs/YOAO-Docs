@@ -8,7 +8,7 @@ last_reviewed: 2026-12-01
 
 # Mask 字节接口
 
-`apps/assets-mask-content` 为内部字节服务（协议 `aap-assets-mask-content/v1`），公开任务/标注/预测/追踪 Mask 端点经由本协议读写对象。单进程固定单一角色（`content` 或 `cleanup`）、单一 bearer token 与受限 S3 身份，不连业务 SQL。
+`apps/mask-store` 为内部字节服务（协议 `aap-assets-mask-content/v1`），公开任务/标注/预测/追踪 Mask 端点经由本协议读写对象。单进程固定单一角色（`content` 或 `cleanup`）、单一 bearer token 与受限 S3 身份，不连业务 SQL。
 
 ## 角色、操作与格式预算
 

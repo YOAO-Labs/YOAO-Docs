@@ -14,7 +14,7 @@ last_reviewed: 2026-11-27
 
 ## 任务字段、端点总览与鉴权
 
-- **任务词表**（`apps/_shared/task_contract`）：规范 `task` 为 `detect / segment / classify / pose / obb / ocr / doc_layout / tracker / interactive_seg`。参考 backend 在 `/setup` 声明 `task_contract_revision=1`，预测经 `context.task` 接收任务，`context.type` 仅传提示模式（`text / point / interactive_box / exemplar / mask / scribble`）；未声明修订的旧 backend 由平台在传输层恢复旧视觉 `context.type`。`POST /reload` 用 `modality=image|video`（兼容旧 `task_type`）。
+- **任务词表**（`packages/python-sdk/src/yoao_task_contract`）：规范 `task` 为 `detect / segment / classify / pose / obb / ocr / doc_layout / tracker / interactive_seg`。参考 backend 在 `/setup` 声明 `task_contract_revision=1`，预测经 `context.task` 接收任务，`context.type` 仅传提示模式（`text / point / interactive_box / exemplar / mask / scribble`）；未声明修订的旧 backend 由平台在传输层恢复旧视觉 `context.type`。`POST /reload` 用 `modality=image|video`（兼容旧 `task_type`）。
 - **鉴权**：匿名实例不发认证头；手动 / 系统托管实例携带 `Authorization: Bearer <token>`（校验 `/setup`、`/predict`、模型与控制端点；`/health` 与 `/metrics` 公开）。托管握手 `GET /managed-auth` 返回 `200 {"provider":"<provider>","mode":"managed"}`。
 
 | 端点 | 方法 | 用途 | 条件 |

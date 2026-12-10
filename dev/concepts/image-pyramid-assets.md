@@ -51,6 +51,6 @@ POST /api/v1/tasks/{task_id}/image-pyramid/retry        # UUID 幂等键，失�
 
 ## 执行流水线与五路 Cleanup 回收
 
-`yoao_assets_images_runtime.worker`（初始并发 1；`image-pyramid` Celery 队列仅作唤醒）按 `Asset → Generation → Output` 锁序执行：取 DB lease 与输出 owner → durable Permit 下核验原件 → libvips 生成 → 上传 tile/overview → 最后上传 manifest 并逐文件读回 SHA/大小 → 真实关闭句柄 → 短事务复验并发布。
+`yoao_media_images_runtime.worker`（初始并发 1；`image-pyramid` Celery 队列仅作唤醒）按 `Asset → Generation → Output` 锁序执行：取 DB lease 与输出 owner → durable Permit 下核验原件 → libvips 生成 → 上传 tile/overview → 最后上传 manifest 并逐文件读回 SHA/大小 → 真实关闭句柄 → 短事务复验并发布。
 
 每日 reconciliation 清理非 active 旧代，无引用输出进入退役宽限期后由独立 Cleanup 第五 lane（无 API/Celery 回退）按 Source 精确条件 GET 校验后删除、条件 HEAD 证明不存在、有界列举确认成员页为空（`image-pyramids/` 不走普通媒体缓存固定 TTL 生命周期）。

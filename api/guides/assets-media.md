@@ -7,7 +7,7 @@ last_reviewed: 2026-12-01
 
 # 图片与视频媒体接口及执行边界
 
-`apps/assets-media` 持有图片（尺寸、缩略图、金字塔）与视频（元信息、时间表、海报、播放副本、帧、分块）派生及缓存清理。主 API 负责认证与 scope；内部控制通过原生 owner 能力复核账号、素材与 Task 可见性。
+`apps/media` 持有图片（尺寸、缩略图、金字塔）与视频（元信息、时间表、海报、播放副本、帧、分块）派生及缓存清理。主 API 负责认证与 scope；内部控制通过原生 owner 能力复核账号、素材与 Task 可见性。
 
 ## 运行模式与协议边界
 
@@ -24,7 +24,7 @@ docker compose -f docker-compose.yml -f docker-compose.assets-media.yml \
   --profile assets-video-executor up -d --build --wait assets-media-worker
 docker compose -f docker-compose.yml -f docker-compose.assets-media.yml \
   --profile assets-video-executor exec assets-media-worker \
-  python -m yoao_assets_media_runtime.worker --healthcheck
+  python -m yoao_media_runtime.worker --healthcheck
 ```
 
 - `SIGTERM` 停止领取新单位并续租当前单位（须留足退出时间）；`--healthcheck` 仅核对 SQL 身份。
