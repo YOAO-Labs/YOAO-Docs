@@ -2,7 +2,7 @@
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-10-19
+last_reviewed: 2026-12-11
 ---
 
 # 工作台 Shell 架构
@@ -16,7 +16,7 @@ WorkbenchShell
        -> WorkbenchBanners / Topbar
        -> WorkbenchDockWorkspace
             -> 3D shared render surface（单 GPU canvas）
-            -> canvas: ToolDock / WorkbenchStageHost / StatusBar / stageOverlay
+            -> canvas: ViewportDisplayHeader / ToolDock / WorkbenchStageHost / StatusBar / stageOverlay
             -> task-queue | class-palette | inspector | discussion
             -> ai-task | video-tracker | tri-view | camera-view
   -> WorkbenchOverlays
@@ -42,15 +42,16 @@ WorkbenchShell
 
 ## 3D 约束与连续浏览
 
-- **共享渲染 surface（[ADR-0073](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0073-shared-surface-for-3d-docking.md)）**：`ThreeDWorkbench` / `usePointCloudScene` 保持唯一 Scene 与 renderer；`WorkbenchDockWorkspace` 提供覆盖整个工作区的 GPU canvas 与三视图/相机内容宿主，布局移动零重建 Scene。主相机/三视图交互采用各自完整矩形，遮挡后的可见矩形仅用于 GPU scissor 与低层 DOM 裁剪（由 `workbenchViewportRegions` 计算，独立 CSS 变量避免与 Dockview `clipPath` 冲突）；可见性取原生 group/panel 状态（不依赖全局焦点 `isActive` 或延迟的 `aria-hidden`），PSR 与相机编辑模态层经 portal 避开裁剪。
-- **Scene 连续浏览**：`scenePlaybackActive` 接入 `useTaskLock(enabled)`——播放时停心跳并释锁，暂停后恢复锁前保持只读；锁请求按任务串行防旧清理误释新锁。`SceneTimeline` 人工点选合并 `160ms`，摘要每次最多 `200` 帧；页面/画布隐藏、资源错误或等待超 `15s` 自动暂停（恢复后不自动续播）；播放中按编辑快捷键/点击画布仅暂停不提交。
-- **3D 本地快捷键**：`w/e/r/b/p/v/Delete/Backspace` 与 Q 拟合系列由 `ThreeDWorkbench` 本地监听接管，并在 `stageKind === "3d"` 时经 `threeDOwnedKeys` 从全局 `dispatchKey` 忽略，同时登记在 `hotkeyBindings.ts` Fixed 清单参与冲突检查。
+- **两层顶部结构（`Topbar` + `ViewportDisplayHeader`）**：全局 `Topbar.tsx` 承载任务/实体导航、提交审核、撤销/重做、全屏、设置与布局；每个主舞台与 3D 相机子视口顶部挂载共享流式 `shell/ViewportDisplayHeader.tsx`（30px `--sc-ctrl-h-sm`），按 `shell/viewportDisplayRegistry.ts` 声明跨模态通用项与模态专属项，并按账号持久化置顶偏好（已移除 `FloatingDock` 与 3D 悬浮视角胶囊；审核图层切换收敛于视口显示栏，底部 `StatusBar` 保持纯只读）。对象按类别/按对象随机着色状态集中于 `state/objectColorModeStore.ts`（`Shift+H` 跨三模态共享，三档选中聚焦同步复用）。
+- **共享渲染 surface（[ADR-0073](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0073-shared-surface-for-3d-docking.md)）**：`ThreeDWorkbench` / `usePointCloudScene` 保持唯一 Scene 与 renderer；`WorkbenchDockWorkspace` 提供覆盖整个工作区的 GPU canvas 与三视图/相机内容宿主，布局移动零重建 Scene。主相机/三视图交互采用各自完整矩形，遮挡后的可见矩形仅用于 GPU scissor 与低层 DOM 裁剪（由 `workbenchViewportRegions` 计算，独立 CSS 变量避免与 Dockview `clipPath` 冲突）；可见性取原生 group/panel 状态（不依赖全局焦点 `isActive` 或延迟的 `aria-hidden`），PSR 与相机编辑模态层经 portal 避开裁剪。主视口与三视图失效调度拆分为独立脏标记，邻帧点云动态剔除/逐目标对齐在独立 Worker 中按最新世代异步计算；WebGL2 与 WebGPU 双路径共用 10 帧滑动帧耗时滞回的 `AutoPointBudgetController`（支持手动上限覆盖）。
+- **Scene 连续浏览**：`scenePlaybackActive` 接入 `useTaskLock(enabled)`——播放时停心跳并释锁，暂停后恢复锁前保持只读；锁请求按任务串行防旧清理误释新锁。`SceneTimeline` 人工点选合并 `160ms`，摘要每次最多 `200` 帧；支持 `1/2/4/8/10 fps` 前瞻缓冲与「播目标」轨迹区间循环；页面/画布隐藏、资源错误或等待超 `15s` 自动暂停（恢复后不自动续播）；播放中按编辑快捷键/点击画布仅暂停不提交。
+- **3D 本地快捷键**：变换手柄键位为 `g/r/t`（平移/旋转/缩放），释放 `w/a/s/d/q/e` 给 3D 相机漫游；其余含 `b/p/v/m/Delete/Backspace`、Q 拟合系列、`Shift+F`（翻转 180°）、`Alt+A`（AOI 裁剪框）、`Alt+V`（三视图面板）、`[`/`]`（轨迹首末帧）、`Alt+方向键 / PageUp / PageDown / , / .`（框体微调）与小键盘 `1/3/7`，由 `ThreeDWorkbench` / `useThreeDNavigation` 本地监听接管，在 `stageKind === "3d"` 时经 `threeDOwnedKeys` 从全局 `dispatchKey` 忽略并登记在 `hotkeyBindings.ts` Fixed 清单参与冲突检查。
 
 ## 交互 AI、视频轨迹上下文与工具命令
 
 - **交互 AI 顶栏（`InteractiveToolBar`）**：配置状态归属既有路由/偏好/`useInteractiveAI`（折叠用 `hidden` 不重置状态）；`useBackendRouting` 与 `useMLCapabilities` 错误仅 refetch 失败 query；`data-workbench-ai-toolbar` 仅保护控件路径不全局屏蔽画布。
 - **单图/单帧 AI 请求（`useWorkbenchAiRequest` / `AIPredictionPopover`）**：提交时冻结任务/帧/后端/模型/输入，图片通过 `async_jobs.celery_task_id` 匹配，视频用 `AbortSignal`；切题/卸载使旧请求失效。Inspector 候选属性编辑与接受共用 `acceptWithReviewEdits`。
-- **视频轨迹上下文（`VideoTrackContextBar`）**：从完整 `annotations` 与 `selectedId` 派生关键帧/插值/保持/outside 状态；显隐规则由 `annotationFrameScope`、`videoFrameViews.visibleInReviewMode` 与 `is_hidden`/会话隐藏集合统一约束；`data-workbench-track-context` 让背景快捷键退让。
+- **视频轨迹上下文（`VideoTrackContextBar`）**：从完整 `annotations` 与 `selectedId` 派生关键帧/插值/保持/outside 状态，空闲态收紧为 28px 单行高度；显隐规则由 `annotationFrameScope`、`videoFrameViews.visibleInReviewMode` 与 `is_hidden`/会话隐藏集合统一约束；`data-workbench-track-context` 让背景快捷键退让。
 - **视频工具作用范围（`useVideoToolCommands`）**：`useWorkbenchState` 维护单份 `VideoTool` + `frame/track` 范围；所有工具切换、快捷键、对象选中与追踪种子采集均经统一准入查询/丢弃 `VideoStageControls.getDrawingDraft`（或 `maskNavigationGuardRef`）并在异步确认后复核上下文代次。`ToolDock` 由 `splitToolDock` + `ResizeObserver` 按真实容器高度自动溢出到「更多」。
 - **视频追踪审阅范围（`videoTrackerReviewScope`）**：`TrackerJobStore` 保存当前审阅作业、目标 ID 与源帧窗口，新候选不抢占已选作业，revision 更新仅与合法目标求交，epoch/generation 阻止旧任务响应复活候选；控件带 `data-workbench-tracker-review`。
 - **图片手工创建事务**：

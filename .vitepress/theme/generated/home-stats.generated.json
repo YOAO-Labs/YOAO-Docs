@@ -1,7 +1,7 @@
 {
   "apiRoutes": 785,
-  "apiModules": 122,
-  "docPages": 274,
+  "apiModules": 112,
+  "docPages": 268,
   "extensionPoints": 5,
   "extensionPointIds": [
     "inference",

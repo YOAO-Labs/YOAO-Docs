@@ -3,7 +3,7 @@ title: 点云联合标注数据模型
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-10-19
+last_reviewed: 2026-12-11
 ---
 
 # 点云联合标注 · 后端数据模型
@@ -108,10 +108,10 @@ GET /tasks/{id}/point-cloud/manifest   （要求 project.data_type == "lidar"）
       cameras: [{ name, role, image_url, calibration }], expires_in }
 ```
 
-- **渲染管线**：`project.type_key === "lidar"` 时按需加载 `ThreeDWorkbench`（独立 `vendor-three` chunk）。`PointCloudScene` 在持久 Web Worker 解析 PCD 并按主透视 + Top/Side/Front 四视口单上下文 `viewport/scissor` 渲染；默认 Legacy WebGL2，可选实验 WebGPU（实例化点精灵、六路相机纹理直采样、8 MiB LRU 深度遮挡栅格，失败自动回退 WebGL2）。
+- **渲染管线与自适应点预算**：`project.type_key === "lidar"` 时按需加载 `ThreeDWorkbench`（独立 `vendor-three` chunk）。`PointCloudScene` 在持久 Web Worker 解析 PCD（含 `intensity` 与原生 `rgb`/`rgba` 通道，邻帧点云动态剔除/对齐亦在独立 Worker 按最新世代计算），按主透视/真·正交 BEV + Top/Side/Front 四视口单上下文 `viewport/scissor` 渲染；默认 Legacy WebGL2，可选实验 WebGPU（实例化点精灵、六路相机纹理直采样、8 MiB LRU 深度遮挡栅格，失败自动回退 WebGL2）。双路径统一接入 10 帧滑动帧耗时滞回的 `AutoPointBudgetController`（支持 `自动自适应 / 手动上限` 切换）；面向超千万点单帧扫描的未来分块八叉树清单契约（`aap-pointcloud-lod/v1`）定义见 [ADR-0208](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0208-point-cloud-chunked-lod-manifest.md)。
 - **nuScenes 导入**：5 通道 `.pcd.bin` 转为小端序 `binary_xyz_f32` PCD，同时保留原 `.pcd.bin`、相机图与地图指纹供可信导出（见[点云导出格式](./lidar-export-formats.md)）。
 - **会话态测量层**：纯前端非持久化辅助层，锚点严格由 `PointCloudScene.pickPoint` 命中渲染点（不落地面/空域），计算三维距离/水平距离/`Δz`，切任务清空，只读模式可用。
-- **3D 框 CRUD**：复用 `POST/PATCH/DELETE /tasks/{id}/annotations`（`annotation_type="box_3d"`, `tool_unit_id="lidar_box_3d"`），主视图 `TransformControls`（`W`/`E`/`R`）与 PSR 面板双向同步，新建框与 `z = groundZ` 求交落位。
+- **3D 框 CRUD**：复用 `POST/PATCH/DELETE /tasks/{id}/annotations`（`annotation_type="box_3d"`, `tool_unit_id="lidar_box_3d"`），主视图 `TransformControls`（`G`/`R`/`T`）与 PSR 面板、三视图及相机投影四方同步，新建框与 `z = groundZ` 求交落位。
 - **3D→2D 投影**（`three-d/geometry/projection.ts`，与 SUSTechPOINTS 对齐）：
 
 ```text

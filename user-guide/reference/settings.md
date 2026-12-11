@@ -2,7 +2,7 @@
 audience: [annotator, reviewer, project_admin, super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-11
 ---
 
 # 设置页
@@ -34,7 +34,7 @@ last_reviewed: 2026-12-01
 | 通用 | `confirmDelete` / `recentClassesLimit` / `performanceTier` | 删除确认、最近类别数、缓存/抽稀档位（轻量/标准/激进） |
 | 通用 | `crossFrameOverlayEnabled` / `K` / `Scope` | 邻帧框叠加开关、跨度与范围 |
 | 通用 | `longTaskSampleRate` | PerformanceObserver 采样率（0–1），调试用 |
-| 图片 | `smoothImage` / `cssImageFilter` / `controlPointsSize` / `autoFitOnResize` | 关闭平滑切像素级显示、CSS 滤镜（失焦保存）、顶点半径（2–20px）、缩放自适应 |
+| 图片 | `smoothImage` / `cssImageFilter` / `controlPointsSize` / `autoFitOnResize` | 关闭平滑切像素级显示、隔离式影像增强滤镜（仅作用于底图不染色标注，失焦保存）、顶点半径（2–20px）、缩放自适应 |
 | 视频 | `defaultPlaybackRate` / `largeFrameStep` / `autoFitOnResize` | 默认倍速、大步进帧数、缩放自适应 |
 | 点云 | `pointSize` / `pointMaskSelectMode` / `neighborPointOverlay*` / `persistCameraView` / `colorize*` / `showDepthHint` / `showGrid` / `showAxisGizmo` / `cameraDamping` | 点径、分割默认模式、邻帧点云叠加与动态剔除、视角记忆、相机 RGB 上色、深度热力与辅助显示 |
 

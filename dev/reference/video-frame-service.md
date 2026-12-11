@@ -3,7 +3,7 @@ title: 视频后端帧服务
 audience: [dev, ops]
 type: reference
 status: stable
-last_reviewed: 2026-10-24
+last_reviewed: 2026-12-11
 ---
 
 # 视频后端帧服务
@@ -73,7 +73,7 @@ worker 用 `ffprobe -show_packets` 写入 `diagnostics["samples"]`、`codec_stri
 }
 ```
 
-- **解码顺序与客户端边界**：`samples` 按解码顺序排列，`frame_index` 按 PTS 展示序 + `start_frame` 推算。前端默认尝试 WebCodecs（可由 `?webcodecs=0`、`localStorage["video.experimental.webcodecs"]=0` 或工作台设置关闭）：`VideoKonvaStage` → `useVideoPreciseFrame` → GOP 计划 → `useVideoChunkDecoder`（优先硬解、不支持时去偏好重试；同 GOP 增量前进，跨 GOP 重建；异常无损回退原生 `<video>` / 单帧位图）。`VideoDecoder` 与 Canvas/WebGPU 仅运行在浏览器端；Apple Silicon Chrome 验收经 CDP Media 域核验 `VideoToolboxVideoDecoder`。
+- **解码顺序与客户端边界**：`samples` 按解码顺序排列，`frame_index` 按 PTS 展示序 + `start_frame` 推算。前端默认尝试 WebCodecs（可由 `?webcodecs=0`、`localStorage["video.experimental.webcodecs"]=0` 或工作台设置关闭）：`VideoKonvaStage` → `useVideoPreciseFrame`（已校验分片缓存于本地 OPFS `video-chunks-v1`）→ `useVideoChunkDecoder` → `videoDecode.worker.ts`（独立 Worker 内执行 GOP 计划切分、硬解优先 `VideoGopDecoderSession` 与 `ImageBitmap` 零拷贝传输；Worker 不可用或异常时自动回退主线程或原生 `<video>` / 单帧位图；服务端缩略图 `400`/`404` 时亦可由 Worker 低优先级解码 IDR 关键帧供时间轴悬停预览）。`VideoDecoder` 与 Canvas/WebGPU 仅运行在浏览器端；Apple Silicon Chrome 验收经 CDP Media 域核验 `VideoToolboxVideoDecoder`。
 
 ## 单帧缓存
 

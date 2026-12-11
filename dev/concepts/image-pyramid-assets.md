@@ -3,7 +3,7 @@ title: 超大图金字塔派生资产
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-11-16
+last_reviewed: 2026-12-11
 ---
 
 # 超大图金字塔派生资产
@@ -33,7 +33,12 @@ PYTHONPATH=. uv run python scripts/seed_large_images.py \
 
 ## 客户端视口调度与 API 边界
 
-Task 层解析为 `single` / `pyramid` / `pyramid-pending` / `pyramid-failed`（required 大图未就绪时仅用 overview/thumbnail/blurhash，不自动下原图）。逻辑坐标批签（≤128）→ fetch/Blob → `createImageBitmap`（失败回退 `HTMLImageElement`）。背景路径不读 `navigator.gpu`，与 Mask 计算共享[栅格资源协调账本](./raster-resource-coordination)（[ADR-0063](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0063-konva-viewport-image-tiles.md)、[ADR-0064](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0064-task-scoped-raster-resource-coordination.md)）。
+Task 层解析为 `single` / `pyramid` / `pyramid-pending` / `pyramid-failed`（普通大图未就绪时仅用 overview/thumbnail/blurhash，不自动下整张原图）。常规金字塔切片走逻辑坐标批签（≤128）→ fetch/Blob（已校验切片优先读写本地 OPFS `image-tiles-v1`）→ `createImageBitmap`（失败回退 `HTMLImageElement`）。背景路径不读 `navigator.gpu`，与 Mask 计算及跨模态媒体缓存共享[栅格资源协调账本](./raster-resource-coordination)（[ADR-0063](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0063-konva-viewport-image-tiles.md)、[ADR-0064](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0064-task-scoped-raster-resource-coordination.md)）。
+
+### 客户端分块 TIFF / BigTIFF / COG 渐进回退与隔离式画面增强
+
+- **HTTP Range 渐进切片回退（`stage/clientTiffRangeParser.ts` + `stage/clientTileFallback.worker.ts`）**：当图片处于 `pyramid-pending` 或 `pyramid-failed` 且原件 URL 为支持 HTTP `206 Range` 的分块 Classic TIFF（`42`）/ BigTIFF（`43`）/ COG 时，`useWorkbenchImageSource` 自动探测 IFD / SubIFD 生成与 `ImagePyramidManifestV1` 同构的客户端清单，由独立 Worker 仅按视口 Range 拉取并解码可见瓦片（支持无压缩、Deflate、`JPEG`、`WebP` 与 8/16-bit 通道解包，解码结果同样写入 OPFS `image-tiles-v1`）。一旦服务端权威 `aap-image-pyramid/v1` 就绪，即无感切回服务端金字塔，不中断标注草稿。
+- **隔离式影像增强（`stage/shared/mediaImageEnhancer.ts`）**：移除了此前作用于 `ImageStage.module.css` `.root` 的全局 CSS 滤镜；亮度、对比度、反色（Tier A）以及 Gamma（`0.4–2.5`）与分块双线性局部对比度增强 CLAHE（Tier B）仅作用于底图/瓦片层（`KonvaImageTileLayer` / `bg` `<Layer>`），矢量标注、掩码与控制手柄始终保持原始语义色；同时暴露 `MediaRasterFrame` 联合契约（`bitmap` / `scalar16` / `multiband`）供未来 16-bit 医学与多波段遥感影像接入。
 
 | 调度维度 | 规则与预算 |
 | :--- | :--- |

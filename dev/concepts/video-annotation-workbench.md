@@ -2,7 +2,7 @@
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-10-19
+last_reviewed: 2026-12-11
 ---
 
 # 视频标注工作台
@@ -15,7 +15,7 @@ last_reviewed: 2026-10-19
 
 - **Manifest**：`GET /tasks/{task_id}/video/manifest` 返回 `video_url`（优先 H.264 `playback_path`）、`poster_url`、`metadata`、`expires_in`（非视频任务返 `400`）。
 - **帧时间表**：`GET /api/v1/tasks/{task_id}/video/frame-timetable?from=0&to=120` 返回 `source: "ffprobe"` 与精确 `pts_ms`/`is_keyframe`/`pict_type`/`byte_offset`（无时间表时返 `source: "estimated"`，前端按 `fps` 估算降级）。
-- **单帧预览与预取**：`GET /api/v1/tasks/{task_id}/video/frames/{frame_index}?format=webp&w=320` 与 `POST .../frames:prefetch` 仅供时间轴 hover preview 与关键帧/书签/loop 边界轻量预取（`400`/`404` 时本次会话静默停用，不阻断播放）。
+- **单帧预览与预取**：`GET /api/v1/tasks/{task_id}/video/frames/{frame_index}?format=webp&w=320` 与 `POST .../frames:prefetch` 仅供时间轴 hover preview 与关键帧/书签/loop 边界轻量预取；服务端缩略图返回 `400`/`404` 时，`useVideoFramePreview` 自动降级调用解码 Worker 低优先级解码就近 IDR 关键帧作为本地悬停预览（自动回收 `blob:` URL，不阻断播放）。
 
 ## 诊断快照与性能回归
 
@@ -56,11 +56,11 @@ pnpm --filter web video:bench
 
 | 层 | 文件 | 职责 |
 | :--- | :--- | :--- |
-| media | `VideoKonvaMediaLayer.tsx` | 播放态绘 `<video>`，暂停态绘唯一显示真值 `displayBitmap`（优先 WebCodecs 精确帧，其次 `<video>` 抓取位图；同步供 `captureCurrentFrameJpeg` 使用） |
+| media | `VideoKonvaMediaLayer.tsx` | 播放态绘 `<video>`，暂停态绘唯一显示真值 `displayBitmap`（优先 WebCodecs 精确帧，其次 `<video>` 抓取位图；同步应用用户可调的像素平滑与隔离式画面增强/CLAHE，不污染上方轨迹层，同步供 `captureCurrentFrameJpeg` 使用） |
 | track | `VideoKonvaTracksLayer.tsx` / `VideoKonvaTrackShape.tsx` | 几何、轨迹线与关键帧圆点 |
 | overlay / issue | `VideoKonvaOverlayLayer.tsx` / `VideoKonvaIssueLayer.tsx` | 标签、草稿与按帧显隐的 pixel-anchored issue 图钉 |
 | interaction | `VideoKonvaInteractionLayer.tsx` | 8 向 resize、顶点编辑与绘制预览 |
 
-- **WebCodecs 有状态 GOP 解码（`useVideoPreciseFrame`）**：经 `manifest v2 → chunk → packet samples → GOP plan` 解码；同 GOP 增量推进，后退/跨 GOP/切题重建 decoder；B 帧提前输出的未来帧立即转 `ImageBitmap` 入 LRU（不长期持 `VideoFrame`）；仅 GOP 尾调 `flush()`（超时 `5s`），排空后必 reset；不支持/失败/超预算均安全回退 `<video>`。
+- **独立 Worker WebCodecs GOP 解码与 OPFS 分片缓存（`stage/videoDecode.worker.ts` + `videoDecodeWorkerClient.ts` + `useVideoPreciseFrame`）**：分片校验（可选 SHA-256）、`buildGopPlan` 样本切分、`VideoGopDecoderSession` 与 `VideoFrame → ImageBitmap` 转换迁入独立 Worker，解码后通过 Transferable 零拷贝移交主线程（遇取消或过期帧自动 `bitmap.close()`；Worker 不可用或出错时平滑回退主线程解码或原生 `<video>`）。已校验分片持久化至本地 OPFS（`video-chunks-v1`）并将分片 RAM 与位图 VRAM 纳入 `workbenchMediaBudget`；同 GOP 增量推进，后退/跨 GOP/切题重建 decoder，仅 GOP 尾调 `flush()`（超时 `5s`）并排空 reset。
 - **交互与时间轴（`VideoPlaybackOverlay`）**：`videoStageMode.ts` 在 `draw`/`drag`/`resize` 期间拦截播放 tick；J/K/L 支持 `0.25x–4x` 变速与反向步进；`Shift+drag` 建会话级 loop region（与书签、最近 `50` 条跳转历史存 `sessionStorage`）；review 模式支持 `raw`/`final`/`diff` 切换；前端软质检提示间隔过大/极小框/高重叠（不阻断保存）。
 - **快捷键、历史与离线**：`Space`（播放/平移）、`J/K/L`、`V/B/T/P`、`←/→`（网格步进）、`Shift+←/→`（源帧 ±1）、`,/.`（上下关键帧）、`Home/End`、`Ctrl+M`（书签）、`Ctrl+[/]`（跳转历史）、`Alt+L`（清 loop）、`Delete`/`Ctrl+Delete`、`Tab`、`1–9/0`（改类/切类）。单个关键帧修改入 `videoKeyframe` 撤销命令；断网/5xx 进 `useWorkbenchOfflineQueue` 顺序重放，`409` 冲突开 `ConflictModal`。

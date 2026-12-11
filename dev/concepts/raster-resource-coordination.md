@@ -3,14 +3,14 @@ title: 图片工作台栅格资源协调
 audience: [dev, ops]
 type: explanation
 status: stable
-last_reviewed: 2026-10-19
+last_reviewed: 2026-12-11
 ---
 
 # 图片工作台栅格资源协调
 
-图片工作台中的背景 tile、Raster Mask 渲染、稀疏编辑、撤销历史和 Worker 计算各自保留本地缓存策略，
-同时通过当前 Task 的 `RasterResourceCoordinator` 共享一个逻辑字节账本。这个账本约束应用明确拥有的资源，
-不代表浏览器 JS heap 或物理显存。
+工作台中的图片背景 tile、Raster Mask 渲染与稀疏编辑、视频分片/解码位图以及 3D 点云与相机纹理缓存各自保留本地淘汰策略，
+同时通过 `RasterResourceCoordinator` 与跨模态门面 `stage/shared/workbenchMediaBudget.ts` 共享统一的逻辑字节账本（按 RAM / VRAM 分域计账）。
+这个账本约束应用明确拥有的资源，不代表浏览器 JS heap 或物理显存。
 
 ## 预算与优先级
 
@@ -66,8 +66,23 @@ Worker operation 的 `cpu-transient` / `gpu-buffer` 与完成后留下的 base c
 | `mask-compare`        | operation preview               | 取消或确认后释放                 |
 | `worker-base-cache`   | `worker-compute`                | Worker 空闲时可清                |
 | `worker-scratch`      | `worker-compute`                | Worker 空闲时可清                |
-| `cpu-transient`       | `worker-compute`                | job 完成、取消或崩溃立即释放     |
-| `gpu-buffer`          | `worker-compute`                | device reset/lost/dispose 时释放 |
+| `cpu-transient`                | `worker-compute`                     | job 完成、取消或崩溃立即释放              |
+| `gpu-buffer`                   | `worker-compute`                     | device reset/lost/dispose 时释放          |
+| `video-chunk-bytes`            | `video-chunk-cache`（RAM 域）        | 压力淘汰或切任务释放                      |
+| `video-decoded-bitmap`         | `video-decoder`（VRAM 域）           | 通过 `ByteLru.evictBytes` 释放并 `close()` |
+| `pointcloud-geometry`          | `pointcloud-asset-cache`（RAM/VRAM） | 压力淘汰非当前帧缓存                      |
+| `pointcloud-neighbor-geometry` | `pointcloud-asset-cache`             | 优先淘汰非活跃邻帧几何                    |
+| `pointcloud-camera-texture`    | `pointcloud-asset-cache`（VRAM 域）  | 压力淘汰非当前帧相机纹理                  |
+
+跨模态外部缓存通过 `registerExternalMediaCache()` 向 `workbenchMediaBudget.ts` 注册字节上报与压力淘汰回调，将 `videoChunkDecoder`、`useVideoPreciseFrame` 与 `pointCloudAssetCache` 纳入统一内存压力治理。
+
+## OPFS 本地二进制缓存 Worker
+
+对于跨刷新或重复浏览收益最高的大体积不可变二进制资产，工作台额外提供独立 Worker 驱动的 OPFS 分区缓存（`utils/opfsBinaryCache.ts`、`utils/opfsCacheEngine.ts`、`utils/opfsCache.worker.ts`）：
+
+- **分区隔离与不可变键**：按 `image-tiles-v1`、`video-chunks-v1`、`pcd-decoded-v1` 命名空间分目录存储，键包含内容摘要/代次，避免脏读。
+- **同步句柄与配额 LRU**：Worker 内使用 `FileSystemFileHandle.createSyncAccessHandle()` 执行零结构化克隆二进制读写，配额上限取 `min(2 GiB, 20% 浏览器可用存储配额)` 并按 LRU 驱逐旧项。
+- **安全降级与账号隔离**：无痕模式或浏览器不支持 OPFS 时自动透明回退到内存缓存 / `verifiedAssetCache`（IndexedDB）；切换登录用户时自动清空 OPFS 命名空间，防止跨账号残留。
 
 局部缓存预算仍然生效，它限制单个 owner 的工作集；共享 hard budget 再限制所有 owner 的联合峰值。两者中任一
 拒绝都必须保持 annotation、dirty revision 与 history 不变。
