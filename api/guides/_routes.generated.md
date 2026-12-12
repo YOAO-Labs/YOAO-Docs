@@ -1070,6 +1070,13 @@
 | GET | `/{task_id}/point-cloud/cameras/{camera_role}/calibration` |
 | PATCH | `/{task_id}/point-cloud/cameras/{camera_role}/calibration` |
 
+## `tasks/point_cloud_lod.py`
+
+| Method | Path |
+|---|---|
+| GET | `/{task_id}/point-cloud/lod` |
+| GET | `/{task_id}/point-cloud/lod/chunks/{chunk_sha256}` |
+
 ## `tasks/predictions.py`
 
 | Method | Path |
@@ -1307,4 +1314,4 @@
 
 ---
 
-_共 112 模块 / 785 路由_
+_共 113 模块 / 787 路由_
