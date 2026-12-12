@@ -11,6 +11,7 @@ const DOCS_ROOT = join(__here, "..");
 
 const REQUIRED_FIELDS = ["audience", "type", "status", "last_reviewed"];
 const SKIP_ROOTS = new Set([
+  ".agents",
   ".vitepress",
   "_sources",
   "changelog",

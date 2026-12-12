@@ -122,6 +122,16 @@ GET /api/v1/feedbacks/:root_id/thread?limit=50
 - **3D 轨迹拆分与合并**（仅改 `track_id` 与版本，单次 ≤5,000 成员，超限 `422 track_member_limit_exceeded`）：
   `GET /tasks/:id/track-operations/candidates?track_id=...` → `POST /tasks/:id/track-operations/preview`（返回 `snapshot_token`）→ `POST /tasks/:id/track-operations`（`split` 按 `split_after_frame`，`merge` 要求同类且活跃帧不重叠；快照过期 `409 track_snapshot_stale`）。
 
+### 3D 跨帧批量传播
+
+`POST /api/v1/tasks/{task_id}/cross-frame-jobs` 创建传播任务。请求字段 `conflict_policy` 控制目标帧已有同轨迹框时的行为。
+
+- `skip_existing`（默认）跳过已有框。
+- `overwrite_derived` 仅覆盖未锁定的派生框。
+- `overwrite` 覆盖所有未锁定的同轨迹框，包括人工关键帧和导入样本框。调用前应确认覆盖范围，操作后这些框将变为派生框。
+
+`POST /api/v1/tasks/{task_id}/cross-frame-jobs/{job_id}/retry-failed` 沿用原任务的冲突策略。区间插值不使用此参数。
+
 ## 候选预测、历史与图片金字塔
 
 - **候选预测**：`GET /api/v1/tasks/:id/predictions`（需 `annotations:read`）返回经 `to_internal_shape` 转换的内部 schema（见[Schema 适配器陷阱](../../dev/troubleshooting/schema-adapter-pitfalls)）。

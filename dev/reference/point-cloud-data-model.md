@@ -123,7 +123,9 @@ pixel   = [u/w, v/w]                     // 左上原点；仅保留 w > 0 角�
 
 ## 跨帧传播与 3D 质量检查闭环
 
-- **跨帧传播**（`AsyncJob(kind="point_cloud_cross_frame")`）：仅支持 `box_3d`（`point_mask_3d` 跨帧点索引不可复用）。每目标任务独立事务，写入前重验权限、可编辑性与源版本；同 `track_id` 活跃框按 `skip_existing` 跳过；源中途修改则后续未执行帧标 `stale`。
+- **跨帧传播**（`AsyncJob(kind="point_cloud_cross_frame")`）：仅支持 `box_3d`（`point_mask_3d` 跨帧点索引不可复用）。每目标任务独立事务，写入前重验权限、可编辑性与源版本；源中途修改则后续未执行帧标 `stale`。
+  - 同 `track_id` 的活跃框默认跳过。`overwrite_derived` 只更新 `derived` 框，`overwrite` 也可更新 `keyframe` 和 `sample`。两种策略均跳过锁定框。
+  - 覆盖会原地更新 3D 几何，将时序角色设为 `derived`，保留目标框属性和关联的 2D 相机成员。逐框审计记录可用于追溯，当前不支持整批回滚。
 - **3D 质量检查**（独立于 2D Mask QC）：`app/services/point_cloud_quality/execution.py::execute_run` 经 `app/application/quality_execution.py` 绑定 `QualityJobLifecycle`（Celery `media` 队列、单 Run ID 参数不变）。
   - 流程：冻结规则配置 + 标注版本 + `SceneTrack` revisions + 点云哈希 → 确定性规则内核（框内点数、地面贴合、尺寸异常、轨迹跳变）→ `PointCloudQualityIssue`（`open`/`resolved`/`wont_fix`/`stale`，含稳定 dedupe key 与多实体 locator）。
   - 作用域：Project/Scene 级跑单框 + 跨帧轨迹规则；Task/Annotation 级仅跑单框规则（轨迹规则记 `track_rules:scope_incomplete`）。
