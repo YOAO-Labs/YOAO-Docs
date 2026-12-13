@@ -123,7 +123,8 @@ const stageText = (stagesList) => {
   return stagesList.map((s) => stageLabel[s] ?? s).join(" / ");
 };
 
-const formatKey = (k) => `\`${k}\``;
+const esc = (s) => String(s).replace(/\|/g, "\\|");
+const formatKey = (k) => (k.includes("`") ? `\`\` ${k} \`\`` : `\`${k}\``);
 const formatKeys = (keys) => keys.map(formatKey).join(" + ");
 
 const rowLine = (it) => {
@@ -132,7 +133,7 @@ const rowLine = (it) => {
   if (it.stages) appliesParts.push(stageText(it.stages));
   if (it.applies) appliesParts.push(it.applies);
   const applies = appliesParts.length > 0 ? appliesParts.join("；") : "—";
-  return `| ${keys} | ${it.desc} | ${applies} |`;
+  return `| ${esc(keys)} | ${esc(it.desc)} | ${esc(applies)} |`;
 };
 
 const table = (list) => {

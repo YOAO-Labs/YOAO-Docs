@@ -2,7 +2,7 @@
 audience: [project_admin, super_admin]
 type: explanation
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-14
 ---
 
 # 工具维度类别 / 属性
@@ -14,6 +14,7 @@ last_reviewed: 2026-12-01
 合法工具单位枚举：`bbox`、`region`（polygon + mask 打包）、`polyline`、`rotated_bbox`、`keypoint`、`lidar_box_3d`、`point_mask_3d`。
 
 - 每个启用单位独立持有类别与属性 schema；不同工具下同名类是两条独立记录（可同名不同色）。工作台切工具时调色板自动切换，当前类不存在则切至该工具首类。
+- **点云项目可选 2D 相机矢量工具**：`lidar` 项目除 3D 工具（`lidar_box_3d`、`point_mask_3d`）外，还可按需启用 `bbox`、`rotated_bbox`、`region`（仅限 2D 相机多边形矢量标注，不含相机光栅掩码）、`polyline` 与 `keypoint`，供多模态相机 2D 画布独立标注使用。
 - **交互式 AI 不是工具单位**：`ai_interactive` 已退役。SAM 智能点/框、Exemplar、Magic Box 产出按几何归入 `region`（多边形）或 `bbox`，开关由「项目设置 → 模型服务 → 交互式 AI 工具」（`ai_interactive_enabled`，默认开）统一控制。
 - **跨工具同名类协作**：
   - **继承颜色和英文别名**：在「项目设置 → 类别与属性」选择工具，点击类别行的「不继承」或当前来源。搜索并选择另一个工具的类别，再点击页面的「保存」。要恢复单独编辑，在选择器中点击「解除继承」后保存。类别仍独立导出。

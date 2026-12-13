@@ -30,6 +30,7 @@ export const rewrites = {
 };
 
 export const srcExclude = [
+  ".agents/**",
   "maintainers/**",
   "dev/examples/**",
   "README.md",

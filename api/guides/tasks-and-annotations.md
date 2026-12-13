@@ -2,7 +2,7 @@
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-07
+last_reviewed: 2026-12-14
 ---
 
 # 任务与标注
@@ -37,7 +37,11 @@ last_reviewed: 2026-12-07
 ## 领取、保存标注、送审与任务锁
 
 - **领取下一个**：`GET /api/v1/tasks/next?project_id=...&batch_id=...` 优先复用当前账号任务；进工作台后须显式持锁（`POST /tasks/:id/lock` 续锁，`DELETE /tasks/:id/lock` 释放，过期由后台回收，见[任务锁](../../dev/concepts/task-locking)与 [ADR 0005](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0005-task-lock-and-review-matrix.md)）。
-- **保存单条标注**：`POST /api/v1/tasks/:id/annotations`（返回 `201`），支持可选 `Idempotency-Key`（1–128 字符，同任务 / 账号 / 键 / 内容返回首次结果，换内容 `409 idempotency_conflict`）；每次写入重检账号、可见性、归属与可编辑状态。
+- **读取与保存标注**：
+  - `GET /api/v1/tasks/:id/annotations` 与 `/annotations/page`：支持可选 `video_segment_id`、`sensor_role`（`^camera_.+`，按单路相机筛选 2D 标注）与 `include_camera_members`（默认 `false`，置 `true` 时一并返回关联 3D 轨迹的相机 2D 成员）。
+  - `POST /api/v1/tasks/:id/annotations`（返回 `201`）：支持可选 `Idempotency-Key`（1–128 字符，同任务 / 账号 / 键 / 内容返回首次结果，换内容 `409 idempotency_conflict`），以及场景时序与多模态字段 `temporal_scope`（`frame|track`）、`track_id`、`sensor_role`（`camera_*`，支持 6 类 2D 矢量几何）、`sensor_visibility`（`visible|occluded|truncated|unknown`）与 `scene_track_id`；每次写入重检账号、可见性、归属与可编辑状态。
+  - `PATCH /api/v1/tasks/:id/annotations/:annotation_id`：除几何、类别、属性与显隐/锁定外，相机 2D 标注支持更新 `sensor_visibility` 及 `confirm_calibration: true`（在标定修订更新后确认对齐当前标定）。
+  - `POST /api/v1/tasks/:id/annotations/:annotation_id/link-track`（`annotations:write`）：提交 `{target_scene_track_id, expected_version, expected_track_revision?}`，通过乐观锁 CAS 将独立相机 2D 标注关联至同任务可见的 3D `SceneTrack`，或传 `target_scene_track_id: null` 解绑为独立 2D 标注。
 - **送审**：`POST /api/v1/tasks/:id/submit` 送审并释放当前锁（短暂等待同批原件读取结束，冲突返回 `409`）。
 - **选中框二次推理**：`POST /api/v1/tasks/:id/annotations/:annotation_id/secondary-inference` 仅项目管理者或具 `annotation.write` 的标注员可用（`annotations:write`，审核员 `403`）。按 canonical 原件裁 ROI（≥32px，一层子标注深度，保护人工属性），临时裁剪登记为 `secondary_inference`，不创建 Prediction / AsyncJob；期间源图或父标注变化返回 `409`。
 
@@ -122,15 +126,17 @@ GET /api/v1/feedbacks/:root_id/thread?limit=50
 - **3D 轨迹拆分与合并**（仅改 `track_id` 与版本，单次 ≤5,000 成员，超限 `422 track_member_limit_exceeded`）：
   `GET /tasks/:id/track-operations/candidates?track_id=...` → `POST /tasks/:id/track-operations/preview`（返回 `snapshot_token`）→ `POST /tasks/:id/track-operations`（`split` 按 `split_after_frame`，`merge` 要求同类且活跃帧不重叠；快照过期 `409 track_snapshot_stale`）。
 
-### 3D 跨帧批量传播
+### 跨帧延续、插值与批量传播
 
-`POST /api/v1/tasks/{task_id}/cross-frame-jobs` 创建传播任务。请求字段 `conflict_policy` 控制目标帧已有同轨迹框时的行为。
+`POST /api/v1/tasks/{task_id}/annotations/{annotation_id}/propagate`、`.../annotations/propagate-batch`、`.../annotations/interpolate-range` 以及异步传播作业 `POST /api/v1/tasks/{task_id}/cross-frame-jobs`（3D 点云为 `point_cloud_cross_frame`，2D 图像场景为 `scene_cross_frame`）均支持多模态传感器作用域参数：
 
-- `skip_existing`（默认）跳过已有框。
-- `overwrite_derived` 仅覆盖未锁定的派生框。
-- `overwrite` 覆盖所有未锁定的同轨迹框，包括人工关键帧和导入样本框。调用前应确认覆盖范围，操作后这些框将变为派生框。
+- `sensor_scope`：`primary`（默认，仅主传感器 3D `box_3d` 或图像场景主图）、`camera`（仅指定 `sensor_role` 的相机 2D 标注）或 `all`（同时处理 3D 与已固化的相机 2D 标注；`sensor_scope="primary"` 时禁止传 `sensor_role`）。
+- `conflict_policy`（仅 `cross-frame-jobs`）：
+  - `skip_existing`（默认）跳过已有同轨迹标注。
+  - `overwrite_derived` 仅覆盖未锁定的派生标注，保护关键帧与导入样本。
+  - `overwrite` 覆盖所有未锁定的同轨迹标注（含人工关键帧和导入样本），覆盖后转为 `derived`。
 
-`POST /api/v1/tasks/{task_id}/cross-frame-jobs/{job_id}/retry-failed` 沿用原任务的冲突策略。区间插值不使用此参数。
+`POST /api/v1/tasks/{task_id}/cross-frame-jobs/{job_id}/retry-failed` 沿用原任务的 `conflict_policy`、`sensor_scope` 与 `sensor_role`。区间插值始终跳过已有帧，支持 `box_3d`、`bbox`、`rotated_bbox` 与 `keypoint`（多边形返 `422`）。
 
 ## 候选预测、历史与图片金字塔
 
@@ -144,7 +150,7 @@ GET /api/v1/feedbacks/:root_id/thread?limit=50
 ### 历史、导出预检与图片金字塔
 
 - **历史与导出预检**：`GET /tasks/:id/{history,comments}` 与 `GET /annotations/{annotation_id}/history` 均按实际任务权限鉴权；Mask 格式导出预检 `POST /projects/{project_id}/mask-formats/exports:preflight` 需 `export.annotations`；点云质量派发失败 `503` 保留 `run_id` 与 `async_job_id`。
-- **图片金字塔**：`GET /tasks/{id}/image-pyramid`、`POST .../asset-urls`（批签 ≤128 项去重）与 `POST .../retry` 沿用 `annotations:read` 与当前 Task 可见性；原件须已登记 `DatasetAsset` 或 `TaskOriginal`（拒原地引用），每次尝试固定独立输出位置并在签名前完整核验 manifest / tile，旧无归属 ready 代须显式重试。详见[派生资产合同](../../dev/concepts/image-pyramid-assets)。
+- **图片金字塔与点云分块 LOD**：`GET /tasks/{id}/image-pyramid`、`POST .../asset-urls`（批签 ≤128 项去重）与 `POST .../retry` 沿用 `annotations:read` 与当前 Task 可见性；原件须已登记 `DatasetAsset` 或 `TaskOriginal`（拒原地引用），每次尝试固定独立输出位置并在签名前完整核验 manifest / tile，旧无归属 ready 代须显式重试（详见[派生资产合同](../../dev/concepts/image-pyramid-assets)）。当服务端配置只读挂载 `POINT_CLOUD_LOD_DIR` 且已发布对应原件的不可变八叉树包时，`GET /tasks/{id}/point-cloud/manifest` 额外返回 `point_cloud_lod_url`，由 `GET /tasks/{id}/point-cloud/lod` 与 `/lod/chunks/{chunk_sha256}`（需 `tasks:read` 与原件身份核验）按 HTTP Range 流式下发 `aap-pointcloud-lod/v1` 节点块。
 
 ## 相关
 

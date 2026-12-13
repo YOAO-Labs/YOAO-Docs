@@ -3,7 +3,7 @@ title: Scene 与帧索引
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-12-12
+last_reviewed: 2026-12-14
 ---
 
 # Scene + frame_index（跨 task 帧序列地基）
@@ -19,7 +19,7 @@ last_reviewed: 2026-12-12
 
 ## API 契约
 
-- **`GET /api/v1/tasks/{task_id}/scene-timeline`**：通过 `yoao_labeling_v1.scene_read_query` 的 `timeline_annotation_summaries` 返回单窗最多 200 帧摘要（含全量活跃标注的逐帧 `class_counts`，覆盖已成轨与单帧标注）及轨迹首末/关键帧区间，驱动 3D 与图片场景的 `PlaybackTimeline` 总览、类别与轨迹分轨。
+- **`GET /api/v1/tasks/{task_id}/scene-timeline`**：通过 `yoao_labeling_v1.scene_read_query` 的 `timeline_annotation_summaries` 返回单窗最多 200 帧摘要（含全量活跃标注的逐帧 `class_counts` 及多模态逐相机 2D 计数 `camera_annotation_counts`，覆盖已成轨与单帧标注）及轨迹首末/关键帧区间（含 `owner_sensor_role`），驱动 3D、相机 2D 与图片场景的 `PlaybackTimeline` 总览、类别、相机 2D 密度与轨迹分轨。
 - **`GET /api/v1/tasks/{task_id}/neighbors?k=1..20`**：返回 `scene_id`/`scene_name`/`frame_index`/`scene_total_frames` 与按距当前帧由近到远排序的 `prev[]`/`next[]`（无 `scene_id` 返空数组；`scene_id` 非空但 `frame_index` 为 NULL 返 `409`）。
 - **`GET/PATCH /api/v1/scenes[/{id}]`**：支持列表/单条读取及 `name`/`source_format`/`source_metadata` 部分更新（同名冲突返 `409`）。
 - **`POST /api/v1/datasets/{id}/scenes/backfill?mode=auto&dry_run=false`**：执行 `scene_inference`（`single` / `per_subdirectory` / `auto`）。
@@ -43,7 +43,7 @@ PYTHONPATH=. uv run python scripts/backfill_scenes.py --all-missing --dry-run
 
 ## 运动补偿、跨帧交互与分包调度
 
-- **运动补偿与插值（`services/ego_transform.py`，Euler XYZ 与 Three.js 一致）**：`propagate`/`propagate-batch` 双帧均有 pose 时经 `ego_to_world → world_to_ego` 补偿静止框；`interpolate-range` 世界系线性插值中心/尺寸 + `slerp` 朝向生成 `source="interpolated"` / `temporal_role="derived"`；前端 `stages/three-d/geometry/egoAlign.ts` 经 `inv(T_cur) @ T_nbr` 对齐邻帧参考框。`point_mask_3d` 不支持跨帧。
+- **运动补偿与插值（`services/ego_transform.py`，Euler XYZ 与 Three.js 一致）**：`propagate`/`propagate-batch`、`interpolate-range` 与 `cross-frame-jobs` 均支持多模态 `sensor_scope`（`primary` / `camera` / `all`）与 `sensor_role`；3D `box_3d` 在双帧均有 pose 时经 `ego_to_world → world_to_ego` 补偿静止框，区间插值在世界系线性插值中心/尺寸 + `slerp` 朝向（2D 支持 `bbox` 线性、`rotated_bbox` 最短弧角与 `keypoint` 逐槽线性）生成 `source="interpolated"` / `temporal_role="derived"`；前端 `stages/three-d/geometry/egoAlign.ts` 经 `inv(T_cur) @ T_nbr` 对齐邻帧参考框。`point_mask_3d`、`polyline` 与 `raster_mask` 不支持跨帧。
 - **前端消费**：`useFrameNeighbors` + `useNeighborAnnotations` 渲染只读邻帧框（3D 经 `egoAlign` 对齐，2D 图片场景经 Konva 非监听幽灵图层渲染）；3D 与 2D 图片场景统一用 `Shift+←/→` 跨帧延续、`Alt+方向键` / `Alt+Shift+方向键` 细/粗微调。
 - **连续派题与按 Scene 分包**：`Project.prefer_same_scene_continuation` 在 `scene_continuation_window_min`（默认 30m）内优先派同 scene 更大 `frame_index` 首个可分配任务；`BatchService.split(strategy="by_scene")` 按 5000 条分块查询 `resolve_task_scene_frames` 分组建批并写 `sequence_order = frame_index`。
 

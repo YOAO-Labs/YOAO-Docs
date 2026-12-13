@@ -9,6 +9,7 @@ const __here = dirname(fileURLToPath(import.meta.url));
 const DOCS_ROOT = join(__here, "..");
 
 const SKIP_ROOTS = new Set([
+  ".agents",
   ".vitepress",
   "_sources",
   "changelog",

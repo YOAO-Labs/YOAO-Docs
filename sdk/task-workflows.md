@@ -3,7 +3,7 @@ title: 任务上下文、租约与几何工作流
 audience: [dev]
 type: how-to
 status: beta
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-14
 ---
 
 # 任务上下文、租约与几何工作流
@@ -20,9 +20,9 @@ last_reviewed: 2026-12-01
 
 ## 上下文读取、金字塔与跨帧作业
 
-- **标注与预测**：`annotations_page` `limit` 1–1000，协作视频须传 `video_segment_id`；邻帧 UUID 仅作导航不授予权限。预测过滤/排序后仍须按持久化原始 `shape_index` 采纳/驳回（API key 需 `annotations:read`，跨任务返 `404`）。
+- **标注与预测**：`annotations.list` 与 `task_context.annotations_page`（`limit` 1–1000，协作视频须传 `video_segment_id`）支持按 `sensor_role`（`camera_*`）筛选单路相机 2D 标注或传 `include_camera_members=True` 一并返回 3D 关联相机成员；`annotations.create` 支持传入 `sensor_role`、`sensor_visibility`、`scene_track_id` 与 `temporal_scope`，`annotations.update` 支持 `sensor_visibility`、`confirm_calibration` 与 `if_match`，`annotations.link_track` 基于 `expected_version` 与 `expected_track_revision` CAS 原地关联/解绑相机 2D 标注与 3D `SceneTrack`。邻帧 UUID 仅作导航不授予权限。预测过滤/排序后仍须按持久化原始 `shape_index` 采纳/驳回（API key 需 `annotations:read`，跨任务返 `404`）。
 - **图像金字塔**：`manifest` GET **有副作用**（可能使过期 generation 失效并触发自动构建队列）；`asset_urls` 每次最多 128 项；`retry` 返 202 中的 Celery ID **不是** AsyncJob ID，不能传 `jobs.wait`。
-- **跨帧作业**：最多 100 帧、500 个唯一 `box_3d` 来源，相同活动请求走服务端 singleflight（无调用方幂等键）；`list`/`retry_failed` 仅当前用户作业。
+- **跨帧作业**：最多 100 帧、500 个唯一来源标注，支持 `conflict_policy`（`skip_existing` / `overwrite_derived` / `overwrite`）及多模态 `sensor_scope`（`primary` / `camera` / `all`）与 `sensor_role`（`annotation_operations.{propagate,propagate_batch,interpolate_range}` 同构支持）；相同活动请求走服务端 singleflight（无调用方幂等键）；`list`/`retry_failed` 仅当前用户作业。
 
 ## 显式任务租约
 
@@ -30,7 +30,7 @@ last_reviewed: 2026-12-01
 
 ## 点云相机成员与标定
 
-- `camera_members` 的 `SceneTrack` 须与路径任务属同一实际 scene；创建绑定源 `box_3d`、`track revision` 与标定 revision/digest（无源 annotation version 字段）；软停用会同时递增 `member version` 与 `track revision`。
+- 相机 2D 标注统一经 `annotations` 命名空间读写全部 6 类 2D 矢量几何、独立相机轨迹（`SceneTrackDetail.owner_sensor_role`）与 3D 关联（`annotations.link_track`）；兼容命名空间 `point_cloud.camera_members` 仍保留用于已标定 3D `SceneTrack` 附属 `bbox` 成员的读写（其 `SceneTrack` 须与路径任务属同一实际 scene，软停用同时递增 `member version` 与 `track revision`）。
 - **标定修改**：需项目管理权；**同一 DatasetItem 被多项目共用时仅 `super_admin` 可改**。矩阵按行展开：`extrinsic` 16 项、`intrinsic` 9 项、可选 `rect` 16 项（须有限数值）；提交原 expected revision/digest（`409` 重读不自动重发）。
 
 ## Scene Track 命令与标注变换

@@ -2,7 +2,7 @@
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-10-23
+last_reviewed: 2026-12-14
 ---
 
 # 标注模块
@@ -39,7 +39,8 @@ last_reviewed: 2026-10-23
 | `annotation_type` / `tool_unit_id` | 几何类型与工具单位（见下方） |
 | `class_name` / `geometry` / `confidence` | 类别名、JSONB 几何体与置信度 |
 | `parent_prediction_id` / `parent_annotation_id` | AI 来源软引用；单层父子框归属（须同 task、父框顶层且活跃；删除父框级联软删子框；前端 Alt 拖父框联动平移子框） |
-| `track_id` / `scene_track_id` / `temporal_role` | 跨帧链键 `trk_<uuid.hex>`；3D Scene Track 外键；时间角色 `keyframe`/`derived`/`sample` |
+| `track_id` / `scene_track_id` / `temporal_role` | 跨帧链键 `trk_<uuid.hex>`；Scene Track 外键（`scene_tracks.owner_sensor_role` 区分主传感器与 `camera_*` 独立 2D 轨迹）；时间角色 `keyframe`/`derived`/`sample` |
+| `sensor_role` / `sensor_dataset_item_id` / `sensor_visibility` / `calibration_{revision,digest}` | 多模态相机 2D 上下文（前三项同空或同非空；标定修订与摘要在已标定相机成对非空、未标定相机成对为空；支持 6 类 2D 矢量几何与四列唯一索引 `(task_id, scene_track_id, sensor_role, annotation_type)`，见 [ADR-0210](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0210-multimodal-2d-camera-annotation-model.md)） |
 | `attributes` / `attributes_meta` | JSONB 属性与最小 sidecar 溯源（仅记 `origin=ai` 键及 `model_ref`；人工改值或删键时由 `_sync_attributes_meta` 清除，防残留） |
 | `is_active` / `was_cancelled` / `version` | 软删除标志（有效标注须 `is_active=True AND was_cancelled=False`）与乐观锁版本号 |
 
@@ -71,7 +72,7 @@ last_reviewed: 2026-10-23
 ## 写入路径、幂等收据与并发控制
 
 - **手工创建（`POST /tasks/{id}/annotations`）**：经 `AnnotationCreatePort` / `application/annotation_create.py`；可选 `Idempotency-Key`（trim 后 1–128 字符）按 `actor + task + key` 与 canonical JSON 摘要重放冻结 `AnnotationOut`（同键异摘要返 `409` 及原 `operation_id`）。首次创建顺序：写标注与任务统计 → `TaskLockService.heartbeat()` → 冻结收据 → `annotation.create` 审计 → commit。
-- **更新与乐观锁（`PATCH`）**：仅改 `geometry`/`class_name`/`confidence`/`attributes`，递增 `version` 并回传 `ETag: W/"{version}"`；携带 `If-Match` 冲突返 `409 version_mismatch`（`task lock` 管「谁能编辑」，`version` 管「防旧数据覆盖」）。
+- **更新、轨迹关联与乐观锁（`PATCH` / `POST .../link-track`）**：`PATCH` 修改 `geometry`/`class_name`/`confidence`/`attributes`/`is_locked`/`is_hidden`/`sensor_visibility`（及 `confirm_calibration`），递增 `version` 并回传 `ETag: W/"{version}"`；携带 `If-Match` 冲突返 `409 version_mismatch`（`task lock` 管「谁能编辑」，`version` 管「防旧数据覆盖」）。`POST /tasks/{id}/annotations/{aid}/link-track` 基于 `expected_version` 与 `expected_track_revision` CAS 将独立相机 2D 标注关联或解绑至 3D `SceneTrack`（无需跨表搬迁）。
 - **删除（`DELETE`）**：软删 `is_active = False`（父框级联子框）→ 重算任务统计 → 锁续期 → `ANNOTATION_DELETE` 审计。
 - **视频轨迹转独立框（`POST .../video/convert-to-bboxes`）**：支持 `copy`/`split`、`frame`/`track`（`keyframes`/`all_frames`，`outside` 阻断插值），单次上限 `5000` 框。
 - **Polygon/Mask 切割与 30 天受限恢复**：由 `annotation_slice_contracts` 与 `application/mask_annotation_slices.py` 编排，账本仅存版本与摘要引用（不复制 RLE 正文）。
@@ -83,8 +84,8 @@ last_reviewed: 2026-10-23
 核心纯几何位于 `apps/api/app/services/ego_transform.py`（`compensate_psr`、`interpolate_psr`，euler 约定与 Three.js 锁步），经 `AnnotationCrossFramePort` / `application/annotation_cross_frame.py` 执行：
 
 - **身份对齐**：3D 标注同时关联 `track_id` 与 `scene_track_id`（见[Scene Track 与轨迹生命周期](./scene-track-lifecycle)）；紧凑视频轨迹由 `prepare_compact_track_identity()` 将列 `track_id` 与 `geometry.track_id` 镜像对齐（`PATCH` 禁止改 `track_id`；迁移 `0118` 建偏索引 `ix_annotations_project_track_active`）。
-- **单条 / 批量延续**：`POST .../propagate-to-task` 与 `.../propagate-batch`（单事务全成功/全回滚）；源与目标均有 ego pose 时用 `compensate_psr` 做运动补偿，缺 pose 退化为原样复制，响应带 `motion_compensated`。
-- **区间插值（`POST .../interpolate-range`）**：按 `track_id` 两端关键帧在世界系线性内插中心/尺寸 + slerp 朝向（缺 pose 走 ego 系），产物标 `source="interpolated"`、`temporal_role="derived"`，幂等跳过已有同 `track_id` 帧。`point_mask_3d` 不支持跨帧。
+- **单条 / 批量延续**：`POST .../propagate`（或 `.../propagate-to-task`）与 `.../propagate-batch`（单事务全成功/全回滚，支持 `sensor_scope: "primary" | "camera" | "all"` 与 `sensor_role`）；3D `box_3d` 在源与目标均有 ego pose 时用 `compensate_psr` 做运动补偿，缺 pose 退化为原样复制，响应带 `motion_compensated`。
+- **区间插值（`POST .../interpolate-range`）**：同样支持 `sensor_scope` 与 `sensor_role`；3D 按 `track_id` 两端关键帧在世界系线性内插中心/尺寸 + slerp 朝向（缺 pose 走 ego 系），2D 支持 `bbox` 线性、`rotated_bbox` 最短弧角与 `keypoint` 两端可见槽线性（多边形返 `422`），产物标 `source="interpolated"`、`temporal_role="derived"`，幂等跳过已有同 `track_id` 帧。`point_mask_3d`、`polyline` 与 `raster_mask` 不支持跨帧。
 
 ## 预测采纳
 
@@ -96,7 +97,7 @@ last_reviewed: 2026-10-23
 
 ## Task / Batch 回写、审计与历史鉴权
 
-- **`_update_task_stats()`**：重算有效标注数、`is_labeled`，并在首次写入（`count > 0`：`pending → in_progress`）或删空（`count == 0`：`in_progress → pending`）时触发 `BatchService.check_auto_transitions()` 与 `recalculate_counters()`。
+- **`_update_task_stats()`**：重算有效标注数（纳入主传感器标注、单帧独立相机 2D 标注及归属相机独立 2D 轨迹的标注，不重复计入挂靠在 3D `SceneTrack` 下的附属相机 2D 成员）、`is_labeled`，并在首次写入（`count > 0`：`pending → in_progress`）或删空（`count == 0`：`in_progress → pending`）时触发 `BatchService.check_auto_transitions()` 与 `recalculate_counters()`。
 - **审计与历史**：写入伴随 `TaskLockService.heartbeat()` 与 `ANNOTATION_{CREATE,UPDATE,DELETE,ATTRIBUTE_CHANGE}`（审核态编辑记 `TASK_REVIEWER_EDIT`）。`GET /annotations/{id}/history` 与 `/tasks/{id}/history` 均依据底层任务当前项目/批次/分派可见性鉴权（含软删标注）。
 - **常见澄清**：`AnnotationDraft` 尚未接入主链；前端 `sessionStorage["canvas_draft:*"]`（5 分钟 TTL）仅存讨论区评论涂鸦；图片「遮挡」通过 `style_occluded` 属性开关实现而非表列。
 

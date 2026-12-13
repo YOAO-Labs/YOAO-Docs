@@ -3,7 +3,7 @@ title: yoao CLI 参考
 audience: [dev]
 type: reference
 status: beta
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-14
 ---
 
 # yoao CLI 参考
@@ -63,7 +63,7 @@ yoao members list|add|preview-role|change-role|remove <project-id> ...
 ```text
 yoao tasks list --project <id> [--unbatched|--all-batches] ...
 yoao tasks submit|withdraw|reopen|accept-rejection|skip|review-claim|review-approve|review-reject <task-id> ...
-yoao annotations list <task-id> [--video-segment-id <id>]
+yoao annotations list <task-id> [--video-segment-id <id>] [--sensor-role <camera_*>] [--include-camera-members]
 yoao annotations bulk-update --id <id>... [--class-name|--attributes-json|--z-order|--locked|--hidden]
 yoao annotations import <project-id> <原生 JSON> [--dry-run] [--overwrite] [--yes]
 ```

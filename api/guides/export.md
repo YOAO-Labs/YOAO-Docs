@@ -2,7 +2,7 @@
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-14
 ---
 
 # 导出
@@ -39,7 +39,7 @@ POST /api/v1/projects/{project_id}[/batches/{batch_id}]/exports/lidar:preflight
 ## 图片与点云独立媒体交付
 
 - **图片交付**：入队冻结来源 Dataset 集合、Task 顺序、标注/预测与原件身份（准入竞争 `409 image_export_inputs_busy`，测试源关闭 `409 fixture_run_closed`）。原地引用原图核验 SHA-256 后嵌入包内 `images/<ds>/<item>/<task>/<file>`（`storage_mode="embedded"`，见[完整原图缓存接入](verified-content.md#完整原图缓存的接入状态)与[已登记目录引用](verified-content.md#已登记目录引用)）；托管原件生成独立交付副本（168h 截止、3600s 租约）。硬上限：**20,000 Task**（DM 选中 200）、托管单件 256 MiB / 引用 64 MiB & 3200 万像素、总计 20 GiB、冻结 JSON 256 MiB、标注/预测各 100,000 行、可移植 RLE 400 万游程 / Indexed PNG 每图 255 实例。
-- **点云交付（`kitti` / `pointmask` / `coco-multicamera` / `nuscenes`）**：入队冻结输入，仅项目/批次支持（selected-task 不支持）。`kitti` 固定输出 KITTI camera 坐标（不消费 `axis_frame`）；`coco-multicamera` 仅导出人工 2D 框（上限 20,000 图 / 100,000 框 / 20 GiB）；`nuscenes` 仅接受完整 ego/ISO Scene（上限 1,000 帧 / 30,000 3D 框 / 4 GiB PCD / 21,000 媒体 / 24 GiB）。相对下载 URL 需传 `--base-url https://平台地址`。
+- **点云交付（`kitti` / `pointmask` / `coco-multicamera` / `nuscenes`）**：入队冻结输入，仅项目/批次支持（selected-task 不支持）。`kitti` 固定输出 KITTI camera 坐标（不消费 `axis_frame`）；`coco-multicamera`（契约 `multicamera-coco-v2`）导出全部已保存或插值生成的相机 2D 矢量标注（覆盖 6 类 2D 几何、3D 关联与独立相机对象及未标定相机，上限 20,000 图 / 100,000 条标注 / 20 GiB）；`nuscenes` 仅接受完整 ego/ISO Scene（上限 1,000 帧 / 30,000 3D 框 / 4 GiB PCD / 21,000 媒体 / 24 GiB）。相对下载 URL 需传 `--base-url https://平台地址`。
 
 ## 视频独立媒体交付
 

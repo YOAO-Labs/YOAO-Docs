@@ -3,7 +3,7 @@ title: 点云（LiDAR）导出格式
 audience: [dev, ml_engineer]
 type: reference
 status: stable
-last_reviewed: 2026-10-19
+last_reviewed: 2026-12-14
 ---
 
 # 点云（LiDAR）导出格式
@@ -12,8 +12,8 @@ LiDAR 项目支持五种纯序列化导出目标，其中 `nuscenes` 仅接受�
 
 | 目标               | 用途                           | 坐标系                       |
 | ------------------ | ------------------------------ | ---------------------------- |
-| `native_json`      | 平台原生无损 JSON（含相机成员与标定修订） | API `axis_frame` 参数指定    |
-| `coco-multicamera` | 人工相机 2D 框 COCO 数据集     | 图像像素坐标系               |
+| `native_json`      | 平台原生无损 JSON（含 3D/2D 多模态成员、独立相机轨迹与标定修订） | API `axis_frame` 参数指定    |
+| `coco-multicamera` | 多相机持久化 2D 矢量 COCO 数据集（`multicamera-coco-v2`） | 图像像素坐标系               |
 | `kitti`            | KITTI 3D 检测标签              | 所选 KITTI 相机坐标系        |
 | `nuscenes`         | nuScenes 关键帧 13 张关系表    | 全局 nuScenes 坐标系         |
 | `pointmask`        | 逐点语义分割标签               | 点云点索引顺序               |
@@ -48,10 +48,10 @@ LiDAR 项目支持五种纯序列化导出目标，其中 `nuscenes` 仅接受�
 
 ## 多相机 COCO 格式（`coco-multicamera`）
 
-仅导出有效人工相机 2D 框（绝不从 3D 派生缺失 2D 标签；无框关联图留作负样本），输出 `annotations.json`、`media_manifest.json`、`fetch_media.py`、`export_report.json`、`README.md`。
+契约标识为 `aap.contract = "multicamera-coco-v2"`（`info.version = "2"`），导出已保存或跨帧插值生成的全部 6 类相机 2D 矢量标注（`bbox`、`polygon` / `multi_polygon` 输出像素 `segmentation`、`keypoint` 输出 `keypoints` + `num_keypoints`、`rotated_bbox` 与 `polyline` 输出紧致 `bbox` 及扩展几何并附 `yoao_geometry_type`），覆盖 3D 关联相机成员与相机独立 2D 对象/轨迹（绝不从 3D 实时投影派生缺失 2D 标签；无 2D 标注的关联相机图留作负样本），输出 `annotations.json`、`media_manifest.json`、`fetch_media.py`、`export_report.json`、`README.md`。
 
-- **路径与溯源**：`file_name = images/{sensor_role}/{task_uuid}/{source_basename}`；整数 ID 确定性派生并做 JS 安全整数冲突检测；标定变更后保留 2D 真值并标 `relation_status=stale`。`fetch_media.py` 拒不安全/重复路径，校验 SHA-256 后原子落盘。
-- **预检与配额**：须满足任务非空、每任务至少一相机、角色唯一绑定、尺寸合法且“人工 2D → 有效 3D → SceneTrack”闭环。上限：**20,000 图像、100,000 人工框、20 GiB 总媒体、256 MiB 单图**。
+- **路径、标定状态与溯源**：`file_name = images/{sensor_role}/{task_uuid}/{source_basename}`；整数 ID 确定性派生并做 JS 安全整数冲突检测。未标定相机的 2D 标注标记 `relation_status="uncalibrated"`（`calibration_stale=null`）；已标定相机按标定摘要比对标记 `relation_status="current"` 或 `"stale"` 并保留独立 2D 真值；`scene_track_id` 与 `track_id` 在单帧独立 2D 对象上可为 `null`。`fetch_media.py` 拒不安全/重复路径，校验 SHA-256 后原子落盘。
+- **预检与配额**：须满足任务非空、每任务至少一相机、角色唯一绑定、尺寸与 2D 几何合法、类别存在于项目工具绑定，且已关联 `scene_track_id` 的记录身份闭合（KITTI 导出侧在读取 3D 关联成员时显式筛选 `annotation_type="bbox"`）。上限：**20,000 图像、100,000 条相机 2D 标注、20 GiB 总媒体、256 MiB 单图**。
 
 <span id="nuscenes-json" aria-hidden="true"></span>
 

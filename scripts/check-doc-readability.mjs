@@ -13,6 +13,7 @@ const PAGE_LINE_LIMITS = [
 ];
 
 const SKIP_ROOTS = new Set([
+  ".agents",
   ".vitepress",
   "_sources",
   "changelog",
