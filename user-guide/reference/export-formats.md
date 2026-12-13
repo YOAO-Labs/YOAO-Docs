@@ -2,7 +2,7 @@
 audience: [project_admin, super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-14
 ---
 
 # Mask 标注导入与数据导出格式
@@ -45,8 +45,8 @@ last_reviewed: 2026-12-01
 | 视频轨迹     | 原生 JSON          | `native_json`                 | 保存受支持的视频轨迹形状和项目配置                                        |
 | 视频轨迹     | MOT 16/17/20       | `mot`                         | 多目标跟踪评测（trackeval）                                               |
 | 视频轨迹     | KITTI Tracking     | `kitti`                       | KITTI 跟踪工具链                                                          |
-| **点云**     | 原生 JSON          | `native_json`                 | 点云跨实例迁移 / 备份（保留 3D 几何）                                     |
-| 点云         | Multi-camera COCO  | `coco-multicamera`            | 把全部相机的持久化人工 2D 框合并为 COCO 训练集                            |
+| **点云**     | 原生 JSON          | `native_json`                 | 点云跨实例迁移 / 备份（无损保留 3D 几何与相机 2D 多模态标注）             |
+| 点云         | Multi-camera COCO  | `coco-multicamera`            | 把全部相机的持久化 2D 矢量标注合并为 COCO 训练集（v2 契约）               |
 | 点云         | KITTI 3D           | `kitti`                       | KITTI 3D 检测训练前处理（KITTI camera 坐标）                              |
 | 点云         | nuScenes           | `nuscenes`                    | 官方 devkit 可加载的完整 Scene 关键帧表集                                 |
 | 点云         | Point Mask         | `pointmask`                   | 逐点语义分割训练前处理                                                    |
@@ -91,11 +91,11 @@ COCO 导入接受 polygon、uncompressed RLE 和 compressed RLE。Label Studio �
 
 ## 点云 Multi-camera COCO
 
-`coco-multicamera` 把导出范围内全部相机 role 合并为一个标准 COCO Instances `annotations.json`。它只读取已经在相机视图中保存的人工 bbox，不会拿 3D 投影框补齐缺失标注；每个已关联相机图都会进入 `images[]`，因此没有人工框的图仍是明确的负样本。
+`coco-multicamera`（契约 `multicamera-coco-v2`）把导出范围内全部相机 role 合并为一个标准 COCO `annotations.json`。它读取已在相机 2D 画布保存或跨帧插值生成的全部 6 类 2D 矢量标注（`bbox`、`polygon` / `multi_polygon` 写入 `segmentation`、`keypoint` 写入 `keypoints` + `num_keypoints`、`rotated_bbox` 与 `polyline` 附带扩展几何并标注 `yoao_geometry_type`），同时覆盖 3D 关联相机成员与相机独立 2D 对象/轨迹，绝不拿未固化的 3D 实时投影补齐缺失标注；每张已关联相机图（含未标定相机）都会进入 `images[]`，因此没有 2D 标注的图仍是明确的负样本。
 
-图像路径固定为 `images/{sensor_role}/{task_uuid}/{原文件名}`。COCO 标准字段之外还会保留任务、DatasetItem、相机 role、Scene、帧、SceneTrack、track、可见性和标定关系；普通 COCO 工具可忽略这些扩展字段。如果人工框保存后标定发生变化，框仍按独立 2D 真值导出，并以 `relation_status=stale` 和报告计数提示关系已过期。
+图像路径固定为 `images/{sensor_role}/{task_uuid}/{原文件名}`。COCO 标准字段之外还会保留任务、DatasetItem、相机 role、Scene、帧、可空 `scene_track_id` / `track_id`、可见性和标定关系；普通 COCO 工具可忽略这些扩展字段。未标定相机上的标注以 `relation_status=uncalibrated` 导出；已标定相机若在保存后标定发生变化，仍按独立 2D 真值导出，并以 `relation_status=stale` 和报告计数提示关系已过期。
 
-ZIP 同时包含 `media_manifest.json`、`fetch_media.py`、`export_report.json` 和 README。运行回源脚本后，图片会按 `file_name` 物化；脚本会校验路径、文件大小和 SHA-256，先下载到临时文件，校验成功后再原子替换。预检会阻止空范围、缺相机 link、同图重复绑定多个 role、坏尺寸、坏 bbox、未知类别、2D/3D/SceneTrack 身份不闭合和对象大小漂移。单次上限为 20,000 张相机图、100,000 个人工框、20 GiB 媒体总量及单图 256 MiB。
+ZIP 同时包含 `media_manifest.json`、`fetch_media.py`、`export_report.json` 和 README。运行回源脚本后，图片会按 `file_name` 物化；脚本会校验路径、文件大小和 SHA-256，先下载到临时文件，校验成功后再原子替换。预检会阻止空范围、缺相机 link、同图重复绑定多个 role、坏尺寸、非法 2D 几何、未知类别、关联轨迹身份不闭合和对象大小漂移。单次上限为 20,000 张相机图、100,000 条相机 2D 标注、20 GiB 媒体总量及单图 256 MiB。
 
 普通图片和视频目标会自动跳过当前类别定义中不存在的孤儿标注，并只导出当前 attribute schema 内的用户属性 key。Multi-camera COCO 为保证 2D/3D 身份合同完整，会在预检阶段拒绝未知类别，不会静默跳过。
 
@@ -357,7 +357,7 @@ names:
 
 - `schema_version` 必填。当前文档为 `2.0`，`format` 和 `exported_from.platform` 均为 `yoao`；历史 `1.x` 使用 `aap`，且保留历史缺省值。身份与版本不匹配或不支持的主版本会被拒绝，旧版 reader 不接受新的主版本。
 - 正式标注 `annotations[]` 与预测候选 `predictions[]` **分开两个数组**（不混 type 字段）；对应的标注导入和预测导入各自读取自己的数组。
-- 3D Scene 的 `scene_tracks[]` 保存稳定 `track_id`、Scene、轨迹级类别/属性、`presence_mode` 和存在区间；各 task 的 `annotations[]` 用同一 `track_id` 关联，并以 `temporal_role` 区分 `keyframe`、`derived` 与 `sample`。
+- 3D 与图像序列 Scene 的 `scene_tracks[]` 保存稳定 `track_id`、Scene、轨迹级类别/属性、可空 `owner_sensor_role`（`null` 表示 3D 或图像主轨迹，`camera_*` 表示归属单路相机的独立 2D 轨迹）、`presence_mode` 和存在区间；各 task 的 `annotations[]` 用同一 `track_id` 关联，以 `temporal_role` 区分 `keyframe`、`derived` 与 `sample`，并无损往返多模态相机字段（`sensor_role`、`sensor_visibility` 与成对可空的 `calibration_revision` / `calibration_digest`）。
 - 导出严格写满 null；导入 lenient 忽略未知字段、缺失按默认。
 - `task_match` 走 `display_id` 优先（全局唯一），`file_path` fallback；跨项目 `display_id` 不允许偷换项目。
 - `geometry` 使用平台**内部格式**（`bbox` / `polygon` / `multi_polygon` / `polyline` / `rotated_bbox` / `keypoint`），不嵌套 LabelStudio shape。预测导入端也接受可选 `shapes[]`，用于把多个 shape 合并到同一条 prediction；`video_bbox` / `video_track_bbox` 暂不导入。

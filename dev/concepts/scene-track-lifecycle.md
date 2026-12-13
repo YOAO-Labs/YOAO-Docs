@@ -2,14 +2,19 @@
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-12-13
+last_reviewed: 2026-12-14
 ---
 
 # Scene Track 与轨迹生命周期
 
 `SceneTrack` 是 3D 点云场景与 2D 图像序列场景中稳定的时序对象身份。它把“对象是谁、在哪些帧存在、哪些逐帧标注属于它、一次修轨怎样安全撤销”从 Annotation 临时聚合提升为显式领域模型。
 
-支持参与 `SceneTrack` 的几何类型集合为 6 类：`box_3d`、`bbox`、`rotated_bbox`、`polygon`、`multi_polygon` 与 `keypoint`（且 `sensor_role IS NULL`）。3D 相机投影 2D 框（`sensor_role IS NOT NULL`）继续随父 3D 框附着于同一 3D `SceneTrack`，不独立晋升；`polyline`、`raster_mask` 与 `point_mask_3d` 保持单帧语义。创建标注时可通过可选字段 `temporal_scope`（`"frame" | "track"`）与粘轨迹 `track_id` 显式声明单帧或轨迹写入。
+支持参与 `SceneTrack` 的几何类型集合为 6 类：`box_3d`、`bbox`、`rotated_bbox`、`polygon`、`multi_polygon` 与 `keypoint`；`polyline`、`raster_mask` 与 `point_mask_3d` 保持单帧语义。`public.scene_tracks.owner_sensor_role`（[ADR-0210](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0210-multimodal-2d-camera-annotation-model.md)）显式区分轨迹所有权：
+
+- `owner_sensor_role IS NULL`：主传感器轨迹（3D `box_3d` 或图像场景主图轨迹）；已固化或显式关联的 3D 附属相机 2D 成员（`sensor_role IS NOT NULL`）挂靠于对应 3D `SceneTrack`，不重复新建轨迹，并可通过 `POST /api/v1/tasks/{task_id}/annotations/{annotation_id}/link-track` 原地关联或解绑。
+- `owner_sensor_role = 'camera_*'`：归属单路相机的独立 2D `SceneTrack`（支持上述 5 类 2D 跨帧几何），与 3D 轨迹隔离统计、隔离合并候选且不参与 3D 点云投影残差质检。
+
+创建标注时可通过可选字段 `temporal_scope`（`"frame" | "track"`）、粘轨迹 `track_id`、`sensor_role` 与 `scene_track_id` 显式声明单帧、相机独立轨迹或 3D 关联成员写入。
 
 ## 为什么不能只用 `Annotation.track_id`
 
@@ -72,12 +77,12 @@ Track 同时记录存在模式：
 
 以下路径必须同时维护 Scene Track：人工创建/修改/删除、AI 采纳、传播、插值、跨帧任务、标注导入、拆分与合并。`scene_track_domain.py` 集中处理解析、绑定、区间扩展、revision 和诊断，业务路径不应自行拼接 Track 记录。
 
-- Scene 时间轴从存在区间判断 selected Track 是否出现；成员标记单独显示关键帧、派生帧和样本帧。
+- Scene 时间轴从存在区间判断 selected Track 是否出现，并在轨迹摘要中透出 `owner_sensor_role`；成员标记单独显示关键帧、派生帧和样本帧（轨迹详情 `members` 计数按 `member.sensor_role == track.owner_sensor_role` 统计主成员，避免把 3D 附属相机成员重复计入主帧数）。
 - Data Manager 使用 Track 类别和区间计算首尾帧、缺失帧与质量问题。
-- 原生 JSON 在顶层 `scene_tracks[]` 保存身份、`presence_mode`、轨迹属性和多段区间；逐 task Annotation 保存 `track_id` 与 `temporal_role`。
-- 质量规则可以引用 Track revision 与命令 locator，但不能绕过预览直接改真值。
+- 原生 JSON 在顶层 `scene_tracks[]` 保存身份、`owner_sensor_role`、`presence_mode`、轨迹属性和多段区间；逐 task Annotation 保存 `track_id`、`temporal_role` 与相机传感器上下文字段。
+- 质量规则可以引用 Track revision 与命令 locator，但不能绕过预览直接改真值（3D `point_cloud_quality` 仅扫描 `owner_sensor_role IS NULL` 的 3D 轨迹及其已标定 `bbox` 相机成员）。
 
-非场景单图与 compact video track 继续使用现有存储合同，不会被自动迁入 Scene Track。跨帧异步传播在 3D 点云项目产生 `point_cloud_cross_frame` 作业，在 2D 图像场景产生 `scene_cross_frame` 作业；区间插值支持 `box_3d`、`bbox`、`rotated_bbox`（最短弧角）与 `keypoint`（两端可见槽线性），`polygon` / `multi_polygon` 明确返回 `422`。
+非场景单图与 compact video track 继续使用现有存储合同，不会被自动迁入 Scene Track。跨帧异步传播在 3D 点云项目产生 `point_cloud_cross_frame` 作业（支持 `sensor_scope: "primary" | "camera" | "all"` 与 `sensor_role`），在 2D 图像场景产生 `scene_cross_frame` 作业；区间插值同样支持 `sensor_scope` / `sensor_role`，覆盖 `box_3d`、`bbox`、`rotated_bbox`（最短弧角）与 `keypoint`（两端可见槽线性），`polygon` / `multi_polygon` 明确返回 `422`。
 
 ## 代码入口
 

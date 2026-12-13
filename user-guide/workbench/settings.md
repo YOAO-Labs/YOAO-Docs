@@ -3,7 +3,7 @@ title: 工作台设置
 audience: [annotator, reviewer]
 type: reference
 status: stable
-last_reviewed: 2026-12-11
+last_reviewed: 2026-12-14
 ---
 
 # 工作台设置

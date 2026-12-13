@@ -9,6 +9,7 @@ const docsRoot = path.resolve(here, "..");
 const strict = process.argv.includes("--strict");
 
 const SKIP_ROOTS = new Set([
+  ".agents",
   ".vitepress",
   "_sources",
   "changelog",

@@ -3,7 +3,7 @@ title: 图片工作台栅格资源协调
 audience: [dev, ops]
 type: explanation
 status: stable
-last_reviewed: 2026-12-11
+last_reviewed: 2026-12-14
 ---
 
 # 图片工作台栅格资源协调

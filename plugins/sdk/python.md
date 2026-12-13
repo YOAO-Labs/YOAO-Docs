@@ -4,7 +4,7 @@ description: yoao-plugin-sdk 的模块架构、7 个可选 extra、安装方式�
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-14
 ---
 
 # Python SDK 参考（`yoao-plugin-sdk`）
@@ -62,7 +62,7 @@ last_reviewed: 2026-11-27
 ### 4. 推理创作接口与共享运行时
 
 - `yoao_plugin_sdk.inference.authoring`（由 `[inference]` 提供，顶层 `yoao_plugin_sdk.inference` 延迟导出）：`Detection`、`DetectionConfig`、`DetectionModel`、`DetectionProvider`、`create_detection_app`、`load_manifest`
-- `yoao_plugin_sdk.inference.runtime`（由 `[inference-runtime]` 提供）：`ManagedLruPool`、`TrackerSessionManager`、`ManagedGpuLifecycle`、`plugin_service`、`backend_auth` 等
+- `yoao_plugin_sdk.inference.runtime`（由 `[inference-runtime]` 提供）：`ManagedLruPool`、`TrackerSessionManager`、`ManagedGpuLifecycle`、`perf_hud`（`NvmlPerfHudCollector` 实测 NVML 物理 GPU / MIG UUID 与进程所属 Linux cgroup CPU/内存采样）、`plugin_service`、`backend_auth` 等
 - `yoao_plugin_sdk.inference.mask_utils`（由 `[mask]` 提供）：`mask_to_polygon`、`mask_to_multi_polygon`、`mask_to_preview_polygon`、`normalize_coords`、`encode_coco_rle`、`decode_coco_rle`、`validate_coco_rle`
 
 ::: tip 与早期包的对应关系

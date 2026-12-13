@@ -998,6 +998,7 @@
 | POST | `/{task_id}/annotations/propagate-batch` |
 | POST | `/{task_id}/annotations/interpolate-range` |
 | PATCH | `/{task_id}/annotations/{annotation_id}` |
+| POST | `/{task_id}/annotations/{annotation_id}/link-track` |
 | POST | `/{task_id}/annotations/video/track-compositions` |
 | POST | `/{task_id}/annotations/{annotation_id}/video/convert-to-bboxes` |
 | DELETE | `/{task_id}/annotations/{annotation_id}` |
@@ -1314,4 +1315,4 @@
 
 ---
 
-_共 113 模块 / 787 路由_
+_共 113 模块 / 788 路由_

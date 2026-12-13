@@ -2,7 +2,7 @@
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-14
 ---
 
 # 认证
@@ -15,7 +15,7 @@ SDK/CLI 会话与敏感输出说明见[账户、管理与运维](/sdk/account-an
 | --- | --- |
 | `POST /api/v1/auth/login` | `{email, password, captcha_token?}` → `{access_token, token_type:"bearer"}`，默认有效期 **24h**（`access_token_expire_minutes`）；认证权威不可用返 `503`（勿作密码错误）；同 IP 连续失败达阈值（`login_captcha_threshold` 默认 5 次，窗长 3600s）返 `400 detail="captcha_required"`（头 `X-Login-Failed-Count`） |
 | `GET /api/v1/auth/me` | `Authorization: Bearer <jwt-or-ak>` 返回当前主体 |
-| `POST /api/v1/auth/refresh` | 仅 JWT（无需 body），允许过期 ≤ **7 天**换新 token，**不撤销原 JWT**；已登出/代际失效/停用/跨受控 issuer 切换返 `401` |
+| `POST /api/v1/auth/refresh` | 仅 JWT（无需 body），允许过期 ≤ **7 天**换新 token，**单次消费并撤销原 JWT**（写入 `identity_revoked_jtis`，同一令牌重复续期返 `401 token_revoked`）；已登出/代际失效/停用/跨受控 issuer 切换返 `401` |
 | `POST /api/v1/auth/logout` / `logout-all` | 撤销当前 JWT / 撤销全部 JWT 会话（**保留 API Key**）；切勿自动重试会话变更 POST |
 
 
@@ -30,9 +30,9 @@ SDK/CLI 会话与敏感输出说明见[账户、管理与运维](/sdk/account-an
 
 ## 邀请、注册与账号恢复
 
-- **邀请与接受**：`POST /api/v1/users/invite` 分别保存平台 `role`（项目管理员仅可邀 `employee`/`viewer`）与可选 `project_id`/`project_member_role`（兼容校验：平台 `viewer` 仅限只读项目角色）；`GET /api/v1/auth/invitations/{token}` 校验；新账号 `POST /api/v1/auth/register` 同事务建账号/组/成员；已有账号登录后 `POST /api/v1/auth/invitations/accept`（**不静默合并、不改平台角色**）。响应 `acceptance` 含 `next_action` 与 `active_batch_count`。
-- **邀请邮件**：`POST /api/v1/invitations/{id}/send-email` 写 durable send intent 后由独立 MailV2 异步发信（API 等 60–120s，超时仍返 `502` 且**不作废/不轮换链接**；须调「新链接」才轮换 token）。
-- **找回密码**：`POST /api/v1/auth/forgot-password` 统一返 `202`（1 小时有效，仅存 SHA-256 摘要，SMTP 明确拒绝作废该重置链）；`POST /api/v1/auth/reset-password` 要求 8–128 位含大小写及数字，重置后吊销全部 JWT。
+- **邀请与接受**：`POST /api/v1/users/invite` 分别保存平台 `role`（项目管理员仅可邀 `employee`/`viewer`，且仅可管理本人签发的邀请）与可选 `project_id`/`project_member_role`（兼容校验：平台 `viewer` 仅限只读项目角色）；`GET /api/v1/auth/invitations/{token}` 校验；新账号 `POST /api/v1/auth/register` 或已有账号 `POST /api/v1/auth/invitations/accept` 均在使用时复核原签发人的项目与账号有效权限（项目负责人转移或签发人停用后失效链接不再授予权限），并在单事务内原子创建账号/组/项目成员与审计（重复接受幂等不重复加人，已有账号**不静默合并、不改平台角色**）。响应 `acceptance` 含 `next_action` 与 `active_batch_count`；开放自助注册 `POST /api/v1/auth/register-open` 固定创建 `viewer` 角色并遵循部署 `allow_open_registration` 与邮箱验证策略。
+- **邀请邮件**：`POST /api/v1/invitations/{id}/send-email` 写 durable send intent 后由独立 MailV2 异步发信并等待实际投递结果（超时仍返 `502` 且**不作废/不轮换链接**；须调「新链接」才轮换 token）。
+- **找回密码**：`POST /api/v1/auth/forgot-password` 统一返 `202`（1 小时有效，仅存 SHA-256 摘要，链接按系统设置 `frontend_base_url` 拼装，SMTP 明确拒绝作废该重置链）；`POST /api/v1/auth/reset-password` 要求 8–128 位（UTF-8 编码 ≤ 72 字节）含大小写及数字，重置后吊销全部 JWT。
 
 ## 停用、交接、恢复与注销
 
