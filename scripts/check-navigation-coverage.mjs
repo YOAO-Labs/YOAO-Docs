@@ -45,6 +45,7 @@ function walk(dir, files = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory()) {
       const child = path.join(dir, entry.name);
+      if (fs.existsSync(path.join(child, ".git"))) continue;
       if (!SKIP_ROOTS.has(relativeToDocs(child))) walk(child, files);
     } else if (entry.isFile() && entry.name.endsWith(".md")) {
       const file = path.join(dir, entry.name);

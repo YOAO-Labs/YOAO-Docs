@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative, extname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
@@ -47,6 +47,7 @@ function walk(dir) {
   for (const e of entries) {
     if (e.isDirectory()) {
       const child = join(dir, e.name);
+      if (existsSync(join(child, ".git"))) continue;
       const rel = relative(DOCS_ROOT, child).replace(/\\/g, "/");
       if (!SKIP_ROOTS.has(rel)) walk(child);
     } else if (e.isFile() && extname(e.name) === ".md") {

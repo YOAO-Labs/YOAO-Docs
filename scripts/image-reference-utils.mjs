@@ -3,14 +3,15 @@ import path from "node:path";
 
 export const IMAGE_EXTENSION_RE = /\.(?:png|gif|jpe?g|webp|svg)$/i;
 
-const SKIP_DIRS = new Set(["node_modules", ".git", "_sources", "_yoao-source", "dist", "cache"]);
+const SKIP_DIRS = new Set([".agents", "node_modules", ".git", "_sources", "_yoao-source", "dist", "cache"]);
 
 export function* walkFiles(dir, predicate = () => true) {
   if (!fs.existsSync(dir)) return;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory()) {
-      if (SKIP_DIRS.has(entry.name)) continue;
-      yield* walkFiles(path.join(dir, entry.name), predicate);
+      const child = path.join(dir, entry.name);
+      if (SKIP_DIRS.has(entry.name) || fs.existsSync(path.join(child, ".git"))) continue;
+      yield* walkFiles(child, predicate);
     } else if (predicate(entry.name)) yield path.join(dir, entry.name);
   }
 }

@@ -1,3 +1,18 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const docsRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const nestedGitWorktreeExcludes = fs
+  .readdirSync(docsRoot, { withFileTypes: true })
+  .filter(
+    (entry) =>
+      entry.isDirectory() &&
+      entry.name !== ".git" &&
+      fs.existsSync(path.join(docsRoot, entry.name, ".git")),
+  )
+  .map((entry) => `${entry.name}/**`);
+
 export const rewrites = {
   "redirects/projects-annotation-guide.md": "user-guide/projects/annotation-guide.md",
   "redirects/user-guide-superadmin-public-templates.md": "user-guide/superadmin/public-templates.md",
@@ -37,4 +52,5 @@ export const srcExclude = [
   "DESIGN.md",
   "_yoao-source/**",
   "_sources/**",
+  ...nestedGitWorktreeExcludes,
 ];

@@ -57,7 +57,7 @@ function walk(root, out = []) {
       continue;
     }
     if (st.isDirectory()) {
-      if (shouldSkipDir(entry)) continue;
+      if (shouldSkipDir(entry) || existsSync(resolve(full, ".git"))) continue;
       walk(full, out);
     } else if (st.isFile() && entry.endsWith(".md")) {
       const rel = relative(REPO, full);
@@ -216,7 +216,7 @@ function collectAllFiles(root, out = []) {
       continue;
     }
     if (st.isDirectory()) {
-      if (shouldSkipDir(entry)) continue;
+      if (shouldSkipDir(entry) || existsSync(resolve(full, ".git"))) continue;
       collectAllFiles(full, out);
     } else if (st.isFile()) {
       out.push(full);

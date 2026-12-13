@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { DOCS_ROOT, resolveYoaoRepoRoot } from "./_repo-root.mjs";
 
@@ -19,7 +19,10 @@ function walk(dir, out = []) {
     }
     const p = join(dir, name);
     const st = statSync(p);
-    if (st.isDirectory()) walk(p, out);
+    if (st.isDirectory()) {
+      if (existsSync(join(p, ".git"))) continue;
+      walk(p, out);
+    }
     else if (name.endsWith(".md")) out.push(p);
   }
   return out;

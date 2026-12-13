@@ -8,6 +8,7 @@ const SCRIPT_PATH = fileURLToPath(import.meta.url);
 const DEFAULT_DOCS_ROOT = path.resolve(path.dirname(SCRIPT_PATH), "..");
 const DIAGRAM_PREFIX = "/diagrams/";
 const EXCLUDED_DIRS = new Set([
+  ".agents",
   ".git",
   ".vitepress",
   "_sources",
@@ -23,6 +24,7 @@ function* walkFiles(root, predicate = () => true, docsRoot = null) {
   for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
     const absolute = path.join(root, entry.name);
     if (entry.isDirectory()) {
+      if (fs.existsSync(path.join(absolute, ".git"))) continue;
       if (docsRoot && !isPublishedMarkdown(absolute, docsRoot)) continue;
       yield* walkFiles(absolute, predicate, docsRoot);
     } else if (entry.isFile() && predicate(entry.name)) yield absolute;
