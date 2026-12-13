@@ -2,12 +2,14 @@
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-08-25
+last_reviewed: 2026-12-13
 ---
 
 # Scene Track 与轨迹生命周期
 
-`SceneTrack` 是 3D Scene 中稳定的时序对象身份。它把“对象是谁、在哪些帧存在、哪些逐帧框属于它、一次修轨怎样安全撤销”从 Annotation 临时聚合提升为显式领域模型。
+`SceneTrack` 是 3D 点云场景与 2D 图像序列场景中稳定的时序对象身份。它把“对象是谁、在哪些帧存在、哪些逐帧标注属于它、一次修轨怎样安全撤销”从 Annotation 临时聚合提升为显式领域模型。
+
+支持参与 `SceneTrack` 的几何类型集合为 6 类：`box_3d`、`bbox`、`rotated_bbox`、`polygon`、`multi_polygon` 与 `keypoint`（且 `sensor_role IS NULL`）。3D 相机投影 2D 框（`sensor_role IS NOT NULL`）继续随父 3D 框附着于同一 3D `SceneTrack`，不独立晋升；`polyline`、`raster_mask` 与 `point_mask_3d` 保持单帧语义。创建标注时可通过可选字段 `temporal_scope`（`"frame" | "track"`）与粘轨迹 `track_id` 显式声明单帧或轨迹写入。
 
 ## 为什么不能只用 `Annotation.track_id`
 
@@ -75,7 +77,7 @@ Track 同时记录存在模式：
 - 原生 JSON 在顶层 `scene_tracks[]` 保存身份、`presence_mode`、轨迹属性和多段区间；逐 task Annotation 保存 `track_id` 与 `temporal_role`。
 - 质量规则可以引用 Track revision 与命令 locator，但不能绕过预览直接改真值。
 
-图片和 compact video track 继续使用现有存储合同，不会被自动迁入 Scene Track。跨 Scene 身份、多相机人工 2D 成员和完整 OpenLABEL 交换是建立在该领域之上的独立能力。
+非场景单图与 compact video track 继续使用现有存储合同，不会被自动迁入 Scene Track。跨帧异步传播在 3D 点云项目产生 `point_cloud_cross_frame` 作业，在 2D 图像场景产生 `scene_cross_frame` 作业；区间插值支持 `box_3d`、`bbox`、`rotated_bbox`（最短弧角）与 `keypoint`（两端可见槽线性），`polygon` / `multi_polygon` 明确返回 `422`。
 
 ## 代码入口
 
@@ -85,7 +87,8 @@ Track 同时记录存在模式：
 | `apps/api/app/services/scene_track_domain.py`                          | 双写、revision、区间扩展与诊断  |
 | `apps/api/app/services/scene_track_command.py`                         | 预览、执行、幂等 journal 与撤销 |
 | `apps/api/app/api/v1/tasks/track_operations.py`                        | 详情、诊断和生命周期 API        |
-| `apps/web/src/pages/Workbench/stages/three-d/TrackOperationsPanel.tsx` | 跨帧任务中心生命周期界面        |
+| `apps/web/src/pages/Workbench/shell/TrackWorkbenchPanel.tsx`           | 非阻断 Dockview「轨迹操作」面板宿主 |
+| `apps/web/src/pages/Workbench/stages/three-d/TrackOperationsPanel.tsx` | 3D 与 2D 场景轨迹生命周期界面   |
 
 架构决策与跨平台依据分别记录在仓库的 `docs/adr/archive/0069-scene-track-domain-and-lifecycle.md` 和 `docs/research/24-3d-temporal-object-lifecycle.md`。
 
