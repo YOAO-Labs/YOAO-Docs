@@ -181,7 +181,7 @@ last_reviewed: 2026-11-27
 
 ### 协议验证
 
-在主仓根运行 `bash scripts/run-ml-cpu-tests.sh run shared-protocol-v2`（受控资产跑 `controlled-assets`）；Echo 与 Mock v2 目录运行 `uv run --extra test pytest -q`。CPU 套件不证明真实权重或 GPU 资格。
+在主仓根运行 `bash scripts/ci/run-ml-cpu-tests.sh run shared-protocol-v2`（受控资产跑 `controlled-assets`）；Echo 与 Mock v2 目录运行 `uv run --extra test pytest -q`。CPU 套件不证明真实权重或 GPU 资格。
 
 ## 路由与后端执行范围的定向退役
 

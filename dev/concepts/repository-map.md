@@ -62,7 +62,7 @@ last_reviewed: 2026-12-08
 
 完整测试命令见[测试指南](/dev/testing)。改动对齐要点：
 - 项目路由统一在 `resolve_project_access` 做授权；带领域账本的异步作业在 `application/job_terminal.py` 绑定回填器。
-- 前端纯 URL/几何规则下沉至 `*UrlState.ts` 与纯单测，页面测试优先在 MSW 边界描述响应；ML CPU 平台契约套件由 `scripts/run-ml-cpu-tests.sh` 运行，独立插件套件在插件仓运行。
+- 前端纯 URL/几何规则下沉至 `*UrlState.ts` 与纯单测，页面测试优先在 MSW 边界描述响应；ML CPU 平台契约套件由 `scripts/ci/run-ml-cpu-tests.sh` 运行，独立插件套件在插件仓运行。
 - 共享包新增能力前先确认消费方同契约；per-model 语义留在插件本地。
 
 ## 公开契约与入口台账
@@ -142,7 +142,7 @@ last_reviewed: 2026-12-08
 
 | 合同 | Canonical Source |
 | :--- | :--- |
-| HTTP 请求 / 响应 | `apps/api/app/schemas/*.py`；`scripts/export_openapi.py` 导出 `openapi.snapshot.json` |
+| HTTP 请求 / 响应 | `apps/api/app/schemas/*.py`；`scripts/ops/export_openapi.py` 导出 `openapi.snapshot.json` |
 | 预标注请求 / stage | `yoao_inference.preannotate` |
 | 几何 / tool bindings / attributes / calibration | `schemas/_jsonb_types.py` |
 | 视频媒体元信息 | `schemas/task.py::VideoMetadata` |

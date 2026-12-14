@@ -22,7 +22,7 @@ DB `predictions.result` 保留 Label Studio 标准 `{type, value, score}` JSONB�
 ## OpenAPI Codegen
 
 ```bash
-cd apps/api && uv run python ../../scripts/export_openapi.py   # 刷新 apps/api/openapi.snapshot.json
+cd apps/api && uv run python ../../scripts/ops/export_openapi.py   # 刷新 apps/api/openapi.snapshot.json
 pnpm codegen                                                    # 生成 apps/web/src/api/generated/types.gen.ts
 ```
 
@@ -33,7 +33,7 @@ pnpm codegen                                                    # 生成 apps/we
 `apps/inference/src/yoao_inference/capability_registry.py` 是受控词表（task/infra/modality/geometry/prompt）单源真值：
 
 ```bash
-cd apps/api && uv run python ../../scripts/export_capability_registry.py   # 刷新 apps/api/capability-registry.snapshot.json（须提交）
+cd apps/api && uv run python ../../scripts/ops/export_capability_registry.py   # 刷新 apps/api/capability-registry.snapshot.json（须提交）
 cd ../.. && pnpm codegen                                                   # 生成 apps/web/src/api/generated/capabilityVocab.gen.ts
 ```
 

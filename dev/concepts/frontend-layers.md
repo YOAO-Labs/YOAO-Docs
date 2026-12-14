@@ -45,7 +45,7 @@ pages (路由页面与领域工作流)
 
 ```text
 后端修改 Pydantic Schema 或能力词表
-  → uv run python scripts/export_openapi.py / export_capability_registry.py
+  → uv run python scripts/ops/export_openapi.py / export_capability_registry.py
   → 更新 apps/api/openapi.snapshot.json 与 capability-registry.snapshot.json（提交入库）
   → pnpm codegen
   → 生成 apps/web/src/api/generated/{types.gen.ts, capabilityVocab.gen.ts}（gitignored）

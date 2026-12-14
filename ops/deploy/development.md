@@ -112,7 +112,7 @@ uv run python -m scripts.bootstrap_admin
 仅用于已完成[本地冷启动](#development-cold-start)的主 checkout（worktree / 拆分栈 / 生产不接入）：
 
 1. 运行 `pnpm --filter web build:lan`，按 `infra/systemd/aap-development-{api,web}.service.in` 安装用户服务（替换 `@PROJECT_DIR@`、`@NODE_BIN_DIR@`）。
-2. 将 `scripts/development-restart.py` 装到 `~/.local/lib/ai-annotation-platform/`，由 `~/.local/bin/ai-annotation-platform-dev-restart` 传入 `--project-dir` 与 `--state-dir ~/.local/state/ai-annotation-platform/development-restart`。
+2. 将 `scripts/ops/development-restart.py` 装到 `~/.local/lib/ai-annotation-platform/`，由 `~/.local/bin/ai-annotation-platform-dev-restart` 传入 `--project-dir` 与 `--state-dir ~/.local/state/ai-annotation-platform/development-restart`。
 3. 安装 `infra/systemd/aap-development-restart.{service,timer}` 到 `~/.config/systemd/user/`，启用 linger 后验证：
 
 ```bash

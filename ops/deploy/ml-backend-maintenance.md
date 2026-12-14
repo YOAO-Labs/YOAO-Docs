@@ -30,7 +30,7 @@ API 无 Docker socket，仅写维护请求队列；实际容器操作由宿主�
 
 ```bash
 cd /srv/ai-annotation-platform
-apps/api/.venv/bin/python scripts/ml-backend-runner.py \
+apps/api/.venv/bin/python scripts/ops/ml-backend-runner.py \
   --root /srv/ai-annotation-platform \
   --project ai-annotation-platform \
   --compose-file /srv/ai-annotation-platform/docker-compose.yml \

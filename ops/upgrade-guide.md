@@ -146,10 +146,3 @@ ALTER ROLE rollback_reader SET default_transaction_read_only = on;
 
 - 禁授连接凭据 / 新来源表 SELECT，禁挂外部目录；对象只读账号仅授九桶 `ListBucket`/`GetBucketLocation` 及已核对旧托管对象 `GetObject`（禁 PUT / DELETE / 建桶 / 读取 `__aap_reference__/` 键）。
 - 预期现象：无 Worker 时旧 `/health` 返 `503`；旧任务详情因 `SELECT FOR SHARE` 在只读事务返 `500`（不可为此放开写权限）；仅限有效 JWT（旧 API Key 写 `last_used_at` 不在只读范围）。切回前停旧进程、撤临时账号并复核两类原件读取。
-- 本地工作树演练：
-
-```bash
-pnpm dev:worktree -- init --mode test
-pnpm dev:worktree -- exec --mode test -- apps/api/.venv/bin/python \
-  scripts/verify_legacy_storage_rollback.py --report /private/rollback-report.json
-```

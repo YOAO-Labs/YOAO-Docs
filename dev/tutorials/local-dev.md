@@ -38,7 +38,7 @@ Orca 初始化脚本会复用源 checkout 已校验的插件制品，或从固�
 orca worktree create --name my-task --agent codex --setup skip --json
 cd /path/to/new-worktree
 ORCA_ROOT_PATH="/path/to/source-checkout" ORCA_WORKTREE_PATH="$PWD" bash scripts/orca-worktree-setup.sh
-python3 scripts/test-orca-worktree-setup.py
+python3 scripts/tests/test-orca-worktree-setup.py
 ```
 
 随后运行 `pnpm dev:worktree`（需后台任务加 `-- up --with-worker`）即可自动隔离库、Redis、十个 bucket 与端口，详见[独立工作树开发环境](../how-to/worktree-environments)。

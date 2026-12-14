@@ -35,7 +35,7 @@ uv run --directory apps/inference --extra test --extra runtime pytest -q
 uv run --directory apps/storage-gateway --extra test --extra server pytest -q
 ```
 
-可选服务的 Compose 凭据、进程和调度配置由 `python3 scripts/test_compose_mail.py` 检查，需要本机 Docker Compose。迁移的空库、历史库前向升级和快照修复由 CI 的 `API schema` 运行。在已初始化的独立工作树复验时使用以下命令。
+可选服务的 Compose 凭据、进程和调度配置由 `python3 scripts/tests/test_compose_mail.py` 检查，需要本机 Docker Compose。迁移的空库、历史库前向升级和快照修复由 CI 的 `API schema` 运行。在已初始化的独立工作树复验时使用以下命令。
 
 ```bash
 pnpm dev:worktree -- exec --mode test -- \
@@ -47,7 +47,7 @@ pnpm dev:worktree -- exec --mode test -- \
 在仓库根目录运行以下命令。脚本会复用已校验的本地 `yoao-plugin-sdk` 制品，首次运行从固定的官方发布获取。
 
 ```bash
-python3.11 scripts/test-sdk-distributions.py "$(mktemp -d)/sdk-reports"
+python3.11 scripts/ci/test-sdk-distributions.py "$(mktemp -d)/sdk-reports"
 ```
 
 在仓库外临时环境构建并测试 SDK 与五个共享契约包（先装 core 测离线发现与缺 CLI extra 报错，再装完整 wheel 跑测试与三组便携向量；两份 JUnit 须恰好覆盖仓内收集清单，缺项/重复/跳过均失败）。

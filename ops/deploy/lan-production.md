@@ -95,7 +95,7 @@ openssl x509 -in aap-root.crt -noout -subject -fingerprint -sha256
 
 ## 5. 容器健康恢复定时器
 
-`scripts/production-health-recover.py` + `infra/systemd/aap-production-health.{service,timer}` 每 2 分钟巡检默认 LAN 拓扑（连续 3 次异常重启单个容器，单服务冷却 15m、每小时 ≤3 次，不适用于叠加 split 服务的项目；开发机另用[开发定时重启](./development#development-restart)）：
+`scripts/ops/production-health-recover.py` + `infra/systemd/aap-production-health.{service,timer}` 每 2 分钟巡检默认 LAN 拓扑（连续 3 次异常重启单个容器，单服务冷却 15m、每小时 ≤3 次，不适用于叠加 split 服务的项目；开发机另用[开发定时重启](./development#development-restart)）：
 
 ```bash
 # 复制脚本至 ~/.local/lib/ai-annotation-platform/production-health-recover.py、根证书至 ~/.local/state/ai-annotation-platform/production-health/root.crt

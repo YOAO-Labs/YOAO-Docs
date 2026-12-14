@@ -22,7 +22,7 @@ last_reviewed: 2026-10-26
 | 6. 绑定窗口并封存最终增量 | `0262` · `scripts/finalize_storage_migration.py bind / seal` | 绑定原生 `held=true` 证据、窗口、最终完整清单与完整 `verify` 的后继复制批次 |
 | 7. 发布托管原件读取映射 | `0263` · `scripts/finalize_storage_migration.py publish-reads / withdraw-reads` | 发布已封存对象准确目标 `VersionId` 只读路由（原件 / 训练 / 导出 / 附件 / 媒体缓存） |
 | 8. 九用途原子切换与回滚 | `0264` · `scripts/cutover_storage_migration.py preview / activate / begin-rollback / bind-rollback / restore-source` | 原子切换九用途新分配至 B；故障时封闭 B 新写并将未来分配切回 A |
-| 9. 正向观察与旧实例退役 | `scripts/verify_storage_migration_observation.py` | 记录观察期、旧签名截止与保留清单，按现场网络移除旧端流量并停机 |
+| 9. 正向观察与旧实例退役 | 现场观察与停旧源（一次性演练脚本已退役） | 记录观察期、旧签名截止与保留清单，按现场网络移除旧端流量并停机 |
 
 ## 阶段 1–4：控制台清单、初次复制、增量批次与维护窗口
 
@@ -197,21 +197,6 @@ apps/api/.venv/bin/python scripts/copy_storage_migration.py status --checkpoint 
 - `copy` 目标键格式：`<key_prefix><plan_uuid>/<源定位SHA>/<源内容SHA>`；默认预算 256 MiB/对象、2 GiB 读/传/验、10,000 对象、30 分钟、10s/60s 超时。重跑失败加 `--retry-failed`（可附重复 `--retry-object-id <SHA>` 精确重试）。
 - 目录关联结果：`exact_version` / `mutable_null` / `unpinned_key` / `prefix_scope` / `outside_selected_source` / `not_observed` / `conflict` / `unlocated`。
 
-## 空 Test 环境端到端演练脚本
+## 相关运维手册
 
-以下演练仅在已初始化且业务为空的工作树 `test` 模式运行，私有 `0700` 目录传全新 `--manifest` / `--summary`（或 `--report`），异常退出用 `--cleanup --manifest <原清单> --summary <新汇总>` 清理，完成后销毁 `test` 模式：
-
-```sh
-pnpm dev:worktree -- exec --mode test -- env PYTHONDONTWRITEBYTECODE=1 \
-  apps/api/.venv/bin/python scripts/<script>.py \
-  --manifest /private/owner.json --summary /private/result.json
-```
-
-| 脚本 | 覆盖范围 |
-| --- | --- |
-| `verify_storage_migration_inventory.py` / `verify_storage_references_current.py` / `verify_storage_migration_copy.py` | 源清单 / 27 家族定位目录 / 复制与硬杀续跑（用 `--report`） |
-| `verify_storage_migration_finalization.py` | 窗口绑定、增量封存与解除（支持 `--pause-for-browser`） |
-| `verify_storage_migration_{original,artifact,retained,cache}_reads.py` | 源离线 + 目标同键新版本 / marker 下的原件 / 训练与 ZIP / 保留文件 / 媒体缓存 Range 读取与撤回排空 |
-| `verify_storage_migration_cutover.py` / `verify_storage_migration_observation.py` | 九用途切换+回滚 / 正向观察+停旧源（`production_retirement_ready=false`） |
-
-恢复演练见[一致备份与隔离恢复演练](/ops/deploy/storage-recovery)；受控只读回退见[升级指南](/ops/upgrade-guide#数据集存储的受控只读应用回退)。
+备份与恢复边界见[一致备份与隔离恢复](/ops/deploy/storage-recovery)；受控只读回退见[升级指南](/ops/upgrade-guide#数据集存储的受控只读应用回退)。（阶段性一次性端到端演练脚本 `verify_storage_migration_*.py` 已随归档计划退役，运维 CLI 保留在 `scripts/` 下。）

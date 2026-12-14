@@ -6,27 +6,9 @@ status: stable
 last_reviewed: 2026-10-26
 ---
 
-# 一致备份与隔离恢复演练
+# 一致备份与隔离恢复
 
-数据库记录与对象文件属于同一恢复点。本仓库提供离线隔离演练，使用两套全新随机资源（独立库、Redis、九用途桶，复用本机 PG/MinIO，不读真实业务数据，不启 API/Web/Worker/Beat）在**销毁源端后**恢复到空目标并逐项校验完整性。
-
-## 执行演练与故障注入
-
-先完成[独立工作树环境](/dev/how-to/worktree-environments)准备（迁移账号需可创建/删除演练库，已有运行账号保持原权限）：
-
-```sh
-apps/api/.venv/bin/python scripts/verify_worktree_recovery.py
-# 可选：输出脱敏私有报告（用完删除）
-apps/api/.venv/bin/python scripts/verify_worktree_recovery.py --report /tmp/recovery-report.json
-
-# 故障注入（预期退出码 1、清理状态 verified）
-apps/api/.venv/bin/python scripts/verify_worktree_recovery.py --fault object
-apps/api/.venv/bin/python scripts/verify_worktree_recovery.py --fault dump
-apps/api/.venv/bin/python scripts/verify_worktree_recovery.py --fault key
-apps/api/.venv/bin/python scripts/verify_worktree_recovery.py --fail-after restore-db
-```
-
-退出码 `0` 表示演练与资源清理通过（不代表生产 RPO/RTO 承诺）。脚本拒绝既有资源、非空目标或未知客户端；清理失败返回 `1` 并保留 owner 信息供核对。
+数据库记录与对象文件属于同一恢复点。主仓库提供离线一致备份打包与恢复核心模块 `scripts/storage_backup_bundle.py`（对应单测见 `scripts/tests/test_storage_backup_bundle.py`）；阶段性的一次性工作树演练驱动脚本已随归档计划退役。
 
 ## 备份代次与离线快照边界
 

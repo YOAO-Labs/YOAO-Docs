@@ -235,7 +235,7 @@ stack up -d --build --wait
 stack ps celery-worker-jobs-recovery celery-beat api web
 ```
 
-> 隔离冒烟可用 `python3 scripts/test_compose_mail.py` 与 `stack config --services` 检查（默认无 `mailpit`/`alertmanager`）；Alertmanager 投递冒烟可在隔离 `internal: true` 网络内用 `amtool --alertmanager.url=http://localhost:9093 alert add alertname=SMTPDeliverySmoke service=smtp-smoke` 指向本地只收不转 `smtp-fixture`。
+> 隔离冒烟可用 `python3 scripts/tests/test_compose_mail.py` 与 `stack config --services` 检查（默认无 `mailpit`/`alertmanager`）；Alertmanager 投递冒烟可在隔离 `internal: true` 网络内用 `amtool --alertmanager.url=http://localhost:9093 alert add alertname=SMTPDeliverySmoke service=smtp-smoke` 指向本地只收不转 `smtp-fixture`。
 
 ### 4.2 Celery 队列与 Beat
 
@@ -409,10 +409,10 @@ openssl rand -hex 32 > ./secrets/training_executor_token && chmod 600 ./secrets/
 nvidia-smi -L
 
 # 2. 准备并分发受控基础权重（TRAINING_MODELS_PATH 同机用同一绝对路径）
-apps/api/.venv/bin/python scripts/prepare-controlled-model-assets.py \
+apps/api/.venv/bin/python scripts/ci/prepare-controlled-model-assets.py \
   --asset-manifest /secure/reviewed-model-assets.json \
   --source-dir /secure/reviewed-weights --target-dir /srv/aap/model-assets --publish
-apps/api/.venv/bin/python scripts/prepare-controlled-model-assets.py \
+apps/api/.venv/bin/python scripts/ci/prepare-controlled-model-assets.py \
   --asset-manifest /secure/reviewed-model-assets.json \
   --from-bucket --target-dir /srv/aap/model-assets
 

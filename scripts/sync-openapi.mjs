@@ -10,7 +10,7 @@ const dst = resolve(DOCS_ROOT, "public/openapi.json");
 if (!existsSync(src)) {
   console.error(
     `[sync-openapi] snapshot 不存在：${src}\n` +
-      `先运行：cd apps/api && uv run python ../../scripts/export_openapi.py`,
+      `先运行：cd apps/api && uv run python ../../scripts/ops/export_openapi.py`,
   );
   process.exit(1);
 }

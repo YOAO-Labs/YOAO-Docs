@@ -101,9 +101,9 @@ pnpm dev:worktree -- destroy --mode test --retire-finished-bootstrap --confirm '
 ## 验证启动器本身
 
 ```bash
-node --test scripts/dev-worktree.test.mjs
+node --test scripts/tests/dev-worktree.test.mjs
 apps/api/.venv/bin/python -m unittest discover -s scripts -p 'test_worktree*.py' -v
-apps/api/.venv/bin/python scripts/test-orca-worktree-setup.py
+apps/api/.venv/bin/python scripts/tests/test-orca-worktree-setup.py
 # 以下两项会创建并销毁真实临时资源（仅在核对过的本机基础设施运行）：
 apps/api/.venv/bin/python scripts/verify_worktree_isolation.py -v
 apps/api/.venv/bin/python scripts/verify_worktree_maintenance.py

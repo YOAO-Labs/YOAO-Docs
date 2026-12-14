@@ -24,7 +24,7 @@ last_reviewed: 2026-11-23
 | 浏览器业务、真实媒体或渲染         | `dev:worktree exec --mode e2e` 运行目标 Playwright spec；Mask/点云/视频/源码 Worker 走专项入口                                  |
 | ML 协议、SDK 工件或训练与存储      | [ML CPU runner](/plugins/protocols/inference-v2#协议验证) 或[模块与领域专项](./how-to/run-specialized-tests)                     |
 
-- [测试归属清单](https://github.com/YOAO-Labs/YOAO/blob/dev/scripts/test-suites.json)维护 Python 测试根与 CI 套件：`node scripts/test-suite-inventory.mjs` 查未登记测试根，`bash scripts/run-ml-cpu-tests.sh list` 列 ML CPU 套件。
+- [测试归属清单](https://github.com/YOAO-Labs/YOAO/blob/dev/scripts/ci/test-suites.json)维护 Python 测试根与 CI 套件：`node scripts/ci/test-suite-inventory.mjs` 查未登记测试根，`bash scripts/ci/run-ml-cpu-tests.sh list` 列 ML CPU 套件。
 - 目标为 `dev` 或 `ci/**` 的 PR 在合并提交上运行全量 CI，包括只改文档的 PR。`dev` 推送、每日定时任务和手动触发的 `pr`、`full` 也都运行全量。先在 `CI / Plan` 查看测试清单，再看 `CI / Verdict` 的汇总结果。触发时间与重跑方式见[主仓库 PR 检查](https://github.com/YOAO-Labs/YOAO/blob/dev/DEV.md#pr-检查)。
 
 ## 2. 隔离并运行
@@ -89,7 +89,7 @@ API fixture 见 `apps/api/tests/conftest.py`；受控 E2E 夹具按运行登记�
 <span id="重试策略与画布落库断言" aria-hidden="true"></span>
 <span id="覆盖率门禁" aria-hidden="true"></span>
 
-- **结果判读**：对照实际 collection、逐用例报告与退出码，分别记录未收集/跳过/失败/资源未清理；核心失败后重试转绿不代表核心通过；PR 浏览器选集按 `scripts/audit-e2e-requirements.mjs` 核对 `e2e-selection-report`。
+- **结果判读**：对照实际 collection、逐用例报告与退出码，分别记录未收集/跳过/失败/资源未清理；核心失败后重试转绿不代表核心通过；PR 浏览器选集按 `scripts/ci/audit-e2e-requirements.mjs` 核对 `e2e-selection-report`。
 - **静态门禁**：`pnpm lint` 检查重复参数/标题、空 `expect`、E2E 导入 `/src/` 及不严谨的写入等待；`pnpm --filter web lint:pagination`（`apps/web/scripts/check-no-legacy-pagination.mjs`）阻断重新引入传统页码分页组件/Hook 及 Lucide 漏斗图标；`pnpm lint:comments` 检查源码注释门禁（`--base <提交>` 查分支，`--test` 自测）。
 - **OpenAPI 契约**：公开路由或 Schema 变更后跑 `pnpm openapi:export` → `pnpm openapi:check` → `pnpm codegen`（`packages/python-sdk/tests/test_openapi_contract.py` 校验零漂移，`apps/api/tests/test_projects_pagination.py` 覆盖项目列表的游标推进、末页和非法游标，见[OpenAPI Codegen](./concepts/api-schema-boundary#openapi-codegen)）。
 - **Pre-commit**：安装见 [DEV.md](https://github.com/YOAO-Labs/YOAO/blob/dev/DEV.md)，失败时修复根因勿跳过。
