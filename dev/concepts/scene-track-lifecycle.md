@@ -9,7 +9,7 @@ last_reviewed: 2026-12-14
 
 `SceneTrack` 是 3D 点云场景与 2D 图像序列场景中稳定的时序对象身份。它把“对象是谁、在哪些帧存在、哪些逐帧标注属于它、一次修轨怎样安全撤销”从 Annotation 临时聚合提升为显式领域模型。
 
-支持参与 `SceneTrack` 的几何类型集合为 6 类：`box_3d`、`bbox`、`rotated_bbox`、`polygon`、`multi_polygon` 与 `keypoint`；`polyline`、`raster_mask` 与 `point_mask_3d` 保持单帧语义。`public.scene_tracks.owner_sensor_role`（[ADR-0210](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0210-multimodal-2d-camera-annotation-model.md)）显式区分轨迹所有权：
+支持参与 `SceneTrack` 的几何类型集合为 6 类：`box_3d`、`bbox`、`rotated_bbox`、`polygon`、`multi_polygon` 与 `keypoint`；`polyline`、`raster_mask` 与 `point_mask_3d` 保持单帧语义。`public.scene_tracks.owner_sensor_role`（[ADR-0215](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0215-multimodal-2d-camera-annotation-model.md)）显式区分轨迹所有权：
 
 - `owner_sensor_role IS NULL`：主传感器轨迹（3D `box_3d` 或图像场景主图轨迹）；已固化或显式关联的 3D 附属相机 2D 成员（`sensor_role IS NOT NULL`）挂靠于对应 3D `SceneTrack`，不重复新建轨迹，并可通过 `POST /api/v1/tasks/{task_id}/annotations/{annotation_id}/link-track` 原地关联或解绑。
 - `owner_sensor_role = 'camera_*'`：归属单路相机的独立 2D `SceneTrack`（支持上述 5 类 2D 跨帧几何），与 3D 轨迹隔离统计、隔离合并候选且不参与 3D 点云投影残差质检。

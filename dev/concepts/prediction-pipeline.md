@@ -59,7 +59,7 @@ pnpm dev:worktree -- exec --mode test -- sh -c 'cd apps/api && .venv/bin/python 
   - 下游不支持原生掩码回映时以 `NativeMaskChildOutputUnsupported` 显式记阶段失败，禁止静默降级。
   - **引用图片后台原生结果资格（`reference_native_predictions`）**：先整组校验再执行首个 PUT；最终由 Learning 按版本→部署→发布持 `FOR SHARE NOWAIT`，再由 Inference 锁服务池/启用/成员/Registry；`PredictionMeta.extra.reference_native` 记录冻结生成证明，采纳时复核权限、严格原图与 RLE gate，不依赖已过期 AsyncJob。
 
-详见 [ADR-0088 模型目录与冻结管线](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0088-model-catalog-and-frozen-pipelines.md)。
+详见 [ADR-0207 模型目录与冻结管线](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0207-model-catalog-and-frozen-pipelines.md)。
 
 ## `predictions` 表与最终写入所有权
 

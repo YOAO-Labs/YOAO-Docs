@@ -25,7 +25,7 @@ last_reviewed: 2026-11-23
 | ML 协议、SDK 工件或训练与存储      | [ML CPU runner](/plugins/protocols/inference-v2#协议验证) 或[模块与领域专项](./how-to/run-specialized-tests)                     |
 
 - [测试归属清单](https://github.com/YOAO-Labs/YOAO/blob/dev/scripts/test-suites.json)维护 Python 测试根与 CI 套件：`node scripts/test-suite-inventory.mjs` 查未登记测试根，`bash scripts/run-ml-cpu-tests.sh list` 列 ML CPU 套件。
-- PR 仅改纯文档（`README.md`/`DEV.md`/普通 Markdown）时 `CI test planning` 跳过应用测试，合并至 `dev` 后仍跑全量。
+- 目标为 `dev` 或 `ci/**` 的 PR 在合并提交上运行全量 CI，包括只改文档的 PR。`dev` 推送、每日定时任务和手动触发的 `pr`、`full` 也都运行全量。先在 `CI / Plan` 查看测试清单，再看 `CI / Verdict` 的汇总结果。触发时间与重跑方式见[主仓库 PR 检查](https://github.com/YOAO-Labs/YOAO/blob/dev/DEV.md#pr-检查)。
 
 ## 2. 隔离并运行
 

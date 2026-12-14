@@ -14,7 +14,7 @@ last_reviewed: 2026-10-26
 
 ## 内容身份与兼容回填
 
-每个 `DatasetItem` 关联不可变 `DatasetAsset`（SHA-256 + 大小，数据库拒改）与 `DatasetAssetLocation`（[ADR-0091](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0091-dataset-content-and-location-identity.md)）。新上传/ZIP/连接器复制落托管根保留区 `_objects/<upload UUID>/` 并在 `metadata.storage_relative_path` 保存逻辑相对路径。历史 `content_hash` 仅作不可信 hint，旧未读项保持 `unverified`。
+每个 `DatasetItem` 关联不可变 `DatasetAsset`（SHA-256 + 大小，数据库拒改）与 `DatasetAssetLocation`（[ADR-0210](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0210-dataset-content-and-location-identity.md)）。新上传/ZIP/连接器复制落托管根保留区 `_objects/<upload UUID>/` 并在 `metadata.storage_relative_path` 保存逻辑相对路径。历史 `content_hash` 仅作不可信 hint，旧未读项保持 `unverified`。
 
 定位回填（`dry-run`/`verify` 走数据库 `READ ONLY`；`apply` 每批最多 `500` 条；中断可续跑 `--after <item UUID>`，最终须不带游标全量 `verify`；退出码 `0` 无错 / `1` 不一致或待映射 / `2` 异常）：
 

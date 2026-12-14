@@ -7,7 +7,7 @@ last_reviewed: 2026-12-13
 
 # 视频追踪标注
 
-视频任务在多模态工作台中切换为视频播放器与悬浮时间轴。播放/帧采样见[视频播放、帧导航与采样](./video-playback)，传播与 AI 追踪见[视频关键帧传播与 AI](./video-propagate)。
+视频画布下方的播放栏始终可见。点「展开时间轴」查看各条轨迹。跳帧与采样见[视频播放、帧导航与采样](./video-playback)，传播与 AI 追踪见[视频关键帧传播与 AI](./video-propagate)。
 
 ![真实城市交通视频任务工作台](../images/workbench/video-real-scene.png)
 

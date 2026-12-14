@@ -18,7 +18,7 @@ last_reviewed: 2026-12-14
 | G2 标定存储与修订历史   | `SensorCalibration`（`DatasetItem.metadata_`）+ 修订表 | `_jsonb_types.py` / `services/pointcloud_import.py` |
 | G3 3D 几何类型          | `Box3DGeometry` / `PointMaskGeometry`                | `app/schemas/_jsonb_types.py`                       |
 | G4 工具单位与文件类型   | 3D `lidar_box_3d` / `point_mask_3d` + 可选相机 2D 矢量单位；点云扩展名识别 | `constants/toolUnits.ts` / `_jsonb_types.py` / `services/dataset.py` |
-| G6 跨模态身份与相机 2D  | `scene_tracks.owner_sensor_role` + 统一 `annotations` 传感器上下文 | 见下文 G6（[ADR-0210](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0210-multimodal-2d-camera-annotation-model.md)） |
+| G6 跨模态身份与相机 2D  | `scene_tracks.owner_sensor_role` + 统一 `annotations` 传感器上下文 | 见下文 G6（[ADR-0215](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0215-multimodal-2d-camera-annotation-model.md)） |
 
 ## G1 · 多文件关联：`TaskDatasetItemLink`
 
@@ -92,7 +92,7 @@ flowchart TD
 - `ToolUnitId`：3D 点云工具为 `lidar_box_3d`（3D 框）与 `point_mask_3d`（3D 逐点掩码）；多模态项目同时可按需启用 2D 相机矢量工具单位 `bbox`、`rotated_bbox`、`region`（仅限相机 2D 多边形矢量，不含相机 `raster_mask`）、`polyline` 与 `keypoint`。
 - `services/dataset.py::_infer_file_type_from_ext` 将 `.pcd` / `.bin` / `.las` / `.ply` 识别为 `file_type="point_cloud"`。
 
-## G6 · SceneTrack 多模态成员与相机独立 2D 模型（[ADR-0210](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0210-multimodal-2d-camera-annotation-model.md)）
+## G6 · SceneTrack 多模态成员与相机独立 2D 模型（[ADR-0215](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0215-multimodal-2d-camera-annotation-model.md)）
 
 统一 `public.annotations` 写模型配合 `public.scene_tracks.owner_sensor_role` 同时承载主点云 3D 标注、3D 关联相机成员与相机独立 2D 标注/轨迹：
 
@@ -108,7 +108,7 @@ GET /tasks/{id}/point-cloud/manifest   （要求 project.data_type == "lidar"）
       cameras: [{ name, role, image_url, calibration }], expires_in }
 ```
 
-- **渲染管线、分块 LOD 与自适应点预算**：`project.type_key === "lidar"` 时按需加载 `ThreeDWorkbench`（独立 `vendor-three` / `vendor-three-webgpu` chunk）。`PointCloudScene` 在持久 Web Worker 解析 PCD（支持未压缩与 `DATA binary_compressed` LZF 压缩，含 `intensity` 与原生 `rgb`/`rgba` 通道，邻帧点云动态剔除/对齐亦在独立 Worker 按最新世代计算），按主透视/真·正交 BEV + Top/Side/Front 四视口单上下文 `viewport/scissor` 渲染；统一由 `three/webgpu` 实例化节点管线（实例化点精灵、六路相机纹理直采样、8 MiB LRU 深度遮挡栅格，默认启用 WebGPU，无适配器或设备丢失时自动回退至同一管线的 `webgl2-fallback`）及 `cuboidFitCompute` / `octreeCullCompute` GPU 计算核驱动，并统一接入 10 帧滑动帧耗时滞回的 `AutoPointBudgetController`（支持 `自动自适应 / 手动上限` 切换）。当 API 配置只读 `POINT_CLOUD_LOD_DIR` 且已通过离线构建器 `python -m app.cli.build_point_cloud_lod` 发布原件对应的 `aap-pointcloud-lod/v1` 八叉树包时，`GET /tasks/{id}/point-cloud/lod` 与 `/lod/chunks/{chunk_sha256}` 提供经过原件身份核验的 HTTP Range 流式节点读取。详见 [ADR-0209](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0209-experimental-unified-webgpu-engine.md) 与 [ADR-0208](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0208-point-cloud-chunked-lod-manifest.md)。
+- **渲染管线、分块 LOD 与自适应点预算**：`project.type_key === "lidar"` 时按需加载 `ThreeDWorkbench`（独立 `vendor-three` / `vendor-three-webgpu` chunk）。`PointCloudScene` 在持久 Web Worker 解析 PCD（支持未压缩与 `DATA binary_compressed` LZF 压缩，含 `intensity` 与原生 `rgb`/`rgba` 通道，邻帧点云动态剔除/对齐亦在独立 Worker 按最新世代计算），按主透视/真·正交 BEV + Top/Side/Front 四视口单上下文 `viewport/scissor` 渲染；统一由 `three/webgpu` 实例化节点管线（实例化点精灵、六路相机纹理直采样、8 MiB LRU 深度遮挡栅格，默认启用 WebGPU，无适配器或设备丢失时自动回退至同一管线的 `webgl2-fallback`）及 `cuboidFitCompute` / `octreeCullCompute` GPU 计算核驱动，并统一接入 10 帧滑动帧耗时滞回的 `AutoPointBudgetController`（支持 `自动自适应 / 手动上限` 切换）。当 API 配置只读 `POINT_CLOUD_LOD_DIR` 且已通过离线构建器 `python -m app.cli.build_point_cloud_lod` 发布原件对应的 `aap-pointcloud-lod/v1` 八叉树包时，`GET /tasks/{id}/point-cloud/lod` 与 `/lod/chunks/{chunk_sha256}` 提供经过原件身份核验的 HTTP Range 流式节点读取。详见 [ADR-0214](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0214-experimental-unified-webgpu-engine.md) 与 [ADR-0213](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0213-point-cloud-chunked-lod-manifest.md)。
 - **nuScenes 导入**：5 通道 `.pcd.bin` 转为小端序 `binary_xyz_f32` PCD，同时保留原 `.pcd.bin`、相机图与地图指纹供可信导出（见[点云导出格式](./lidar-export-formats.md)）。
 - **会话态测量层**：纯前端非持久化辅助层，锚点严格由 `PointCloudScene.pickPoint` 命中渲染点（不落地面/空域），计算三维距离/水平距离/`Δz`，切任务清空，只读模式可用。
 - **3D 框 CRUD**：复用 `POST/PATCH/DELETE /tasks/{id}/annotations`（`annotation_type="box_3d"`, `tool_unit_id="lidar_box_3d"`），主视图 `TransformControls`（`G`/`R`/`T`）与 PSR 面板、三视图及相机投影四方同步，新建框与 `z = groundZ` 求交落位。

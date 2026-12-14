@@ -100,7 +100,7 @@ uv run python scripts/audit_project_roles.py --output /tmp/role-audit-before.jso
 - **重开写入之后**：新模型写入无法无损回退——推荐保留新 schema 向前修复，或经业务确认按迁移前快照做显式数据回滚（丢失快照后写入）。
 - 若在仅应用 `0173` 后回退旧二进制：旧二进制不维护加性列，重新启用前须归档已采集证据并将区间内可变任务标记为「完整性未知」，不可信任遗留数组。
 
-完整细节见 [ADR-0075](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0075-platform-identity-vs-project-authority.md) 与 `docs/plans/1789807315_project-scoped-employee-roles.md`。
+权限边界见 [ADR-0075](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0075-platform-identity-vs-project-authority.md)。[实施与恢复演练记录](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/plans/archive/1789807315_project-scoped-employee-roles.md#outcome)不能代替目标库的备份与切换验收。
 
 ## 遗留审阅证据 {#遗留审阅证据}
 

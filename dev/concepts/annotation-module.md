@@ -40,7 +40,7 @@ last_reviewed: 2026-12-14
 | `class_name` / `geometry` / `confidence` | 类别名、JSONB 几何体与置信度 |
 | `parent_prediction_id` / `parent_annotation_id` | AI 来源软引用；单层父子框归属（须同 task、父框顶层且活跃；删除父框级联软删子框；前端 Alt 拖父框联动平移子框） |
 | `track_id` / `scene_track_id` / `temporal_role` | 跨帧链键 `trk_<uuid.hex>`；Scene Track 外键（`scene_tracks.owner_sensor_role` 区分主传感器与 `camera_*` 独立 2D 轨迹）；时间角色 `keyframe`/`derived`/`sample` |
-| `sensor_role` / `sensor_dataset_item_id` / `sensor_visibility` / `calibration_{revision,digest}` | 多模态相机 2D 上下文（前三项同空或同非空；标定修订与摘要在已标定相机成对非空、未标定相机成对为空；支持 6 类 2D 矢量几何与四列唯一索引 `(task_id, scene_track_id, sensor_role, annotation_type)`，见 [ADR-0210](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0210-multimodal-2d-camera-annotation-model.md)） |
+| `sensor_role` / `sensor_dataset_item_id` / `sensor_visibility` / `calibration_{revision,digest}` | 多模态相机 2D 上下文（前三项同空或同非空；标定修订与摘要在已标定相机成对非空、未标定相机成对为空；支持 6 类 2D 矢量几何与四列唯一索引 `(task_id, scene_track_id, sensor_role, annotation_type)`，见 [ADR-0215](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0215-multimodal-2d-camera-annotation-model.md)） |
 | `attributes` / `attributes_meta` | JSONB 属性与最小 sidecar 溯源（仅记 `origin=ai` 键及 `model_ref`；人工改值或删键时由 `_sync_attributes_meta` 清除，防残留） |
 | `is_active` / `was_cancelled` / `version` | 软删除标志（有效标注须 `is_active=True AND was_cancelled=False`）与乐观锁版本号 |
 
