@@ -33,11 +33,13 @@ last_reviewed: 2026-11-27
 | `yoao.trainer.ultralytics` | Ultralytics YOLO Trainer (`1.0.0`) | `ultralytics` `8.4.183` (`yoao-trainer/v1`) | `train`, `evaluate`, `preview`, `export_weights` | `AGPL-3.0-only` | [Ultralytics 训练器](./trainer/ultralytics) |
 | `yoao.trainer.libreyolo` | LibreYOLO Trainer (`1.0.0`) | `libreyolo` `1.6.0` (`yoao-trainer/v1`) | `train`, `evaluate`, `export_weights` | `MIT` | [LibreYOLO 训练器](./trainer/libreyolo) |
 
-## 官方通知渠道与格式适配器（2 个）
+## 官方通知渠道与格式适配器（4 个）
 
 | 扩展点 | `plugin_id` | 显示名称 | 协议与运行时 | 能力与出站限制 | 详细说明 |
 | --- | --- | --- | --- | --- | --- |
+| `notification_channel` | `yoao-dingtalk-dm` | 钉钉企业通知 (`1.0.0`) | `yoao-notification-channel/v1`，Node.js >=20 | `deliver`, `verify_address`（出站仅 `api.dingtalk.com`） | [钉钉企业通知](./notification-channel/dingtalk-dm) |
 | `notification_channel` | `yoao-feishu-dm` | 飞书私信 (`1.0.0`) | `yoao-notification-channel/v1`，Node.js >=20 | `deliver`, `verify_address`（出站仅 `open.feishu.cn`） | [飞书私信](./notification-channel/feishu-dm) |
+| `notification_channel` | `yoao-wecom-dm` | 企业微信应用通知（支持个人微信） (`1.0.0`) | `yoao-notification-channel/v1`，Node.js >=20 | `deliver`, `verify_address`（出站仅 `qyapi.weixin.qq.com`） | [企业微信应用通知（支持个人微信）](./notification-channel/wecom-dm) |
 | `format_adapter` | `yoao.format.labelme-json` | LabelMe JSON (`1.0.0`) | `yoao-format-adapter/v1`，Node.js >=20 | `import`, `export`（无外部出站 `[]`） | [LabelMe JSON](./format-adapter/labelme-json) |
 
 <!-- plugin-catalog:end -->

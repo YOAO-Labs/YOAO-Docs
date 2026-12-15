@@ -84,6 +84,23 @@
 | GET | `/primary-pool-project-counts` |
 | GET | `/runtime-snapshot` |
 
+## `admin_plugin_deployments.py`
+
+| Method | Path |
+|---|---|
+| GET | `/status` |
+| POST | `/resolve-image` |
+| POST | `/nodes/{deployment}/check` |
+| POST | `/nodes/{deployment}/onboard` |
+| POST | `/runners/heartbeat` |
+| POST | `/runners/claim` |
+| POST | `/runners/jobs/{job_id}/progress` |
+| POST | `/jobs` |
+| GET | `/jobs/{job_id}` |
+| POST | `/jobs/{job_id}/acknowledge` |
+| DELETE | `/jobs/{job_id}` |
+| POST | `/jobs/prune` |
+
 ## `admin_plugin_installations.py`
 
 | Method | Path |
@@ -664,6 +681,17 @@
 | GET | `/datasets/{dataset_id}/items/{item_id}/original-identity` |
 | GET | `/datasets/{dataset_id}/items/{item_id}/original` |
 
+## `plugins.py`
+
+| Method | Path |
+|---|---|
+| GET | `/catalog-status` |
+| GET | `/instances` |
+| POST | `/instances/{extension_point}/{instance_id}/start` |
+| POST | `/inspect-url` |
+| GET | `/catalog` |
+| POST | `/catalog/sync` |
+
 ## `point_cloud_quality.py`
 
 | Method | Path |
@@ -950,6 +978,9 @@
 | PATCH | `/system` |
 | POST | `/system/reset` |
 | POST | `/system/test-smtp` |
+| GET | `/plugins` |
+| PUT | `/plugins/allowlists` |
+| DELETE | `/plugins/allowlists/{key}` |
 
 ## `task_views.py`
 
@@ -1315,4 +1346,4 @@
 
 ---
 
-_共 113 模块 / 788 路由_
+_共 115 模块 / 809 路由_

@@ -3,7 +3,7 @@ title: 环境变量参考
 audience: [dev, ops]
 type: reference
 status: stable
-last_reviewed: 2026-12-14
+last_reviewed: 2026-12-15
 ---
 
 # 环境变量参考
@@ -211,6 +211,7 @@ last_reviewed: 2026-12-14
 | `ML_MANAGED_BACKEND_URLS` | `—` | Credential trust map, not discovery. SAM requires an explicit mapping; unrelated defaults remain. |
 | `ML_MANAGED_BACKEND_URLS` | `{"gsam2":"http://172.17.0.1:8001","sam3":"http://172.17.0.1:8002","yolo":"http://172.17.0.1:8003","onnxtools":"http://172.17.0.1:8004","rapidocr":"http://172.17.0.1:8005"}` | — |
 | `ML_BACKEND_OPERATIONS_DIR` | `./data/backend-manager` | Restricted local operation queue; the separate host runner owns Docker access. |
+| `PLUGIN_DEPLOY_OPERATIONS_DIR` | `./data/plugin-deployer` | Restricted plugin deployment queue shared by API and host-side plugin-deployer-runner.py. |
 | `YOLO_BUILD_TIMEOUT` | `30` | — |
 | `YOLO_IDLE_UNLOAD_SECONDS` | `600` | — |
 | `YOLO_IDLE_CHECK_INTERVAL` | `60` | — |
@@ -613,6 +614,7 @@ last_reviewed: 2026-12-14
 | `NOTIFICATION_CHANNEL_ENCRYPTION_KEY_FILE` | `—` | — |
 | `NOTIFICATION_CHANNEL_HOST_ALLOWLIST` | `—` | 外部通知通道 SSRF 允许列表：私网主机的域名/IP/CIDR（留空仅允许公网 HTTPS）。 |
 | `NOTIFICATION_CHANNEL_ALLOW_INSECURE_HTTP_HOSTS` | `—` | 外部通知通道允许明文 http:// 的私网主机列表（仅限私网/容器网，留空强制 HTTPS）。 |
+| `PERSONAL_NOTIFICATION_EGRESS_HOST_ALLOWLIST` | `—` | 个人免部署自定义 Webhook / 自建 Bark 公网域名白名单（仅限公网 HTTPS，禁止私网与回环地址；留空拒绝自定义域名）。 |
 | `NOTIFICATION_CHANNEL_DELIVERY_DATABASE_URL` | `—` | 可选：专用外部通知投递受限数据库账号（yoao_notification_channel_delivery_client）DSN。 |
 | `NOTIFICATION_CHANNEL_DELIVERY_DATABASE_URL_FILE` | `—` | — |
 | `NOTIFICATION_CHANNEL_VERIFY_RATE_LIMIT_PER_MINUTE` | `5` | 每用户每通道 verify-address 限流上限（次/分钟，1..60）与 Beat 扫描间隔（秒，2..300）。 |
@@ -623,6 +625,11 @@ last_reviewed: 2026-12-14
 | `FORMAT_ADAPTER_ALLOW_INSECURE_HTTP_HOSTS` | `—` | 外部格式适配器允许明文 http:// 的私网主机列表（仅限私网/容器网，留空强制 HTTPS）。 |
 | `INFERENCE_PLUGIN_PRIVATE_HOST_ALLOWLIST` | `—` | 直连推理插件 SSRF 私网允许列表：私网主机的域名/IP/CIDR（留空拒绝私网地址）。 |
 | `INFERENCE_PLUGIN_LOOPBACK_HOST_ALLOWLIST` | `—` | 直连推理插件本地回环允许列表（仅裸机 venv/conda 本地直连或本地验收时显式配置，如 127.0.0.1,::1,localhost）。 |
+| `PLUGIN_CATALOG_SOURCE_HOST_ALLOWLIST` | `—` | 第三方插件市场 URL 清单预检允许列表：放行内网 Git 仓库或清单源主机（留空仅允许公网 HTTPS）。 |
+| `PLUGIN_OFFICIAL_CATALOG_REPO` | `YOAO-Labs/YOAO-Plugins` | 官方插件目录远端同步源（owner/repo 或 https://github.com/owner/repo）与默认引用（分支/标签/提交）。 |
+| `PLUGIN_OFFICIAL_CATALOG_REF` | `main` | — |
+| `PLUGIN_CATALOG_CACHE_DIR` | `—` | 官方插件目录本地原子缓存目录（留空默认 $XDG_CACHE_HOME/ai-annotation-platform/plugin-catalog，未设置则回退 ~/.cache/ai-annotation-platform/plugin-catalog；相对路径按仓库根目录解析）。 |
+| `PLUGIN_CATALOG_GITHUB_TOKEN` | `—` | 可选：访问 GitHub API 同步官方插件目录时的访问令牌（提高限额或访问私有镜像仓库）。 |
 
 ## 独立 Assets 来源服务（可选，不进入默认 Compose）
 
