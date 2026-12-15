@@ -3,7 +3,7 @@ title: 测试指南
 audience: [dev]
 type: how-to
 status: stable
-last_reviewed: 2026-11-23
+last_reviewed: 2026-12-15
 ---
 
 # 测试指南
@@ -25,7 +25,7 @@ last_reviewed: 2026-11-23
 | ML 协议、SDK 工件或训练与存储      | [ML CPU runner](/plugins/protocols/inference-v2#协议验证) 或[模块与领域专项](./how-to/run-specialized-tests)                     |
 
 - [测试归属清单](https://github.com/YOAO-Labs/YOAO/blob/dev/scripts/ci/test-suites.json)维护 Python 测试根与 CI 套件：`node scripts/ci/test-suite-inventory.mjs` 查未登记测试根，`bash scripts/ci/run-ml-cpu-tests.sh list` 列 ML CPU 套件。
-- 目标为 `dev` 或 `ci/**` 的 PR 在合并提交上运行全量 CI，包括只改文档的 PR。`dev` 推送、每日定时任务和手动触发的 `pr`、`full` 也都运行全量。先在 `CI / Plan` 查看测试清单，再看 `CI / Verdict` 的汇总结果。触发时间与重跑方式见[主仓库 PR 检查](https://github.com/YOAO-Labs/YOAO/blob/dev/DEV.md#pr-检查)。
+- **分层 CI 与周度全量（[ADR-0216](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0216-tiered-ci-weekly-full-and-rc-verification.md)）**：目标为 `dev` 或 `ci/**` 的 PR、`dev` 推送及手动 `tier=pr` 均由 `CI / Plan`（`scripts/ci/plan-ci.mjs`）按变更域选测（纯文档改动仅跑 `CI / Docs` 与文档子集 `CI / Lint`；未知路径或改动 CI 规则回退至全部 PR 级作业）；`CI / Verdict`（`scripts/ci/verify-ci-verdict.py` 与 `audit-e2e-requirements.mjs`）严格 fail-closed 核验回执与零用例/全跳过。每周日 UTC 20:17（北京时间周一 04:17）及手动 `tier=full` 执行全量（后端 4 片 + 32 套 E2E），失败由 `CI / Report`（`scripts/ci/nightly-report.py`）自动维护 `ci-nightly` issue；两周耗时与漏检度量见 `scripts/ci/ci-metrics.py`。详见[主仓库 PR 检查](https://github.com/YOAO-Labs/YOAO/blob/dev/DEV.md#pr-检查)。
 
 ## 2. 隔离并运行
 
@@ -41,8 +41,8 @@ pnpm dev:worktree -- exec --mode test -- \
   bash -lc 'cd apps/api && .venv/bin/python -m pytest -q tests/test_smoke.py'
 ```
 
-- 复验 CI 分片沿用对应 Job 的 `--shard-index` / `--shard-count`；需真实提交或并发锁时用独立连接，不以 SAVEPOINT 冒充 commit。
-- 四个 API 分片直接安装 `apps/api/uv.lock`。SDK 分发测试从仓库指定的官方发布获取并校验 `yoao-plugin-sdk` 制品。
+- 复验 CI 分片沿用对应 Job 的 `--shard-tier`（PR 层 3 片子集跳过 `pr.full_only`，改动测试经 `--include-tests` 回拉；全量 4 片）与 `--shard-index` / `--shard-count`（分片计划由 `apps/api/tests/plan_shards.py` 生成）；需真实提交或并发锁时用独立连接，不以 SAVEPOINT 冒充 commit。
+- API 分片直接安装 `apps/api/uv.lock`。SDK 分发测试从仓库指定的官方发布获取并校验 `yoao-plugin-sdk` 制品。
 - 在 `apps/api` 运行 `uv run --locked python -m scripts.qualify_nuscenes_export` 可复验 NuScenes 导出。该命令生成真实导出包，再使用独立锁定的官方 devkit 读取样本链和点云。
 
 ### 前端：Vitest + MSW (`apps/web`)

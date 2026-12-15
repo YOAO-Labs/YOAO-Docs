@@ -102,15 +102,17 @@ function parseOfficialPlugins(docsRoot) {
   const inferenceSec = sections.find((s) => /推理/.test(s.heading));
   const trainerSec = sections.find((s) => /训练/.test(s.heading));
   const otherSec = sections.find((s) => /通知|格式/.test(s.heading));
+  const themeSec = sections.find((s) => /主题/.test(s.heading));
 
-  if (!inferenceSec || !trainerSec || !otherSec) {
+  if (!inferenceSec || !trainerSec || !otherSec || !themeSec) {
     throw new Error(
-      "[generate-home-stats] Expected inference, trainer, and notification/format sections in plugins/official/index.md",
+      "[generate-home-stats] Expected inference, trainer, notification/format, and theme sections in plugins/official/index.md",
     );
   }
 
   const inference = assertPositiveInt(inferenceSec.rows.length, "officialPlugins.inference");
   const trainer = assertPositiveInt(trainerSec.rows.length, "officialPlugins.trainer");
+  const theme = assertPositiveInt(themeSec.rows.length, "officialPlugins.theme");
 
   let notificationChannel = 0;
   let formatAdapter = 0;
@@ -131,7 +133,7 @@ function parseOfficialPlugins(docsRoot) {
   assertPositiveInt(formatAdapter, "officialPlugins.formatAdapter");
 
   const total = assertPositiveInt(
-    inference + trainer + notificationChannel + formatAdapter,
+    inference + trainer + notificationChannel + formatAdapter + theme,
     "officialPlugins.total",
   );
 
@@ -141,6 +143,7 @@ function parseOfficialPlugins(docsRoot) {
     trainer,
     notificationChannel,
     formatAdapter,
+    theme,
   };
 }
 

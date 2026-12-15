@@ -1,7 +1,7 @@
 {
   "apiRoutes": 809,
   "apiModules": 115,
-  "docPages": 268,
+  "docPages": 271,
   "extensionPoints": 5,
   "extensionPointIds": [
     "inference",
@@ -11,10 +11,11 @@
     "theme"
   ],
   "officialPlugins": {
-    "total": 10,
+    "total": 16,
     "inference": 6,
     "trainer": 2,
-    "notificationChannel": 1,
-    "formatAdapter": 1
+    "notificationChannel": 3,
+    "formatAdapter": 1,
+    "theme": 4
   }
 }

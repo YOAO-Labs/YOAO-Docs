@@ -2,7 +2,7 @@
 audience: [project_admin, super_admin]
 type: explanation
 status: stable
-last_reviewed: 2026-12-14
+last_reviewed: 2026-12-15
 ---
 
 # 工具维度类别 / 属性
@@ -27,13 +27,11 @@ last_reviewed: 2026-12-14
 - 仅允许对 **boolean** 属性勾选「遮挡样式」；值为 `true` 时画布框渲染为虚线半透明。
 - 仅图片任务消费此渲染开关，切换走该属性绑定的数字键或属性面板（旧 `O` 键已废弃）；导出时随普通属性输出。视频遮挡是独立机制（关键帧 `occluded` 字段，快捷键 `Q`）。
 
-## 视频「单帧 / 轨迹」开关
+## 单帧 / 轨迹模式开关（视频与 Scene 点云）
 
-视频项目的 `bbox`、`region`、`polyline` 可分别开关单帧与轨迹形态（`rotated_bbox` 与 `keypoint` 仅单帧）：
-
-- 同工具单位的单帧与轨迹共用类别、颜色、排序与属性 schema；**至少保留一种形态开启**。
-- 关闭某种形态仅隐藏工具栏新增入口，**不删除或校验已有标注**。
-- 视频 `keypoint` 须为类别配置 `keypoint_schema` 命名节点，否则入口置灰。
+- **视频项目**：`bbox`、`region`、`polyline` 可分别开关单帧与轨迹形态（`rotated_bbox` 与 `keypoint` 仅单帧），同工具单位共用类别、颜色、排序与属性 schema，且**至少保留一种形态开启**。视频 `keypoint` 须为类别配置 `keypoint_schema` 命名节点。
+- **点云项目**：非 Scene 点云项目仅允许单帧标注（不提供轨迹模式）。Scene 点云项目可在创建项目或「类别与属性」中，为 `lidar_box_3d` 与支持轨迹的相机 2D 工具分别配置「单帧与轨迹」「仅单帧」或「仅轨迹」。
+- 关闭某种形态仅限制新增入口，**不删除或校验已有标注**。
 
 ## 导入、预填与删除清理边界
 

@@ -3,7 +3,7 @@ title: 版本升级指南
 audience: [ops]
 type: how-to
 status: stable
-last_reviewed: 2026-10-28
+last_reviewed: 2026-12-15
 ---
 
 # 版本升级指南
@@ -114,6 +114,12 @@ PY
 | `0194`–`0205` | 内容身份、九用途绑定、存储位置、目录扫描、原地引用与周期同步 | API、`default`/`worker_direct` Worker、Beat | 先统一 `MINIO_ENDPOINT` 再跑[定位回填](/dev/concepts/storage-connections#内容身份与兼容回填)与[旧原件补算](/dev/concepts/storage-connections#显式补算旧托管原件)；非空禁降级 |
 | `0206`–`0215` | 个人视图、质量检测、占用快照、原图缓存归属、位置访问维护 | API、`default`/`cleanup`/`ml` Worker、Beat | 未收尾访问禁按 TTL 强清 |
 | `0216`–`0267` | 27 类对象归属、版本化预标输入、九用途切换、迁移清单/复制/窗口/封存/发布/切换、站点 Agent 与备用来源 | API 及全部存储消费 Worker、Beat | 逐项顺序与禁降级边界见[一致备份与隔离恢复演练](/ops/deploy/storage-recovery) |
+
+### 插件市场、高级系统设置与通知渠道迁移（`bo0553`–`bo0558`）
+
+- **`bo0553`–`bo0554`（插件出网白名单与 37 项运行时系统设置）**：扩展 `yoao_settings_v1` 覆盖范围；无停机迁移，升级后刷新 API 与全部 Worker。
+- **`bo0555`–`bo0557`（推理插件端口回收、性能统计过滤与服务池清理）**：`bo0555` 将 `ml_backend_registry (url)` 唯一索引改为排除 `retired` 插件的部分唯一索引；`bo0556` 将已退役/未启用插件移出性能统计；`bo0557` 清理历史遗留孤立插件服务池并启用活跃单实例池。
+- **`bo0558`（内置个人免部署通知通道与受管通知部署）**：在 `yoao_notifications_v1` 引入 `mode = 'builtin_personal'`、每用户加密凭据与 `next_dispatch_at` 独立限流，并种子写入 8 种内置个人通道（初始 `disabled`）。采用受限运行角色的部署在执行 `alembic upgrade head` 后，须同步重放更新后的 `infra/docker/m2b-runtime-grants.sql` 与 `infra/docker/module-data-grants.sql`；启用内置个人通道或受管通知容器一键部署前，确保 API 与 Celery Worker 配置一致的 `NOTIFICATION_CHANNEL_ENCRYPTION_KEY`。
 
 ### 视频媒体处理与标注类型
 

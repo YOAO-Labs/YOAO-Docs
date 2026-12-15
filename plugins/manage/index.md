@@ -1,10 +1,10 @@
 ---
 title: 安装与运行管理
-description: YOAO 管理员如何安装推理插件、注册启用训练器、核验资产及迁移历史收据
+description: YOAO 全角色插件市场、宿主机多节点容器部署器、出网白名单、yoao plugins CLI 与收据迁移指南
 audience: [super_admin, project_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-15
 ---
 
 # 安装与运行管理
@@ -17,15 +17,37 @@ YOAO 对所有扩展点强制执行「发现不等于资格」：管理员显式
   <DocLinkCard title="历史清单与收据迁移" desc="alembic plugin_capabilities_inventory 与 yoao plugins migrate-state" href="/plugins/manage/legacy-migration" />
 </div>
 
+## 全角色插件市场与权限分层（`/plugins`）
+
+平台一级导航提供全角色可见的**插件市场**（`/plugins`），按职责拆分为三层权限，并对非超管角色在服务端彻底剥离内网地址、凭据与容器标识：
+
+| 角色 | 允许操作 | 关键接口 |
+| --- | --- | --- |
+| 所有登录角色 | 浏览官方与已导入第三方目录、阅读双语 `README` / `INSTALL`、启用个人声明式主题、在「我的接收与订阅」绑定与验证外部通知渠道 | `GET /api/v1/plugins/catalog`、`GET /api/v1/plugins/catalog-status`、`POST /api/v1/plugins/inspect-url` |
+| `project_admin` | 查看脱敏的「已部署实例」视图，仅可启动超级管理员已部署并核验通过的插件实例（无停用、退役或安全配置权） | `GET /api/v1/plugins/instances`、`POST /api/v1/plugins/instances/{extension_point}/{instance_id}/start` |
+| `super_admin` | 远端同步官方目录（默认 `YOAO-Labs/YOAO-Plugins`）、四域后端实例治理、受控镜像构建、宿主机多节点容器部署与 8 组出网白名单管理 | `POST /api/v1/plugins/catalog/sync`、`/api/v1/admin/plugin-deployments/*`、`GET/PUT/DELETE /api/v1/settings/plugins` |
+
+- **远端目录同步与第三方预检**：`POST /api/v1/plugins/catalog/sync` 按 `PLUGIN_OFFICIAL_CATALOG_REPO` / `PLUGIN_OFFICIAL_CATALOG_REF` 动态发现五类扩展插件，离线校验清单、主题对比度与图标安全边界，锁定精确提交 SHA 与整包 SHA-256 并原子写入 `PLUGIN_CATALOG_CACHE_DIR`。第三方 Git 或清单 URL 经 `POST /api/v1/plugins/inspect-url` 预检后加入目录，仅入目录不直接启动服务。
+- **插件出网白名单**：在「系统设置 → 高级设置」或 `GET/PUT/DELETE /api/v1/settings/plugins` 集中覆写 8 组出网白名单（直连推理私网/回环、格式适配器私网/明文 HTTP、组织通知渠道私网/明文 HTTP、个人自定义 Webhook 公网域名 `PERSONAL_NOTIFICATION_EGRESS_HOST_ALLOWLIST` 及第三方目录源 `PLUGIN_CATALOG_SOURCE_HOST_ALLOWLIST`），数据库覆写优先、环境变量回退，保留链路本地与保留网段 SSRF 硬拦截。
+
 ## 按扩展点选择管理路径
 
 | 扩展点 | 安装与生命周期入口 | 说明 |
 | --- | --- | --- |
-| `inference`（容器安装） | `yoao plugins prepare` / `install` / `approve-assets` / `disable` / `restart` / `upgrade` | 平台不直接访问 Docker socket；由管理员在部署机安装受管容器并提交收据，见[安装官方与自定义推理插件](./inference-install) |
-| `inference`（直连 HTTP） | 控制台「模型市场 → 注册管理」或 `yoao plugins register-direct` | 适用于外部已有 HTTP 服务，详见[模型服务注册](/user-guide/superadmin/ml-backend-registry) |
-| `trainer` | `yoao plugins trainer {register,qualify,enable,disable,retire}` | 同 `framework_id` 仅允许单个活跃插件，见[注册与启用训练器插件](./trainer-install) |
-| `notification_channel` | `/api/v1/admin/notification-channels` | 登记通道 URL、Bearer 密钥与收件人 `address_schema` 验证，参考[飞书私信插件](../official/notification-channel/feishu-dm) |
-| `format_adapter` | `/api/v1/admin/format-adapters` | 登记解析与导出 HTTP 端点、Bearer 密钥与支持媒体类型，参考[LabelMe JSON 插件](../official/format-adapter/labelme-json) |
+| `inference`（容器安装） | 插件市场（经宿主机 `plugin-deployer-runner.py`）或 `yoao plugins prepare/install/approve-assets/disable/restart/upgrade` | 平台 API 不挂载 Docker Socket；支持多节点部署、标签解析 `@sha256` 摘要、受控镜像构建与单实例服务池自动启用，见[安装官方与自定义推理插件](./inference-install) |
+| `inference`（直连 HTTP） | 插件市场或 `yoao plugins register-direct` | 适用于外部已有 HTTP 服务，运行态详情内嵌在插件详情页并与[模型服务注册](/user-guide/superadmin/ml-backend-registry)联动；旧 `/model-market?tab=registry&registry_view=plugins` 自动跳转至 `/plugins?tab=governance&ext=inference` |
+| `trainer` | 插件市场自动容器接入 / Web 结构化登记，或 `yoao plugins trainer {register,qualify,enable,disable,retire}` | 同 `framework_id` 仅允许单个活跃插件，见[注册与启用训练器插件](./trainer-install) |
+| `notification_channel` | 插件市场一键容器部署 / 端点接入 / 启用内置个人通道，或 `/api/v1/admin/notification-channels` | 组织级支持[飞书](../official/notification-channel/feishu-dm)、[钉钉](../official/notification-channel/dingtalk-dm)、[企业微信](../official/notification-channel/wecom-dm)；另内置 8 种零部署个人公网 HTTPS 通道（初始 `disabled`，由超管开启，需配置 `NOTIFICATION_CHANNEL_ENCRYPTION_KEY`） |
+| `format_adapter` | 插件市场接入或 `/api/v1/admin/format-adapters` | 登记解析与导出 HTTP 端点、Bearer 密钥与支持媒体类型，参考[LabelMe JSON 插件](../official/format-adapter/labelme-json) |
+| `theme` | 插件市场自助启用或 URL 导入 | 纯声明式 `--sc-*` JSON，按账号持久化同步，参考[官方主题插件](../official/theme/) |
+
+## 受控宿主机与多节点插件部署器
+
+API 永不挂载 Docker Socket。要在插件市场执行推理、训练器或通知渠道的容器部署、启停退役及受控镜像构建，须在目标宿主机运行独立执行器 `scripts/ops/plugin-deployer-runner.py`：
+
+- **本地队列模式（`--transport local`）**：与同机 API 共享 `PLUGIN_DEPLOY_OPERATIONS_DIR` 指定的 `0700` 私有目录。
+- **远程多节点模式（`--transport http`）**：无需共享目录或完整 `apps/api`，远程 GPU 节点仅需 Docker 与 `yoao` SDK，可用 `scripts/ops/bootstrap-remote-deployer.sh` 引导；Runner 通过 `/api/v1/admin/plugin-deployments/runners/{heartbeat,claim,jobs/{job_id}/progress}` 按节点隔离领取任务并回传实时流式日志与本机已占用端口、私仓信任列表及缓存镜像清单。
+- **部署闭环能力**：支持 `POST /api/v1/admin/plugin-deployments/resolve-image` 将 `repo:tag` 解析为不可变 `@sha256` 摘要与镜像清单标签、`POST .../nodes/{deployment}/{check,onboard}` 自检节点配置并一键放行私网白名单、受控镜像构建（`build_plugin_image`，需显式配置 `--allowed-build-roots` / `--allowed-git-hosts` / `--build-push-registries`），以及任务记录单条删除或批量清理（`DELETE .../jobs/{job_id}`、`POST .../jobs/prune`，运行中与 `requires_inspection` 任务禁止删除）。部署失败时 Runner 自动清理未激活容器并撤销平台预留释放端口。
 
 ## 安装工具环境准备
 

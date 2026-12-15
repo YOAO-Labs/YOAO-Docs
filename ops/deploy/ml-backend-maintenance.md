@@ -2,7 +2,7 @@
 audience: [ops, super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-11-19
+last_reviewed: 2026-12-15
 ---
 
 # 本机 ML 服务维护
@@ -53,3 +53,11 @@ apps/api/.venv/bin/python scripts/ops/ml-backend-runner.py \
 
 - 完整输出仅存于 `<operations-dir>/<任务 UUID>.log`（不返回浏览器），按日志保留策略清理。
 - runner 重启不自动重放旧任务；未开始任务安全取消。停止阶段后失败、跟踪超时或执行中中断会阻塞新提交：须先在宿主机核实旧容器是否仍在退出、新容器与模型挂载状态（勿强杀在途推理），确认安全后停 runner 并以原命令附加 `--acknowledge-interrupted <任务 UUID>` 启动以解除队列阻塞，再由超管重新提交。程序不提供强杀、自动回滚或删数据选项。
+
+## 与多节点插件部署器的边界
+
+本页 `scripts/ops/ml-backend-runner.py` 仅负责维护本机 Compose 中固定的五个官方 ML 服务。若需在[插件市场](/plugins/manage/)对任意节点执行推理、训练器或通知渠道插件容器部署、受控镜像构建与启停退役，请在目标宿主机运行独立的 `scripts/ops/plugin-deployer-runner.py`：
+
+- **本地队列模式**：设置 API 的 `PLUGIN_DEPLOY_OPERATIONS_DIR` 并以 `--transport local --operations-dir ...` 启动。
+- **远程多节点模式（推荐跨主机 GPU 节点）**：使用 `--transport http`（或用 `scripts/ops/bootstrap-remote-deployer.sh` 一键引导），无需共享目录或 `apps/api`，仅依赖 Docker 与 `yoao` SDK，按 `--deployment-name` 隔离注册并显式绑定 `--allowed-image-hosts`、非 `host` 的 `--docker-network`、`--allowed-ports`、`--endpoint-host` 与 `0600` 权限 `--token-file`；需在前端构建镜像时另显式配置 `--allowed-build-roots`、`--allowed-git-hosts` 与 `--build-push-registries`。
+- 遇中断锁定时核实宿主机容器状态后，使用 `--acknowledge-job <任务 UUID>` 或调用 `POST /api/v1/admin/plugin-deployments/jobs/{job_id}/acknowledge` 解除节点锁定。

@@ -3,7 +3,7 @@ title: 账户、管理与运维
 audience: [dev]
 type: how-to
 status: beta
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-15
 ---
 
 # 账户、管理与运维
@@ -40,7 +40,7 @@ last_reviewed: 2026-12-01
 ## 健康、系统配置与审计
 
 - **根健康**：`client.health` 访问 origin `/health*`（无 `/api/v1`，无需 API key）；组件故障返 `503` JSON 时 SDK 仍返回 typed report，CLI 输出报告后退出 `1`。超管详诊走 `admin_operations.system_health()`。
-- **系统设置（仅超管）**：`PATCH` 省略与 `null` 均不改，`smtp_password=""` 显式清除；恢复默认用 `reset`；推荐带 `expected_version`（`409` 重读）。`test-smtp --yes` 真实发信且限 3 次/分钟。
+- **系统设置（仅超管）**：`GET` 返回 37 项运行时参数、来源 `metadata` 与只读脱敏 `runtime_baseline`（`RuntimeBaselineItem`）；`PATCH` 省略与 `null` 均不改，`smtp_password=""` 显式清除；恢复默认用 `reset`；推荐带 `expected_version`（`409` 重读）。`test-smtp --yes` 真实发信且限 3 次/分钟。
 - **API Key `patch` vs `update`**：typed `api_keys.patch(..., ApiKeyUpdateRequest(expires_in_days=None))` **清除**有效期；旧 `update(..., expires_in_days=None)` 保持不修改语义。
 - **审计**：项目管理员仅见负责项目；归档、UTC 月汇总与导出仅超管可用。`detail_key` / `detail_value` 成对提交（空字符串有效）。同步导出上限 **50,000 行**（超限 `413`），归档分页会加载整月数据。
 

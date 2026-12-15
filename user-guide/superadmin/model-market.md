@@ -2,7 +2,7 @@
 audience: [project_admin, super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-15
 ---
 
 # 模型市场（/model-market）
@@ -55,6 +55,8 @@ last_reviewed: 2026-12-01
 
 ## 注册管理关键口径
 
+- **服务池与实例合并视图**：注册管理将「服务池」与「实例」合并为单一「服务池与实例」视图，路由模式与数据新鲜度统一在顶部摘要展示，问题中心收敛为摘要条按需展开。已退役插件自动从服务池、拓扑、运行态快照、实例列表与模型目录中过滤，激活受管插件自动启用其单实例服务池。
+- **与插件市场联动**：由插件承载的服务池、实例与 GPU 占用项提供直达 `/plugins?plugin=<id>&pTab=setup` 的跳转链接，推理插件的实例端点、健康探活、停流/恢复/卸载、GPU 显存配置与项目绑定摘要均内嵌于插件详情页。
 - **主服务池项目计数**：服务池的「项目」数仅统计以该池为**主服务池**且对当前账号可见的项目，不统计仅启用该池/实例的项目；共用实例的不同池独立计数，空成员池仍可能有主池绑定；无权或读取失败显示「不可用」而非 `0`。
 - **GPU 资源（仅超管）**：静态声明超售与运行时实际承诺（committed）分开统计；GPU 等待队列与实例等待队列分别计数，未上报不显示 `0`。
 
@@ -94,4 +96,5 @@ last_reviewed: 2026-12-01
 | `/model-market/video-jobs` | 客户端跳转至 `/ai-pre/jobs?tab=video` |
 | `/model-market?tab=failed` | 客户端跳转至 `/ai-pre/jobs?status=failed` |
 | `/model-market?tab=catalog` | 按分组迁移至 `tab=protocol` 或 `tab=models` |
+| `/model-market?tab=registry&registry_view=plugins` | 自动跳转至 `/plugins?tab=governance&ext=inference`（全部后端插件治理统一归口插件市场） |
 | `/ml-integrations` | 已废弃（无 301，返回 404）；后端 API 仍为 `/admin/ml-integrations/*` |

@@ -4,7 +4,7 @@ description: yoao-extension-manifest/v1 通用扩展清单字段结构、严格 
 audience: [dev, super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-15
 ---
 
 # Extension Manifest v1
@@ -31,6 +31,7 @@ last_reviewed: 2026-11-27
 | `capabilities` | 是 | 非空去重数组（1..16 项），限对应扩展点允许词表 | 声明插件能力 |
 | `resource` | 条件 | `{"memory_mb": <int 16..65536>}`；`theme` 与 `direct` 推理可选 | 容器内存限制 |
 | `extension` | 否 | JSON 对象 | 扩展点专属元数据，见下文 |
+| `icon` | 否 | 相对路径（`.svg` / `.png`） | 插件市场展示用图标资源，远端同步时校验大小与安全边界 |
 | `artifact` | 否 | 含 `@sha256:[0-9a-f]{64}` 的 OCI 引用 | 仅由管理员绑定镜像摘要时使用；`direct` 推理禁止携带 |
 
 ## 扩展点与能力映射
@@ -41,7 +42,7 @@ last_reviewed: 2026-11-27
 | `trainer` | `"yoao-trainer/v1"` | `train`、`evaluate`、`preview`、`export_weights` |
 | `notification_channel` | `"yoao-notification-channel/v1"` | `deliver`、`verify_address` |
 | `format_adapter` | `"yoao-format-adapter/v1"` | `import`、`export` |
-| `theme` | `"yoao-theme/v1"` | `light`、`dark` |
+| `theme` | `"yoao-theme/v1"` | `light`、`dark`（官方目录同步与双模主题同时放行 `theme.light`、`theme.dark`、`wcag-aa`） |
 
 ## 各扩展点 `extension` 字段要求
 
@@ -56,9 +57,18 @@ last_reviewed: 2026-11-27
 ### 2. `trainer` / `notification_channel` / `format_adapter` / `theme`
 
 - `trainer`：包含 `framework_id`、`framework_version`、可选 `requires_gpu`、`supported_tasks`、`supported_dataset_contracts` 等（官方示例见 `YOAO-Plugins/plugins/trainer/ultralytics/manifest.json`）。
-- `notification_channel`：包含 `channel_id`、`address_schema`（JSON Schema，约束用户接收地址格式）与 `allowed_egress_hosts`（出站域名白名单，例如 `["open.feishu.cn"]`）。
+- `notification_channel`：包含 `channel_id`、`address_schema`（JSON Schema，约束用户接收地址格式）、`allowed_egress_hosts`（出站域名白名单，例如 `["open.feishu.cn"]`）与可选 `config_schema`（封闭无正则 JSON Schema 子集，描述受管容器部署表单字段、目标环境变量 `env`、敏感密钥 `secret: true` 及只读挂载变量 `file_env`、主机默认值 `default_from_host`；禁止覆盖 `PATH`、`NODE_OPTIONS`、`YOAO_CHANNEL_*`、`LD_*` 与代理类敏感变量）。
 - `format_adapter`：包含 `format_id`、`adapter_version`、`manifest_version`、`media_types`、`option_schema` 与 `allowed_egress_hosts`（纯离线转换填 `[]`）。
-- `theme`：包含 `theme_id` 与 `tokens_file`（指向通过 `--sc-*` 校验的 JSON 文件）。
+- `theme`：包含 `tokens_file`（指向通过 `--sc-*` 校验的 JSON 文件）、可选 `theme_id`、`modes`（如 `["light", "dark"]`）与 `accent_preview`（明暗预览色）。
+
+## 双语插件文档目录约定
+
+官方与第三方仓库插件推荐将介绍文档与安装配置文档拆分并提供中英双语版本：
+
+- `README.md` / `README.zh-CN.md`：插件定位、能力边界与接口概览。
+- `INSTALL.md` / `INSTALL.zh-CN.md`：前置条件、部署方式、权重清单与环境变量参考。
+
+插件市场远端目录同步（`POST /api/v1/plugins/catalog/sync`）与 URL 预检（`POST /api/v1/plugins/inspect-url`）自动发现上述文档并在详情页提供中英文切换与站内相对链接跳转。
 
 ## 容器镜像标签约定
 

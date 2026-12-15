@@ -4,7 +4,7 @@ description: 使用 yoao plugins trainer CLI 与平台管理接口注册、核�
 audience: [super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-15
 ---
 
 # 注册与启用训练器插件
@@ -16,6 +16,10 @@ last_reviewed: 2026-11-27
 - 已通过 [CLI 检查与镜像打包](../sdk/cli-and-packaging) 完成 `yoao-plugin validate` 与 `yoao-plugin trainer check`。
 - 已导出 `yoao-extension-manifest/v1` 清单文件与插件 `describe` 生成的 `TrainerCapabilitiesV1` JSON。
 - 容器运行模式下，制品须为不可变 `@sha256:...` 镜像摘要；节点只读资产目录已准备好与 `manifest` / `architectures` 匹配的预训练基础权重（SHA-256 严格一致）。
+
+## 通过插件市场自动容器接入（可选）
+
+若目标宿主机已运行 `scripts/ops/plugin-deployer-runner.py`，超级管理员可在插件市场训练器详情页直接提交受管容器接入任务：Runner 自动拉取不可变镜像并在断网容器中依次执行 `describe → register → smoke-qualify`，同时流式上报进度日志。也支持在插件市场使用结构化表单手工登记清单，并由浏览器端按 `canonicalJsonSha256` 校验真实 `qualification-report.json` 后提交资格核验。
 
 ## CLI 操作步骤
 

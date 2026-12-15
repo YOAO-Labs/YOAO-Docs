@@ -55,8 +55,17 @@ const TRAINER_META = {
 };
 
 const OTHER_LABELS = {
+  "notification-channel/dingtalk-dm": "钉钉企业通知",
   "notification-channel/feishu-dm": "飞书私信",
+  "notification-channel/wecom-dm": "企业微信应用通知",
   "format-adapter/labelme-json": "LabelMe JSON",
+};
+
+const THEME_META = {
+  github: { label: "GitHub Primer", order: 1 },
+  gruvbox: { label: "Gruvbox Retro", order: 2 },
+  catppuccin: { label: "Catppuccin", order: 3 },
+  nord: { label: "Nord Arctic", order: 4 },
 };
 
 function parsePyprojectProject(text) {
@@ -155,8 +164,35 @@ function renderCatalogBlock() {
       `| \`${manifest.extension_point}\` | \`${manifest.plugin_id}\` | ${manifest.display_name} (\`${manifest.version}\`) | \`${manifest.protocol_version}\`，${runtime} | ${caps}（${hosts}） | [${linkLabel}](./${cat}/${slug}) |`,
     );
   }
+  lines.push("");
 
-  return lines.join("\n");
+  const themeSlugs = listSubdirs("plugins/theme").sort(
+    (a, b) => (THEME_META[a]?.order ?? 99) - (THEME_META[b]?.order ?? 99) || a.localeCompare(b),
+  );
+  const themeEntries = [];
+  for (const slug of themeSlugs) {
+    const manifest = readJsonIfExists(resolve(PLUGINS_ROOT, "plugins/theme", slug, "manifest.json"));
+    if (manifest) themeEntries.push({ slug, manifest });
+  }
+  lines.push(`## 官方主题插件（${themeEntries.length} 个）`, "");
+  lines.push("| `plugin_id` | 显示名称 | 协议与模式 | 能力与安全边界 | 详细说明 |");
+  lines.push("| --- | --- | --- | --- | --- |");
+  for (const { slug, manifest } of themeEntries) {
+    const ext = manifest.extension ?? {};
+    const modes = Array.isArray(ext.modes) && ext.modes.length
+      ? ext.modes.map((m) => `\`${m}\``).join(" / ")
+      : "`light` / `dark`";
+    const caps = (manifest.capabilities ?? []).map((c) => `\`${c}\``).join(", ");
+    const linkLabel = THEME_META[slug]?.label || manifest.display_name || slug;
+    lines.push(
+      `| \`${manifest.plugin_id}\` | ${manifest.display_name} (\`${manifest.version}\`) | \`${manifest.protocol_version}\`，${modes} | ${caps}（纯 \`--sc-*\` JSON，无脚本） | [${linkLabel}](./theme/#${slug}) |`,
+    );
+  }
+
+  return {
+    markdown: lines.join("\n"),
+    total: infSlugs.length + trainerSlugs.length + otherEntries.length + themeEntries.length,
+  };
 }
 
 function spliceMarker(fileText, startMarker, endMarker, body, fileLabel) {
@@ -173,11 +209,11 @@ function spliceMarker(fileText, startMarker, endMarker, body, fileLabel) {
 
 const current = readFileSync(TARGET, "utf8");
 const rendered = renderCatalogBlock();
-const updated = spliceMarker(current, START, END, rendered, "plugins/official/index.md");
+const updated = spliceMarker(current, START, END, rendered.markdown, "plugins/official/index.md");
 
 emitGenerated({
   dst: TARGET,
   content: updated,
   label: "generate-plugin-catalog",
-  detail: "YOAO-Plugins 10 plugins",
+  detail: `YOAO-Plugins ${rendered.total} plugins`,
 });

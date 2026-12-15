@@ -53,7 +53,8 @@ test("collectHomeStats extracts verified positive counts from the repository", (
     stats.officialPlugins.inference +
       stats.officialPlugins.trainer +
       stats.officialPlugins.notificationChannel +
-      stats.officialPlugins.formatAdapter,
+      stats.officialPlugins.formatAdapter +
+      stats.officialPlugins.theme,
   );
 
   const json = formatHomeStats(stats);

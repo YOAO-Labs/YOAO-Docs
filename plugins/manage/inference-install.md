@@ -1,19 +1,27 @@
 ---
 title: 安装官方与自定义推理插件
-description: 超级管理员使用 yoao plugins CLI 在部署机准备、资格核验、批准资产、重启、升级与卸载推理插件
+description: 超级管理员通过插件市场多节点部署器或 yoao plugins CLI 准备、构建、资格核验、批准资产、重启、升级与卸载推理插件
 audience: [super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-15
 ---
 
 <span id="可安装推理插件" aria-hidden="true"></span>
 
 # 安装官方与自定义推理插件
 
-超级管理员在可访问 Docker 的部署机上通过 `yoao plugins` 安装推理插件；平台 API 本身不访问 Docker socket，也不会自动发现容器。若只需要连接外部已部署好的 HTTP 推理服务，请返回 [模型服务注册](/user-guide/superadmin/ml-backend-registry)。
+超级管理员可通过两条受控路径安装推理插件容器：一是在目标宿主机运行 `scripts/ops/plugin-deployer-runner.py` 后从插件市场（`/plugins`）可视化执行部署、镜像构建与启停退役；二是直接在部署机通过 `yoao plugins` CLI 执行。平台 API 本身永不访问 Docker Socket，也不会自动发现容器。若只需要连接外部已部署好的 HTTP 推理服务，可在插件市场直连接入或参阅[模型服务注册](/user-guide/superadmin/ml-backend-registry)。
 
-## 前置条件与环境隔离
+## 通过插件市场与宿主机部署器部署（可选）
+
+在本地或远程 GPU 节点启动 `scripts/ops/plugin-deployer-runner.py`（远程节点可用 `scripts/ops/bootstrap-remote-deployer.sh` 引导，通过 `--transport http` 通信并显式绑定 `--allowed-image-hosts`、`--docker-network`、`--allowed-ports`、`--endpoint-host` 与 `--token-file`）后，超管可在插件详情页直接完成以下闭环：
+
+- **节点自检与标签解析**：通过 `POST /api/v1/admin/plugin-deployments/nodes/{deployment}/{check,onboard}` 核对节点私网白名单、GPU Arbiter 与 Docker 私有仓库配置；通过 `resolve-image` 将 `repo:tag` 解析为不可变 `@sha256` 摘要并提取 `io.yoao.plugin.manifest`。
+- **受控镜像构建**：若 Runner 显式配置 `--allowed-build-roots`、`--allowed-git-hosts` 或 `--build-push-registries`，可提交 `build_plugin_image`（由 `scripts/ops/plugin_image_recipes.py` 注入匹配 SDK 与受管清单），实时流式查看构建与推送日志后直接跳转部署。
+- **自动端口回收与单实例池启用**：部署弹窗自动避开节点心跳上报的已占用端口，将 `qualifying`（GPU 资格校验）与 `activating`（容器激活）拆分跟踪；失败时 Runner 自动清理未激活容器并撤销平台预留释放端口（不再阻塞队列，且 `ml_backend_registry` 唯一索引已排除 `retired` 插件）。激活后自动启用对应单实例服务池，退役时自动移除成员并清理空池；实例运行态、健康探活、停流/恢复/卸载与项目绑定摘要均内嵌于插件详情页。
+
+## CLI 前置条件与环境隔离
 
 - 非 root 的 Docker 管理员账号；托管容器沿用操作者的 UID/GID，每个安装使用独立的私有状态目录（权限 `0700`）。
 - 显式非 `host` 的 Docker 网络与已加载的不可变 OCI 摘要镜像（`@sha256:...`）。

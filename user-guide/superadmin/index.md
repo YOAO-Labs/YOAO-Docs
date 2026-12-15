@@ -3,7 +3,7 @@ title: 超级管理员手册
 audience: [super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-15
 ---
 
 # 超级管理员手册
@@ -34,6 +34,7 @@ last_reviewed: 2026-12-01
 | 用户、角色与离职交接 | [用户与权限](./user-management) |
 | 存储位置、站点 Agent 与九用途映射 | [存储位置与连接器](../datasets/storage-connections) · [跨网络站点与 Agent](../datasets/site-agents) · [九用途映射与受控切换](../datasets/purpose-bindings) |
 | 容量盘点、回收与迁移准备 | [存储诊断与容量账目](../datasets/storage-operations) · [原件访问、归档与保留回收](../datasets/lifecycle-and-retention) · [对象存储迁移准备](../datasets/storage-migration) |
+| 插件市场（`/plugins`） | [插件生态与管理](/plugins/manage/) · [官方插件目录](/plugins/official/) |
 | 模型服务注册、市场与基准 | [模型服务注册](./ml-backend-registry) · [模型市场](./model-market) · [模型服务性能基准](./ml-backend-performance) |
 | 失败预测与公共模板 | [失败预测排查](./failed-predictions) · [公共模板治理](../projects/project-templates#公共模板治理) |
 | 审计、监控、分析与反馈 | [审计日志](./audit-logs) · [系统监控](./system-monitoring) · [离线分析](./analytics) · [Bug 反馈](./bug-management) |
@@ -48,6 +49,7 @@ last_reviewed: 2026-12-01
 | 启用 / 停用项目模型服务 | 仅自管项目中已注册服务 | 任意项目 |
 | 注册 / 编辑 / 删除全局模型服务与服务池 | ❌ | ✅ |
 | 模型市场 | 仅项目相关目录与只读服务池/实例 | 全部（含运行时观测、GPU 资源、问题中心、Smoke Test） |
+| 插件市场（`/plugins`） | 浏览目录、个人主题与通知订阅、查看脱敏「已部署实例」并启动超管已核验实例 | 全部（四域治理、远程目录同步、多节点容器部署/镜像构建、8 组出网白名单） |
 | 平台概览（`/overview`）、平台服务健康、离线分析 | ❌ | ✅ |
 | 系统健康的性能监控（`/admin/health?tab=performance`） | ✅ | ✅ |
 | 审计日志前端入口与导出 | ❌（API 列表限本人负责项目） | ✅ |

@@ -4,7 +4,7 @@ description: yoao-feishu-dm 通知渠道插件的能力接口、open_id 绑定�
 audience: [super_admin, dev]
 type: reference
 status: stable
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-15
 ---
 
 # 飞书私信通知渠道插件
@@ -18,6 +18,7 @@ last_reviewed: 2026-11-27
 - **扩展点**：`notification_channel`（协议 `yoao-notification-channel/v1`）
 - **能力列表**：`deliver`、`verify_address`
 - **收件地址 Schema**：`{"open_id": "ou_..."}`（4 至 128 个字符，不允许额外属性或控制字符）
+- **配置 Schema（`config_schema`）**：`app_id`、`app_secret`（只读密钥文件注入）、可选 `public_base_url`
 - **允许出站主机**：`open.feishu.cn`
 - **资源声明**：`memory_mb: 128`（非 root 用户 `USER node`）
 
@@ -32,7 +33,13 @@ last_reviewed: 2026-11-27
 
 1. 在飞书开放平台创建企业自建应用并启用机器人能力。
 2. 开通 `im:message:send_as_bot` 权限，并发布应用使目标成员可见。
-3. 准备 `FEISHU_APP_ID`、`FEISHU_APP_SECRET` 以及供 YOAO 平台调用本插件的强随机令牌 `YOAO_CHANNEL_AUTH_TOKEN`。
+3. 准备 `FEISHU_APP_ID`、`FEISHU_APP_SECRET` 以及供 YOAO 平台调用本插件的强随机令牌 `YOAO_CHANNEL_AUTH_TOKEN`（使用插件市场一键容器部署时由宿主机 Runner 自动生成并注入）。
+
+### 方式一：插件市场一键容器部署（推荐）
+
+已配置 `NOTIFICATION_CHANNEL_ENCRYPTION_KEY` 与宿主机部署器（`scripts/ops/plugin-deployer-runner.py`）的实例，可由超级管理员在插件市场选择 `yoao-feishu-dm`，填写 `app_id`、`app_secret` 与 `public_base_url` 后一键部署加固非特权容器。Runner 以 `0400` 只读文件注入 `YOAO_CHANNEL_AUTH_TOKEN_FILE` 与 `FEISHU_APP_SECRET_FILE`，完成 `/health` 探测后自动注册 `feishu_dm`。
+
+### 方式二：手动运行或受限容器部署
 
 ::: code-group
 
@@ -66,7 +73,7 @@ docker run -d \
 
 :::
 
-在平台管理端通知渠道入口（`/api/v1/admin/notification-channels`）注册插件 URL 与 Bearer 令牌并启用 `feishu_dm` 后，成员即可在个人通知偏好设置中绑定并验证自己的飞书 `open_id`。
+手动部署后在插件市场或 `/api/v1/admin/notification-channels` 注册插件 URL 与 Bearer 令牌并启用 `feishu_dm`，成员即可在插件市场「我的接收与订阅」绑定并验证飞书 `open_id`。
 
 ## 环境变量
 

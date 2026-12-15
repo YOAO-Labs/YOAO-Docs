@@ -2,7 +2,7 @@
 audience: [annotator, reviewer, project_admin, super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-12-07
+last_reviewed: 2026-12-15
 ---
 
 # 通知中心
@@ -45,6 +45,13 @@ last_reviewed: 2026-12-07
 - **两级开关**：在[设置 → 通知偏好](./settings#通知偏好)或[工作台设置 → 通知](../workbench/settings#通知)可按 type 独立开关「接收通知」和「弹出提示」（共享同一账号配置）。
   - 关闭「接收通知」：后端写库前直接屏蔽，不落收件箱也不推 WS，已有历史不受影响。
   - 默认仅重要类型弹出提醒（任务退回、批次驳回/重开/锁定、提及、问题回复、作业/导出失败）；普通完成与未知新类型默认不弹。
+
+## 外部通知渠道
+
+平台通过插件市场（`/plugins`）提供两层外部通知通道，成员可在单页完成地址绑定、测试核验与常用 6 项业务提醒开启（外部渠道推送默认关闭，需用户显式提交开启）：
+
+- **组织托管渠道**：由超级管理员统一部署后全员共享，官方支持[飞书私信](/plugins/official/notification-channel/feishu-dm)、[钉钉企业通知](/plugins/official/notification-channel/dingtalk-dm)与[企业微信应用通知](/plugins/official/notification-channel/wecom-dm)（开启企业微信「微信插件」后可在个人微信直接接收）。
+- **内置个人免部署渠道**：无需部署容器，内置 8 种公网 HTTPS 通道（飞书/钉钉/企业微信群机器人、WxPusher、Server酱、Bark iOS、Slack Incoming Webhook 与自定义 HTTPS Webhook）。默认处于停用态，由超级管理员启用（须已配置 `NOTIFICATION_CHANNEL_ENCRYPTION_KEY`）；成员凭据按账号加密存储并独立限流。自定义公网 HTTPS Webhook 与自建 Bark 须经超级管理员将目标公网域名加入 `PERSONAL_NOTIFICATION_EGRESS_HOST_ALLOWLIST`（永久禁止私网、回环与明文 HTTP）。
 
 ## 后台任务页签规则
 

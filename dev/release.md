@@ -2,7 +2,7 @@
 audience: [dev]
 type: how-to
 status: stable
-last_reviewed: 2026-10-19
+last_reviewed: 2026-12-15
 ---
 
 # 发布流程
@@ -52,13 +52,14 @@ last_reviewed: 2026-10-19
    OpenAPI 在发布变更中只允许 `info.version` 不同。
 4. 运行文档影响、文档构建、bundle size 和仓库当时配置的全部 required CI checks。测试数据库必须是专用临时库，不得对开发库执行 Alembic downgrade。
 5. 提交 release commit 并推送 PR；新 HEAD 的 required checks 全部通过后 merge。
-6. 在最终进入 `main` 的 commit 上打 tag，不在 feature branch 提前打 tag：
+6. 正式发布前可先打预发布标签 `v<version>-rc.<n>`（或手动触发 `.github/workflows/release-verify.yml`）运行**发布候选制品隔离验证**（[ADR-0216](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0216-tiered-ci-weekly-full-and-rc-verification.md)）：由 `scripts/ci/verify-release-artifacts.py` 与 `scripts/ci/release-gate.py` 针对实际构建的 API/Web 镜像、前端 `dist` 与 Python SDK sdist/wheel 执行全新安装、升级迁移（`scripts/validate_migrations.py`）、受限角色权限抽查、离线备份恢复抽查、SDK 分发验收与真实容器 HTTP 冒烟，产出 `rc-verification-receipt.json`。任一检查失败或存在未关闭的 `ci-nightly` 阻断 issue 时仅阻断发布，不影响日常 PR 与 `dev` 合并。
+7. 在最终进入 `main` 的 commit 上打正式 tag，不在 feature branch 提前打 tag：
    ```bash
    git tag v<version> <main-release-commit>
    git push origin refs/tags/v<version>
    ```
-7. 刷新运行栈，确认 `/health` 报告当次版本，Celery worker 加载新代码，GPU release latch 与 effective mode 没有被发布步骤改变。
-8. （可选）GitHub Release 复用 CHANGELOG 当次段落。
+8. 刷新运行栈，确认 `/health` 报告当次版本，Celery worker 加载新代码，GPU release latch 与 effective mode 没有被发布步骤改变。
+9. （可选）GitHub Release 复用 CHANGELOG 当次段落。
 
 ## CHANGELOG 风格
 

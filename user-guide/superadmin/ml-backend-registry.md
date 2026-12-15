@@ -2,7 +2,7 @@
 audience: [super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-15
 ---
 
 # 模型服务注册（全局注册表） {#ml-backend-注册-全局注册表}
@@ -15,7 +15,7 @@ last_reviewed: 2026-12-01
 
 | 字段 | 关键约束 |
 | --- | --- |
-| **URL** | **全局唯一**；须为有效 HTTP(S) base URL（无内嵌凭据、query 或 fragment）；**拒绝 loopback**（见下） |
+| **URL** | **在未退役实例内全局唯一**（已退役插件记录不占唯一约束，便于自动回收端口）；须为有效 HTTP(S) base URL（无内嵌凭据、query 或 fragment）；**拒绝 loopback**（见下） |
 | **认证方式** | `系统托管` / `手动 Token` / `None`；编辑时可直接切换或换 Token（含已纳管 GPU 实例），无需先退役 |
 | **GPU 物理资源 & 显存预算** | 必须成对填写；选运维声明的稳定 `gpu_resource_id`，`vram_budget_mb` 不超过该卡 `allocatable_mb`；**留空不等于已确认 CPU** |
 | **驱逐优先级** | `eviction_priority` 越大越难被驱逐（可为负），**不是请求队列优先级** |
@@ -44,16 +44,16 @@ last_reviewed: 2026-12-01
 
 ## 可安装推理插件
 
-容器模式的官方或第三方推理插件须由超管在部署机用 `yoao plugins` 完成安装、GPU 资格核验、资产批准与升级退役：
+容器与直连模式的官方或第三方推理插件均统一归口至[插件市场（`/plugins`）](/plugins/manage/)进行目录管理、宿主部署器一键容器部署、资产批准与实例运行态查看；CLI 安装与迁移入口见：
 
-- [安装官方与自定义推理插件](/plugins/manage/inference-install) — `prepare` / `qualify` / `install` / `approve-assets` / `restart` / `upgrade`
+- [安装官方与自定义推理插件](/plugins/manage/inference-install) — 插件市场多节点部署器与 `yoao plugins` CLI 全流程
 - [历史清单与本地收据迁移](/plugins/manage/legacy-migration) — `alembic plugin_capabilities_inventory` 与 `yoao plugins migrate-state`
 
 <span id="历史清单与本地收据迁移" aria-hidden="true"></span>
 
 ## 服务池、接流状态与能力变更审核
 
-每个注册实例自动获得一个单成员服务池（服务池是路由逻辑边界，可包含多个 capability 指纹完全一致的等价实例）。`off` / `observe` 模式沿用原有实例选择，`enforce` 模式在合格成员间路由；**停止接流与安全检查在所有模式下均生效**。强制路由下的直连实例还须先完成运维侧[路由连续性绑定](/api/guides/inference-runtime#route-continuity)。
+每个注册实例自动获得一个单成员服务池（服务池是路由逻辑边界，可包含多个 capability 指纹完全一致的等价实例）；激活或注册插件时自动启用该单实例服务池，退役或撤销预留时自动移除成员并删除空池。`off` / `observe` 模式沿用原有实例选择，`enforce` 模式在合格成员间路由；**停止接流与安全检查在所有模式下均生效**。强制路由下的直连实例还须先完成运维侧[路由连续性绑定](/api/guides/inference-runtime#route-continuity)。
 
 - **加入成员**：须与池内现有成员 capability 指纹 **exact match**（同 `models[]`、请求 schema、variant 组合与 tracker，不含 URL/GPU/VRAM/residency），不匹配返 `409` 并返回 diff。同一实例只能属于一个服务池；重复加入仅更新权重、不重置接流状态。
 - **`drain` / `resume`**：`drain`（`active → draining`）停止派发新执行，在飞请求与已固定实例的追踪作业继续完成；`resume`（`draining → active`）恢复接流，均幂等。**只影响路由接流，不卸载模型权重**。`disabled` 成员不可直接 resume。

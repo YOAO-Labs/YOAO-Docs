@@ -4,7 +4,7 @@ description: yoao-rapidocr-plugin 的原子检测/识别模型、PP-OCRv5/v6 变
 audience: [super_admin, project_admin, dev]
 type: reference
 status: stable
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-15
 ---
 
 # RapidOCR 推理插件
@@ -47,7 +47,7 @@ last_reviewed: 2026-11-27
 | `RAPIDOCR_IDLE_CHECK_INTERVAL` | `60` | 空闲检查周期（秒） |
 | `LOG_LEVEL` | `INFO` | Python 日志级别 |
 
-受管插件模式同时读取 `AAP_PLUGIN_TOKEN_FILE`、`AAP_PLUGIN_DATA_DIR`、`AAP_PLUGIN_DEVICE` 与 `AAP_PLUGIN_ASSET_MANIFEST_SHA256`；CUDA 部署另需 Registry/GPU 绑定及验签 keyring 变量。
+受管插件模式同时读取 `AAP_PLUGIN_TOKEN_FILE`、`AAP_PLUGIN_DATA_DIR`、`AAP_PLUGIN_DEVICE` 与 `AAP_PLUGIN_ASSET_MANIFEST_SHA256`；CUDA 部署另需 Registry/GPU 绑定及验签 keyring 变量。`/health` 通过 `NvmlPerfHudCollector`（在严格 CUDA 或 GPU 配置下启用 `allow_nvidia_smi_fallback=True`）实时上报绑定物理 GPU / MIG UUID 的利用率、显存、温度、功耗及容器 cgroup CPU/内存遥测，供平台性能监控聚合。
 
 ## 运行环境与依赖
 

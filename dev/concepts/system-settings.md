@@ -2,7 +2,7 @@
 audience: [dev, ops]
 type: explanation
 status: stable
-last_reviewed: 2026-10-19
+last_reviewed: 2026-12-15
 ---
 
 # 系统设置的运行时覆盖
@@ -11,7 +11,9 @@ last_reviewed: 2026-10-19
 
 ## 注册表与有效值
 
-`apps/api/app/services/system_settings_service.py` 的 `SETTING_SPECS` 同时定义键名、严格值类型、单位、作用说明和校验范围。六项高频配置如下：
+`apps/api/app/services/system_settings_service.py` 的 `SETTING_SPECS` 统一定义键名、严格值类型、单位、作用说明和校验范围（经迁移 `bo0553`、`bo0554`、`bo0558` 扩展，现包含 **37 项**常规运行时参数、**1 项**存储连接器白名单与 **8 项**插件出网白名单，并由 `GET /api/v1/settings/system` 附带 **49 项**只读脱敏 `runtime_baseline` 供核对环境变量锁定值）。
+
+- **常规运行时参数（37 项，经 `/api/v1/settings/system` 读写）**：涵盖注册/邀请/会话/Turnstile/登录失败窗口、SMTP 与通知地址验证限流、导入与建题阈值、超大图金字塔生成/冷却/签名/回收、视频缓存/分段锁/跟踪软超时、逐帧预标预算、模型探活超时、训练心跳超时、审计保留月数与任务工时事件异步开关。部分高频容量与阈值参数如下：
 
 | 键                               |         默认 | 范围                                            | 生效点                      |
 | -------------------------------- | -----------: | ----------------------------------------------- | --------------------------- |
@@ -22,6 +24,7 @@ last_reviewed: 2026-10-19
 | `task_create_sync_threshold`     |         2000 | 0–`max(code default, deployment default)`       | 数据集关联请求决定同步/异步 |
 | `video_chunk_warmup_lookahead`   |            1 | 0–`max(code default, deployment default)` 块    | 视频邻块预热决策            |
 
+- **插件出网白名单（8 项，经 `/api/v1/settings/plugins` 读写，`services/plugin_egress_settings.py`）**：覆盖 `inference_plugin_{private,loopback}_host_allowlist`、`format_adapter_{host_allowlist,allow_insecure_http_hosts}`、`notification_channel_{host_allowlist,allow_insecure_http_hosts}`、`personal_notification_egress_host_allowlist`（仅放行公网域名或单个公网 IP，拒绝私网与 CIDR）与 `plugin_catalog_source_host_allowlist`。Celery 通知投递 Worker（`run_notification_channel_deliveries`）与 API 实时消费同一数据库覆盖。
 - **超范围部署值兼容**：部署若已使用超出新增范围的数值，读取会保留该有效值并在 GET 的 `metadata[key].in_range=false` 中标记，管理员可以显式 reset。
 - **空值与严格类型校验**：历史 `system_settings.value_json IS NULL` 行继续继承环境默认；严格类型校验拒绝字符串布尔值、浮点计数和未知字段。
 

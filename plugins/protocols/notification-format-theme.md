@@ -4,7 +4,7 @@ description: yoao-notification-channel/v1、yoao-format-adapter/v1 与 yoao-them
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-15
 ---
 
 # 通知渠道、格式适配器与主题规范
@@ -15,9 +15,12 @@ last_reviewed: 2026-11-27
 
 ## 通知渠道协议（`yoao-notification-channel/v1`）
 
-通知渠道插件作为独立 HTTP 服务部署在受控内网（例如官方[飞书私信插件](../official/notification-channel/feishu-dm)）。平台在通知事件触发或用户验证接收地址时，携带脱敏 5 字段信封调用插件，**不传递用户 JWT、数据库凭据或平台管理密钥**。
+YOAO 外部通知渠道分为两层边界（见 [ADR-0217](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0217-notification-channel-managed-deploy-and-personal-channels.md)）：
 
-### HTTP 端点合同
+- **组织托管插件通道（`mode = 'direct' | 'managed'`）**：作为独立 HTTP 服务部署在受控内网（官方维护[飞书私信](../official/notification-channel/feishu-dm)、[钉钉企业通知](../official/notification-channel/dingtalk-dm)与[企业微信应用通知](../official/notification-channel/wecom-dm)，支持通过 `extension.config_schema` 经宿主机 `plugin-deployer-runner.py` 一键部署加固非特权容器）。平台在通知事件触发或用户验证接收地址时，携带脱敏 5 字段信封调用插件，**不传递用户 JWT、数据库凭据或平台管理密钥**。受管容器部署在队列中以 `NOTIFICATION_CHANNEL_ENCRYPTION_KEY` 加密暂存密钥，Runner 领取时瞬时解密并立即抹除队列密文，最终以 `0400` 只读密钥文件挂载进非特权只读容器。
+- **内置个人免部署通道（`mode = 'builtin_personal'`）**：由平台后端直接驱动，零容器部署（内置 8 种官方公网 HTTPS 通道：飞书/钉钉/企业微信群机器人、WxPusher、Server酱、Bark iOS、Slack Incoming Webhook 与自定义 HTTPS Webhook；初始为 `disabled`，需配置 `NOTIFICATION_CHANNEL_ENCRYPTION_KEY` 并由超管启用）。统一走公网 HTTPS IP 绑定传输层，永久阻断私网、回环、云元数据、明文 HTTP、非 443 端口与重定向；自定义公网域名与自建 Bark 受系统白名单 `PERSONAL_NOTIFICATION_EGRESS_HOST_ALLOWLIST` 约束；每用户凭据独立 Fernet 加密存储并按 `(user_id, channel_id)` 独立限流（`next_dispatch_at`）。
+
+### HTTP 端点合同（组织托管插件）
 
 | 端点 | 鉴权 | 请求 / 响应要点 |
 | --- | --- | --- |
@@ -59,7 +62,7 @@ last_reviewed: 2026-11-27
 
 ## 声明式主题规范（`yoao-theme/v1`）
 
-声明式主题插件不包含可执行代码或运行时进程，仅由 `manifest.json`（`extension_point: "theme"`）和一份语义 CSS Token 文件（如 `tokens.json`）组成。
+声明式主题插件不包含可执行代码或运行时进程，仅由 `manifest.json`（`extension_point: "theme"`）和一份语义 CSS Token 文件（如 `tokens.json`）组成。官方维护 4 款明暗双模主题（[GitHub、Gruvbox、Catppuccin、Nord](../official/theme/)），在前端由 `<ActiveThemePluginHost />` 按账号偏好加载，不改动工作台标注类别色。
 
 ### 安全与 Token 校验规则
 

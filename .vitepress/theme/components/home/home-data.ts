@@ -175,7 +175,7 @@ export const PROTOCOL_ROWS: readonly ProtocolRow[] = [
     protocol: "yoao-notification-channel/v1",
     runtime: "Bearer 独立 HTTP",
     official: `${HOME_STATS.officialPlugins.notificationChannel} 官方插件`,
-    examples: "飞书私信（出站仅限 open.feishu.cn）",
+    examples: "飞书私信 · 钉钉企业通知 · 企业微信应用通知",
     href: "/plugins/protocols/notification-format-theme",
   },
   {
@@ -192,9 +192,9 @@ export const PROTOCOL_ROWS: readonly ProtocolRow[] = [
     name: "声明式主题",
     protocol: "yoao-theme/v1",
     runtime: "静态语义 CSS JSON",
-    official: "JS SDK 支持",
-    examples: "自定义 --sc-* 工作台与平台语义变量包",
-    href: "/plugins/sdk/javascript",
+    official: `${HOME_STATS.officialPlugins.theme} 官方插件`,
+    examples: "GitHub · Gruvbox · Catppuccin · Nord（双模 --sc-* 变量包）",
+    href: "/plugins/official/theme/",
   },
 ];
 
@@ -215,7 +215,7 @@ export const REPO_BOUNDARIES: readonly RepoBoundary[] = [
   {
     name: "YOAO-Plugins",
     role: "官方插件",
-    detail: `${HOME_STATS.officialPlugins.total} 个独立运行环境插件、预训练清单与镜像摘要锁`,
+    detail: `${HOME_STATS.officialPlugins.total} 个官方插件、预训练清单与镜像摘要锁`,
     href: "/plugins/official/",
   },
   {
