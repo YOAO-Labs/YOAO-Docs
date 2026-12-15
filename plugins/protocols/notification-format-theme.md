@@ -52,11 +52,48 @@ YOAO 外部通知渠道分为两层边界（见 [ADR-0217](https://github.com/YO
 | `POST /import/parse` | Bearer 令牌 | 解析上传或 Base64 内容为标准 `ImportParseResponse` |
 | `POST /export/render` | Bearer 令牌 | 将 YOAO 任务列表渲染为目标格式文件内容 |
 
+### 导出渲染合同（`POST /export/render`）
+
+平台目前只对图片项目调用导出渲染，每个导出目标调用一次，请求包含本次导出的全部任务（请求体上限 16 MiB，响应上限 32 MiB）：
+
+```json
+{
+  "protocol_version": "yoao-format-adapter/v1",
+  "format_id": "labelme-json",
+  "media_type": "image",
+  "options": {},
+  "classes": ["car"],
+  "tasks": [
+    {
+      "file_path": "tasks/<task UUID>/001.jpg",
+      "width": 1920,
+      "height": 1080,
+      "annotations": [
+        {
+          "class_name": "car",
+          "tool_unit_id": "bbox",
+          "geometry": { "type": "bbox", "x": 0.1, "y": 0.2, "w": 0.3, "h": 0.4 },
+          "source_id": "<annotation UUID>",
+          "attributes": {}
+        }
+      ]
+    }
+  ]
+}
+```
+
+- `annotations` 与 `/import/parse` 返回的 `ParsedAnnotation` 同形，几何为归一化坐标；仅在用户勾选携带属性时包含 `attributes`。栅格 Mask 标注不发送。
+- `file_path` 与 COCO `file_name` 一致，是导出包内的逻辑图片路径，不含预签名链接或物理对象键。
+- 响应为 `{"protocol_version": "yoao-format-adapter/v1", "files": [{"path": "...", "content_base64": "..."}]}`。`path` 必须是安全相对路径且互不重复；与平台生成文件冲突或超出文件数预算时，平台使整个导出作业失败。
+
 ### Python 模型（`yoao_plugin_sdk.format_adapter`）
 
 - `ParsedAnnotation`：`class_name`、`tool_unit_id`、`geometry`（归一化坐标）、可选 `source_id`、`attributes`
 - `ParsedItem`：`media_path`、可选 `width`/`height`、`losses`、`warnings`、`annotations`、`mask_objects`
 - `ImportParseResponse`：`protocol_version`（`"yoao-format-adapter/v1"`）、`items`
+- `ExportRenderRequest`：`protocol_version`、`format_id`、`media_type`、`options`、`classes`、`tasks`
+- `ExportFile`：`path`（安全相对路径）、`content_base64`，提供 `from_bytes` 与 `decoded_bytes`
+- `ExportRenderResponse`：`protocol_version`（`"yoao-format-adapter/v1"`）、`files`（唯一路径列表，上限 10,000）
 
 <span id="声明式主题规范" aria-hidden="true"></span>
 

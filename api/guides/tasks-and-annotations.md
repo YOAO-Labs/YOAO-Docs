@@ -149,7 +149,7 @@ GET /api/v1/feedbacks/:root_id/thread?limit=50
 
 ### 历史、导出预检与图片金字塔
 
-- **历史与导出预检**：`GET /tasks/:id/{history,comments}` 与 `GET /annotations/{annotation_id}/history` 均按实际任务权限鉴权；Mask 格式导出预检 `POST /projects/{project_id}/mask-formats/exports:preflight` 需 `export.annotations`；点云质量派发失败 `503` 保留 `run_id` 与 `async_job_id`。
+- **历史、格式目录与导出预检**：`GET /tasks/:id/{history,comments}` 与 `GET /annotations/{annotation_id}/history` 均按实际任务权限鉴权；项目格式目录 `GET /projects/{project_id}/formats` 按项目模态返回统一 `FormatDescriptor`（支持 `direction=import|export` 与 `target=annotations|predictions` 筛选，拒绝 `direction=export` 混用 `target`）；Mask 格式导出预检 `POST /projects/{project_id}/mask-formats/exports:preflight` 需 `export.annotations`；点云质量派发失败 `503` 保留 `run_id` 与 `async_job_id`。
 - **图片金字塔与点云分块 LOD**：`GET /tasks/{id}/image-pyramid`、`POST .../asset-urls`（批签 ≤128 项去重）与 `POST .../retry` 沿用 `annotations:read` 与当前 Task 可见性；原件须已登记 `DatasetAsset` 或 `TaskOriginal`（拒原地引用），每次尝试固定独立输出位置并在签名前完整核验 manifest / tile，旧无归属 ready 代须显式重试（详见[派生资产合同](../../dev/concepts/image-pyramid-assets)）。当服务端配置只读挂载 `POINT_CLOUD_LOD_DIR` 且已发布对应原件的不可变八叉树包时，`GET /tasks/{id}/point-cloud/manifest` 额外返回 `point_cloud_lod_url`，由 `GET /tasks/{id}/point-cloud/lod` 与 `/lod/chunks/{chunk_sha256}`（需 `tasks:read` 与原件身份核验）按 HTTP Range 流式下发 `aap-pointcloud-lod/v1` 节点块。
 
 ## 相关
