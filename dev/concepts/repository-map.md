@@ -67,21 +67,20 @@ last_reviewed: 2026-12-15
 
 ## 公开契约与入口台账
 
-完整公开操作以 `apps/api/openapi.snapshot.json` 为准（`api/guides/_routes.generated.md` 仅为源码装饰器索引）。数据写入见[权威数据与写入所有权](./backend-layers#权威数据与写入所有权)，外部状态见[存储台账](../reference/storage-buckets#对象前缀所有者与删除边界)。
+完整公开契约以 `apps/api/openapi.snapshot.json` 为准；实时全量路由索引与最新模块、路由计数见自动生成的[全部路由索引](/api/guides/_routes.generated)（`api/guides/_routes.generated.md`）。数据写入见[权威数据与写入所有权](./backend-layers#权威数据与写入所有权)，外部状态见[存储台账](../reference/storage-buckets#对象前缀所有者与删除边界)。
 
 ### 主 API HTTP 覆盖
 
-| 入口家族 | paths | operations | 覆盖 |
-| :--- | ---: | ---: | :--- |
-| identity | 52 | 61 | auth、邀请、me、users、groups、API keys、头像 |
-| workspace | 31 | 41 | projects、项目模板、保存的流水线、指南资产 |
-| assets | 40 | 51 | datasets、scenes、videos、files、存储连接器 |
-| labeling | 123 | 138 | tasks、batches、annotations、history、comments、feedback |
-| inference / tracking / quality | 82 | 94 | ML registry/pool、能力/集成、predictions、tracker、Mask/点云质检、格式与 alias 统计 |
-| learning | 87 | 105 | dataset、run/study/executor/preview、recipe、evaluation、active-learning、model/policy |
-| insights | 34 | 37 | Data Manager、dashboard、performance、task views、search、analytics |
-| supporting | 36 | 41 | notifications、storage、settings、jobs、audit、bug reports、health |
-| **合计** | **485** | **568** | operationId 全部唯一；57 tag、872 schema |
+| 入口家族 | 覆盖业务域与核心模块 |
+| :--- | :--- |
+| identity | auth、邀请、me、users、groups、API keys、头像 |
+| workspace | projects、项目模板、保存的流水线、指南资产 |
+| assets | datasets、scenes、videos、files、存储连接器 |
+| labeling | tasks、batches、annotations、history、comments、feedback |
+| inference / tracking / quality | ML registry/pool、能力/集成、predictions、tracker、Mask/点云质检、格式与 alias 统计 |
+| learning | dataset、run/study/executor/preview、recipe、evaluation、active-learning、model/policy |
+| insights | Data Manager、dashboard、performance、task views、search、analytics |
+| supporting | plugins、plugin-deployments、notifications、storage、settings、jobs、audit、bug reports、health |
 
 非公开/特殊 HTTP 入口：
 
