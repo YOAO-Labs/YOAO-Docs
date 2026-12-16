@@ -437,7 +437,6 @@
 | GET | `/{dataset_id}/training-versions` |
 | POST | `/{dataset_id}/import-from-connection` |
 | POST | `/{dataset_id}/items/upload-init` |
-| POST | `/{dataset_id}/items/upload-parts/{item_id}` |
 | POST | `/{dataset_id}/items/upload-complete/{item_id}` |
 | POST | `/{dataset_id}/items/upload-zip` |
 | POST | `/{dataset_id}/items/scan` |
@@ -1347,4 +1346,4 @@
 
 ---
 
-_共 115 模块 / 810 路由_
+_共 115 模块 / 809 路由_
