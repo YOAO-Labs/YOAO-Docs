@@ -27,6 +27,10 @@ last_reviewed: 2026-12-01
 - **直传三步**：`POST /{id}/items/upload-init` → `PUT <upload_url>`（仅允许写 import 暂存，最终托管键拒签客户端 PUT）→ `POST /{id}/items/upload-complete/{item_id}`。上限 **5 GiB**；complete 读全量算 SHA-256 条件建最终对象并回读验证；同数据集已核验重复返 `409`（含 `duplicate_of`）；不确定写入留责不自动重试。
 - **ZIP 与连接器**：`POST /{id}/items/upload-zip` 仅接受单个 `multipart` `file`（请求体 ≤ `200 MiB + 64 KiB`，ZIP ≤ 200 MiB、≤ 5000 文件、单文件 ≤ 100 MiB）；连接器走 `POST /{id}/import-from-connection`（AsyncJob，受理时冻结文件/字节总额度）。
 
+## 补生成视频元数据
+
+`POST /{id}/backfill-media` 返回 `202` 和 `job_id`。提交任务且仍有数据集管理权限的用户可用 `GET /{id}/backfill-media/{job_id}` 查询本次任务。状态为 `pending` 或 `running` 时继续查询，收到 `ready`、`failed` 或 `canceled` 后停止并刷新文件列表。任务失败时 `error_code` 提供可公开的错误码，未知原因统一返回 `media_backfill_failed`。回执不包含原件授权信息或 Worker 日志。
+
 ## 扫描 {#扫描}
 
 `POST /{id}/items/scan` 扫描固定 `storage_scan_prefix` 与稳定托管根（新建为 `__aap_managed_datasets__/<dataset UUID>/`，改名不改根；`_objects/` 为平台保留区，手工文件放其外）。补登记已有托管对象，跳过已登记路径，ETag 仅作观测不写成 `content_hash`；不用于服务器目录原地引用。回填见[内容身份与兼容回填](/dev/concepts/storage-connections#内容身份与兼容回填)。
