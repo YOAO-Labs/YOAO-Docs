@@ -25,7 +25,7 @@ YOAO 通过严格版本的声明清单与通信契约连接 Core 平台、官方
 | `yoao-inference/v2`（wire `2.0`/`2.1`/`2.2`） | `inference` | 受 Bearer 保护的 HTTP 服务 | [Inference Protocol v2](./inference-v2) · [从零编写兼容 HTTP 后端](./http-from-scratch) |
 | `yoao-trainer/v1` | `trainer` | 断网容器或本地进程标准 CLI + JSONL 事件 | [Trainer Protocol v1](./trainer-v1) |
 | `yoao-notification-channel/v1` | `notification_channel` | 受 Bearer 保护的 HTTP 服务 | [通知渠道、格式与主题规范](./notification-format-theme#通知渠道协议) |
-| `yoao-format-adapter/v1` | `format_adapter` | 受 Bearer 保护的 HTTP 服务 | [通知渠道、格式与主题规范](./notification-format-theme#格式适配器协议) |
+| `yoao-format-adapter/v1` / `v2` | `format_adapter` | 受 Bearer 保护的 HTTP 服务 | [通知渠道、格式与主题规范](./notification-format-theme#格式适配器协议) |
 | `yoao-theme/v1` | `theme` | `--sc-*` 语义 CSS 变量 JSON 包 | [通知渠道、格式与主题规范](./notification-format-theme#声明式主题规范) |
 
 ## 版本演进与兼容约束
