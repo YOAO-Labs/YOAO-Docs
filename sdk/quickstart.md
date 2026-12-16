@@ -3,7 +3,7 @@ title: Python SDK / CLI 快速上手
 audience: [dev]
 type: tutorial
 status: beta
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-16
 ---
 
 # Python SDK / CLI 快速上手
@@ -33,7 +33,7 @@ print(__version__, __platform_target_version__)
 # 登录（先 GET 验通再原子写 ~/.config/yoao/config.toml，省略 --api-key 交互隐藏输入）
 yoao login --url http://localhost:8000 --api-key ak_...
 
-# 创建数据集 → 上传（目录递归逐文件上传；ZIP 整包加 --zip）
+# 创建数据集 → 上传（目录递归并行上传；ZIP 整包加 --zip）
 yoao datasets create --name demo-ds
 yoao datasets upload <dataset-id> ./imgs
 
