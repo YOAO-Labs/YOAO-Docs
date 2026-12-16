@@ -38,7 +38,7 @@ YOAO 对所有扩展点强制执行「发现不等于资格」：管理员显式
 | `inference`（直连 HTTP） | 插件市场或 `yoao plugins register-direct` | 适用于外部已有 HTTP 服务，运行态详情内嵌在插件详情页并与[模型服务注册](/user-guide/superadmin/ml-backend-registry)联动；旧 `/model-market?tab=registry&registry_view=plugins` 自动跳转至 `/plugins?tab=governance&ext=inference` |
 | `trainer` | 插件市场自动容器接入 / Web 结构化登记，或 `yoao plugins trainer {register,qualify,enable,disable,retire}` | 同 `framework_id` 仅允许单个活跃插件，见[注册与启用训练器插件](./trainer-install) |
 | `notification_channel` | 插件市场一键容器部署 / 端点接入 / 启用内置个人通道，或 `/api/v1/admin/notification-channels` | 组织级支持[飞书](../official/notification-channel/feishu-dm)、[钉钉](../official/notification-channel/dingtalk-dm)、[企业微信](../official/notification-channel/wecom-dm)；另内置 8 种零部署个人公网 HTTPS 通道（初始 `disabled`，由超管开启，需配置 `NOTIFICATION_CHANNEL_ENCRYPTION_KEY`） |
-| `format_adapter` | 插件市场接入或 `/api/v1/admin/format-adapters` | 登记解析与导出 HTTP 端点、Bearer 密钥与支持媒体类型，参考[LabelMe JSON 插件](../official/format-adapter/labelme-json) |
+| `format_adapter` | 插件市场内置格式启停、接入外部端点或 `/api/v1/admin/format-adapters` | 平台内置全部 22 种进程内数据格式（`source_tier=builtin`，默认启用，超管可停用未受核心依赖的格式；受在线学习 `training:ultralytics-yolo` 依赖的 YOLO 检测/分割不可停用），外部格式适配器登记解析与导出 HTTP 端点、Bearer 密钥与支持媒体类型，参考[LabelMe JSON 插件](../official/format-adapter/labelme-json) |
 | `theme` | 插件市场自助启用或 URL 导入 | 纯声明式 `--sc-*` JSON，按账号持久化同步，参考[官方主题插件](../official/theme/) |
 
 ## 受控宿主机与多节点插件部署器
