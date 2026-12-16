@@ -2,7 +2,7 @@
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-12-11
+last_reviewed: 2026-12-17
 ---
 
 # 视频标注工作台
@@ -50,17 +50,20 @@ pnpm --filter web video:bench
 - **AI 追踪候选与 PVS 种子**：`useVideoTrackerJobs` 独立管理 job 级 `staged_result` 候选（accept 后才 invalidate annotation query，详见[视频 AI 追踪架构](./video-ai-tracking)）；`useTrackerSeedCollection` + 纯函数 `trackerSeedPrompts` 按 `obj → frame` 确定性排序多帧 prompts 保证幂等键稳定。
 - **导出**：`GET /projects/{id}[/batches/{bid}]/export?format=coco&video_frame_mode=keyframes|all_frames` 输出 `export_type: "video_tracks"` JSON；视频检测训练集用 `targets=yolo-frames-det`（图片格式 `yolo-det/obb/seg/voc` 返 `400`）。支持按连续 Segment 或源帧闭区间部分范围导出（入队前固化 `from_frame`/`to_frame`，沿全局采样网格过滤防相位漂移）。
 
-## 前端 Konva 渲染层与精确帧解码
+## 前端分层渲染、WebGPU 叠加与精确帧解码
 
-视频与图片共用 `react-konva` 多层结构（ADR-0041）与 `stage/shared/viewport/` 视口原语：
+视频与图片共用 `react-konva` 交互层（[ADR-0041](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0041-workbench-konva-layered-stage-architecture.md)）、统一 WebGPU 渲染管线（[ADR-0214](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0214-experimental-unified-webgpu-engine.md)）与 `stage/shared/viewport/` 视口原语：
 
 | 层 | 文件 | 职责 |
 | :--- | :--- | :--- |
-| media | `VideoKonvaMediaLayer.tsx` | 播放态绘 `<video>`，暂停态绘唯一显示真值 `displayBitmap`（优先 WebCodecs 精确帧，其次 `<video>` 抓取位图；同步应用用户可调的像素平滑与隔离式画面增强/CLAHE，不污染上方轨迹层，同步供 `captureCurrentFrameJpeg` 使用） |
-| track | `VideoKonvaTracksLayer.tsx` / `VideoKonvaTrackShape.tsx` | 几何、轨迹线与关键帧圆点 |
+| native video | `VideoKonvaStage.tsx`（`<video>`） | 普通播放态直接由浏览器合成器呈现原片与 CSS 滤镜，零应用层整帧纹理上传 |
+| gpu underlay | `VideoGpuUnderlay.tsx` / `clahePipeline.ts` / `VectorMaskGpuPass.ts` / `webgl2ClaheFallback.ts` | 普通播放态开启硬件 WebGPU 时在透明画布叠加轨迹与位打包掩码（`overlayOnly`）；开启 Gamma/CLAHE 播放时对非保留帧直连 `GPUExternalTexture` 执行 32×32 分组 CLAHE 或视口合成（省去 4K 中间底图显存），并复用在途 rAF、保持暂停到恢复无闪烁；暂停态承接 WebCodecs `VideoFrame` 驻留句柄或精确位图；无硬件 WebGPU 或检测到软件适配器时自动回退至直连源纹理的 `WebGl2ClaheFallbackRenderer`（`<video>` 锁定零预乘 `texImage2D` 快路径，不可变单图零重传）或 Konva |
+| media fallback | `VideoKonvaMediaLayer.tsx` | 仅在无 GPU 底图呈现时绘暂停位图，并继续供 `captureCurrentFrameJpeg` 使用 |
+| track | `VideoKonvaTracksLayer.tsx` / `VideoKonvaTrackShape.tsx` | 未走 GPU 叠加或活动编辑中的几何、轨迹线与关键帧圆点 |
 | overlay / issue | `VideoKonvaOverlayLayer.tsx` / `VideoKonvaIssueLayer.tsx` | 标签、草稿与按帧显隐的 pixel-anchored issue 图钉 |
 | interaction | `VideoKonvaInteractionLayer.tsx` | 8 向 resize、顶点编辑与绘制预览 |
 
-- **独立 Worker WebCodecs GOP 解码与 OPFS 分片缓存（`stage/videoDecode.worker.ts` + `videoDecodeWorkerClient.ts` + `useVideoPreciseFrame`）**：分片校验（可选 SHA-256）、`buildGopPlan` 样本切分、`VideoGopDecoderSession` 与 `VideoFrame → ImageBitmap` 转换迁入独立 Worker，解码后通过 Transferable 零拷贝移交主线程（遇取消或过期帧自动 `bitmap.close()`；Worker 不可用或出错时平滑回退主线程解码或原生 `<video>`）。已校验分片持久化至本地 OPFS（`video-chunks-v1`）并将分片 RAM 与位图 VRAM 纳入 `workbenchMediaBudget`；同 GOP 增量推进，后退/跨 GOP/切题重建 decoder，仅 GOP 尾调 `flush()`（超时 `5s`）并排空 reset。
+- **播放期主线程瘦身**：`videoFrameViews.ts` 以 `WeakMap` 按 `annotations` 引用缓存分类型轨迹数组与 `deriveTrackNumber` 结果，消除 30 Hz 播放期重复过滤排序与 O(N²) 查表；`VideoKonvaStage.tsx` 同步记忆化 `annotationById` 与掩码子集；隐藏或收起的 `VideoTrackPanel` 停止逐帧列表计算，重新可见后立即同步当前帧。
+- **独立 Worker WebCodecs GOP 解码与 OPFS 分片缓存（`stage/videoDecode.worker.ts` + `videoDecodeWorkerClient.ts` + `useVideoPreciseFrame`）**：分片校验（可选 SHA-256）、`buildGopPlan` 样本切分、`VideoGopDecoderSession` 与 `VideoFrame → ImageBitmap` 转换迁入独立 Worker，解码后通过 Transferable 零拷贝移交主线程（或经 `videoFrameSinkRegistry` 直接驻留暂停态 GPU 纹理并在设备丢失/切换时确定性释放；遇取消或过期帧自动 `bitmap.close()`；Worker 不可用或出错时平滑回退主线程解码或原生 `<video>`）。已校验分片持久化至本地 OPFS（`video-chunks-v1`）并将分片 RAM 与位图 VRAM 纳入 `workbenchMediaBudget`；同 GOP 增量推进，后退/跨 GOP/切题重建 decoder，仅 GOP 尾调 `flush()`（超时 `5s`）并排空 reset。
 - **交互与时间轴（`VideoPlaybackOverlay`）**：`videoStageMode.ts` 在 `draw`/`drag`/`resize` 期间拦截播放 tick；J/K/L 支持 `0.25x–4x` 变速与反向步进；`Shift+drag` 建会话级 loop region（与书签、最近 `50` 条跳转历史存 `sessionStorage`）；review 模式支持 `raw`/`final`/`diff` 切换；前端软质检提示间隔过大/极小框/高重叠（不阻断保存）。
 - **快捷键、历史与离线**：`Space`（播放/平移）、`J/K/L`、`V/B/T/P`、`←/→`（网格步进）、`Shift+←/→`（源帧 ±1）、`,/.`（上下关键帧）、`Home/End`、`Ctrl+M`（书签）、`Ctrl+[/]`（跳转历史）、`Alt+L`（清 loop）、`Delete`/`Ctrl+Delete`、`Tab`、`1–9/0`（改类/切类）。单个关键帧修改入 `videoKeyframe` 撤销命令；断网/5xx 进 `useWorkbenchOfflineQueue` 顺序重放，`409` 冲突开 `ConflictModal`。
