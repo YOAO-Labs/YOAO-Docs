@@ -535,7 +535,7 @@
 
 | Method | Path |
 |---|---|
-| GET | `/projects/{project_id}/mask-formats` |
+| GET | `/projects/{project_id}/formats` |
 | POST | `/projects/{project_id}/mask-formats/exports:preflight` |
 | POST | `/projects/{project_id}/mask-formats/imports:upload-init` |
 | POST | `/projects/{project_id}/mask-formats/imports:preflight` |
