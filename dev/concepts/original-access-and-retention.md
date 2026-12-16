@@ -3,7 +3,7 @@ title: 原件验证读取、缓存与保留回收架构
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-10-26
+last_reviewed: 2026-12-16
 ---
 
 # 原件验证读取、缓存与保留回收架构
@@ -34,7 +34,10 @@ last_reviewed: 2026-10-26
 
 `managed_original_creation`（迁移 `0219`/`0230`，区分 `dataset`/`task` 作用域）是新直传、ZIP、连接复制与目录 `managed_copy` 的唯一创建 owner：
 
-- **直传隔离**：`init` 仅向 `import` 桶保留区 `__aap_upload_staging__/` 签 PUT（禁止向最终命名空间签客户端 PUT）；`complete` 完整读取冻结源 SHA/大小/ETag/`VersionId`，对 `≤5 GiB` 暂存对象执行单 part `UploadPartCopy`（缺源版本回显时中止 MPU 并流式重读重传）并以 `IfNoneMatch=*` 完成 MPU（空对象走条件 PUT），禁用 `CopyObject` 封存。
+- **直传隔离**：`init` 仅向 `import` 桶保留区 `dataset-uploads/{item_id}/source` 签 PUT（禁止向最终命名空间签客户端 PUT）；`complete` 完整读取冻结源 SHA/大小/ETag/`VersionId`，对 `≤5 GiB` 暂存对象执行单 part `UploadPartCopy`（缺源版本回显时中止 MPU 并流式重读重传）并以 `IfNoneMatch=*` 完成 MPU（空对象走条件 PUT），禁用 `CopyObject` 封存。
+- **分片暂存**与整文件复用同一预约。服务端签发的续传凭据绑定账号、数据集、条目、发布身份、存储目标、大小和分片摘要。以 S3 列出的分片大小和 SHA-256 校验和判断缺片。合并采用条件创建，响应丢失时按操作标记、长度和组合校验和复核结果。
+- **部署要求**包括支持 SHA-256 分片校验和与条件合并的 S3 兼容存储。API 身份需要在上述暂存前缀读取、写入、列出分片及中止未完成上传的权限。跨域部署需允许 PUT 和 `x-amz-checksum-sha256` 请求头。为暂存前缀配置未完成分片的生命周期清理，保留期覆盖预期续传窗口。
+- **并发控制**在借用第一条数据库连接前限制每进程最多 10 个上传与扫描请求。同数据集直传短事务按事务级建议锁排队，整文件复制与回读在事务外执行，最终以授权、生命周期、发布身份与去重复核结果入库。独立 Source 的外层事务为原件记账保留一条连接，独立提交要求池上限至少为 2。已登记存储的并行上传数为每进程最多 4 个，受池上限和共享暂存字节额度限制。
 - **严控回读与未知状态**：SDK 每步单次尝试，成功回执先持久化再按真实 `VersionId`/ETag 条件回读校验 SHA/大小；写入/关闭不确定保留 `unknown` 与未收尾 Permit，禁止凭 TTL、HEAD 404 或同 SHA 推断已创建。
 
 ## 消费方固定存储归属（SavedTarget）
