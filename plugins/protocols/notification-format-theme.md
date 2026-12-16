@@ -1,10 +1,10 @@
 ---
 title: 通知渠道、格式适配器与主题规范
-description: yoao-notification-channel/v1、yoao-format-adapter/v1 与 yoao-theme/v1 扩展协议及安全约束
+description: yoao-notification-channel/v1、yoao-format-adapter/v1 & v2 与 yoao-theme/v1 扩展协议及安全约束
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-16
 ---
 
 # 通知渠道、格式适配器与主题规范
@@ -39,33 +39,40 @@ YOAO 外部通知渠道分为两层边界（见 [ADR-0217](https://github.com/YO
 
 <span id="格式适配器协议" aria-hidden="true"></span>
 
-## 格式适配器协议（`yoao-format-adapter/v1`）
+## 格式适配器协议（`yoao-format-adapter/v1` 与 `yoao-format-adapter/v2`）
 
-格式适配器插件为受 Bearer 令牌保护的无状态 HTTP 转换服务（例如官方 [LabelMe JSON 插件](../official/format-adapter/labelme-json)），建议在清单中声明 `allowed_egress_hosts: []` 以纯离线沙箱方式运行。
+格式适配器插件为受 Bearer 令牌保护的无状态 HTTP 转换服务（例如官方 [LabelMe JSON 插件](../official/format-adapter/labelme-json)），建议在清单中声明 `allowed_egress_hosts: []` 以纯离线沙箱方式运行。平台同时兼容 `yoao-format-adapter/v1` 与 `yoao-format-adapter/v2`，并强制每次请求与响应的 `protocol_version` 一致。
 
 ### HTTP 端点合同
 
 | 端点 | 鉴权 | 说明 |
 | --- | --- | --- |
 | `GET /health` | 无 | 返回 HTTP 200（`{"status": "ok"}`） |
-| `GET /setup` | Bearer 令牌 | 返回 `format_id`、`adapter_version`、`media_types`、`capabilities`（`import` / `export`）与 `option_schema` |
-| `POST /import/parse` | Bearer 令牌 | 解析上传或 Base64 内容为标准 `ImportParseResponse` |
-| `POST /export/render` | Bearer 令牌 | 将 YOAO 任务列表渲染为目标格式文件内容 |
+| `GET /setup` | Bearer 令牌 | v1 返回 `format_id`、`adapter_version`、`media_types`、`capabilities` 与共用 `option_schema`；v2 返回 `description`、`group`/`group_label`/`group_description` 及分方向 `import`（`accept`、`options`）与 `export`（`options`、`includes_media`） |
+| `POST /import/parse` | Bearer 令牌 | 解析上传或 Base64 内容为标准 `ImportParseResponse`（v2 校验并剔除宿主保留项 `overwrite`） |
+| `POST /export/render` | Bearer 令牌 | 将 YOAO 任务列表渲染为目标格式文件内容；v2 可额外返回 `media_layout` 请求宿主嵌入原图 |
+
+### v2 描述符与分方向能力（`yoao-format-adapter/v2`）
+
+- **`GET /setup`**：以分方向 `import`（`accept` 扩展名/MIME 列表、导入 JSON Schema `options`）与 `export`（导出 JSON Schema `options`、可选 `includes_media`）取代 v1 共用的 `option_schema`；支持声明 `group`（禁止占用内置分组 `yolo`）、`group_label`、`group_description` 与 `description`。
+- **清单一置性**：托管模式或附带 `manifest.json` 注册时，清单声明的 `protocol_version`、`format_id`、`adapter_version`、`manifest_version`、`media_types`、`capabilities`、`group` 及分方向 `import`/`export` 规格须与 `/setup` 一致。
+- **向后兼容**：既有 `yoao-format-adapter/v1` 插件继续注册与运行，平台自动将其 `option_schema` 映射到导入与导出方向（`accept` 为空、`group` 为空、不接受 `media_layout`）。
 
 ### 导出渲染合同（`POST /export/render`）
 
-平台目前只对图片项目调用导出渲染，每个导出目标调用一次，请求包含本次导出的全部任务（请求体上限 16 MiB，响应上限 32 MiB）：
+平台目前只对图片项目调用导出渲染，每个导出目标调用一次，请求包含本次导出的全部任务（请求体上限 16 MiB，响应上限 32 MiB；v2 会在每个任务对象中附加 `task_id` 供 `media_layout` 引用）：
 
 ```json
 {
-  "protocol_version": "yoao-format-adapter/v1",
+  "protocol_version": "yoao-format-adapter/v2",
   "format_id": "labelme-json",
   "media_type": "image",
-  "options": {},
+  "options": { "include_images": true },
   "classes": ["car"],
   "tasks": [
     {
-      "file_path": "tasks/<task UUID>/001.jpg",
+      "task_id": "11111111-1111-4111-8111-111111111111",
+      "file_path": "images/tasks/11111111-1111-4111-8111-111111111111/001.jpg",
       "width": 1920,
       "height": 1080,
       "annotations": [
@@ -84,16 +91,15 @@ YOAO 外部通知渠道分为两层边界（见 [ADR-0217](https://github.com/YO
 
 - `annotations` 与 `/import/parse` 返回的 `ParsedAnnotation` 同形，几何为归一化坐标；仅在用户勾选携带属性时包含 `attributes`。栅格 Mask 标注不发送。
 - `file_path` 与 COCO `file_name` 一致，是导出包内的逻辑图片路径，不含预签名链接或物理对象键。
-- 响应为 `{"protocol_version": "yoao-format-adapter/v1", "files": [{"path": "...", "content_base64": "..."}]}`。`path` 必须是安全相对路径且互不重复；与平台生成文件冲突或超出文件数预算时，平台使整个导出作业失败。
+- **v1 响应**：`{"protocol_version": "yoao-format-adapter/v1", "files": [{"path": "...", "content_base64": "..."}]}`。
+- **v2 响应**：`{"protocol_version": "yoao-format-adapter/v2", "files": [...], "media_layout": [{"task_id": "<task UUID>", "path": "images/001.jpg"}]}`。
+  - `files` 与 `media_layout` 的 `path` 必须是安全相对路径且在全包范围内大小写不敏感互不重复（含目录前缀冲突、平台保留文件与延迟下载媒体路径）；`media_layout` 中每个 `task_id` 必须属于本次请求任务集合且不可重复，总条目数受 `MAX_EXPORT_FILES`（10,000）与归档配额约束。
+  - 平台在写入归档与读取存储前先校验全部路径、文件数与字节/临时磁盘预算，再由宿主从已核验的托管交付副本或引用快照流式写入原图，并将实际嵌入数量记入 `data_contract.json` 的 `format_adapters.<format_id>.embedded_media_files`。
 
 ### Python 模型（`yoao_plugin_sdk.format_adapter`）
 
-- `ParsedAnnotation`：`class_name`、`tool_unit_id`、`geometry`（归一化坐标）、可选 `source_id`、`attributes`
-- `ParsedItem`：`media_path`、可选 `width`/`height`、`losses`、`warnings`、`annotations`、`mask_objects`
-- `ImportParseResponse`：`protocol_version`（`"yoao-format-adapter/v1"`）、`items`
-- `ExportRenderRequest`：`protocol_version`、`format_id`、`media_type`、`options`、`classes`、`tasks`
-- `ExportFile`：`path`（安全相对路径）、`content_base64`，提供 `from_bytes` 与 `decoded_bytes`
-- `ExportRenderResponse`：`protocol_version`（`"yoao-format-adapter/v1"`）、`files`（唯一路径列表，上限 10,000）
+- **通用与 v1 模型**：`ParsedAnnotation`、`ParsedItem`、`SetupResponseV1`、`ImportParseResponse`、`ExportRenderRequest`、`ExportFile`（提供 `from_bytes` 与 `decoded_bytes`）、`ExportRenderResponse`
+- **v2 模型**：`FormatAdapterImportSpecV2`、`FormatAdapterExportSpecV2`、`SetupResponseV2`（别名 `import`/`export`）、`ImportParseResponseV2`、`ExportMediaRef`、`ExportRenderRequestV2`、`ExportRenderResponseV2`（校验唯一 `task_id`、全路径大小写不敏感与目录前缀无冲突及总条目上限）
 
 <span id="声明式主题规范" aria-hidden="true"></span>
 

@@ -41,7 +41,7 @@ last_reviewed: 2026-12-15
 | `inference` | `"yoao-inference/v2"` | 必须包含 `inference`；另可选 `detection`、`segmentation`、`interactive`、`video_tracking`、`ocr`、`classification`、`obb`、`pose`、`doc_layout`、`managed_models`、`managed_evaluation`（注：`managed_evaluation` 依赖 `managed_models`） |
 | `trainer` | `"yoao-trainer/v1"` | `train`、`evaluate`、`preview`、`export_weights` |
 | `notification_channel` | `"yoao-notification-channel/v1"` | `deliver`、`verify_address` |
-| `format_adapter` | `"yoao-format-adapter/v1"` | `import`、`export` |
+| `format_adapter` | `"yoao-format-adapter/v1"` 或 `"yoao-format-adapter/v2"` | `import`、`export` |
 | `theme` | `"yoao-theme/v1"` | `light`、`dark`（官方目录同步与双模主题同时放行 `theme.light`、`theme.dark`、`wcag-aa`） |
 
 ## 各扩展点 `extension` 字段要求
@@ -58,7 +58,7 @@ last_reviewed: 2026-12-15
 
 - `trainer`：包含 `framework_id`、`framework_version`、可选 `requires_gpu`、`supported_tasks`、`supported_dataset_contracts` 等（官方示例见 `YOAO-Plugins/plugins/trainer/ultralytics/manifest.json`）。
 - `notification_channel`：包含 `channel_id`、`address_schema`（JSON Schema，约束用户接收地址格式）、`allowed_egress_hosts`（出站域名白名单，例如 `["open.feishu.cn"]`）与可选 `config_schema`（封闭无正则 JSON Schema 子集，描述受管容器部署表单字段、目标环境变量 `env`、敏感密钥 `secret: true` 及只读挂载变量 `file_env`、主机默认值 `default_from_host`；禁止覆盖 `PATH`、`NODE_OPTIONS`、`YOAO_CHANNEL_*`、`LD_*` 与代理类敏感变量）。
-- `format_adapter`：包含 `format_id`、`adapter_version`、`manifest_version`、`media_types`、`option_schema` 与 `allowed_egress_hosts`（纯离线转换填 `[]`）。
+- `format_adapter`：包含 `format_id`、`adapter_version`、`manifest_version`、`media_types` 与 `allowed_egress_hosts`（纯离线转换填 `[]`）；`v1` 使用 `option_schema`，`v2` 使用可选 `group`/`group_label`/`group_description` 与分方向 `import`（`accept`、`options`）/`export`（`options`、`includes_media`）。
 - `theme`：包含 `tokens_file`（指向通过 `--sc-*` 校验的 JSON 文件）、可选 `theme_id`、`modes`（如 `["light", "dark"]`）与 `accent_preview`（明暗预览色）。
 
 ## 双语插件文档目录约定
