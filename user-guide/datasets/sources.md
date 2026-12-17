@@ -3,12 +3,12 @@ title: 数据来源与增量同步
 audience: [project_admin, super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-17
 ---
 
 # 数据来源与增量同步
 
-当图片已在共享目录（CephFS / NFS）、外部 S3、只读 SFTP 或跨网络站点中，可通过数据集「来源与同步」登记外部来源，按需选择零原图复制的**原地引用**或**托管复制**，并手动/周期跟踪增量变化。
+当图片已在共享目录（CephFS / NFS）、外部 S3、只读 SFTP 或跨网络站点中，可在数据集「来源与同步」（`/datasets/:id/sources`）登记外部来源，按需选择零原图复制的**原地引用**或**托管复制**，并手动或周期跟踪增量变化。
 
 ## 原图策略与缓存策略（相互独立）
 

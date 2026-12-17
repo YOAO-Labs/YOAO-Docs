@@ -4,7 +4,7 @@ description: 零运行时依赖的 Node.js >=20 插件 SDK，提供清单校验�
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-17
 ---
 
 # JavaScript / TypeScript SDK（`@yoao/plugin-sdk`）
@@ -50,9 +50,10 @@ const tokens = validateThemeTokens({
 });
 ```
 
-## 主题 Token 安全约束
+## 清单与主题 Token 校验边界
 
-`validateThemeTokens` 强制仅允许以 `--sc-` 开头的 CSS 变量，每个模式定义 1 至 256 项，值长度不超过 128 字符，允许颜色字面量（hex、`rgb`/`rgba`/`hsl`/`hsla`/`oklch`）或常规尺寸（`px`/`rem`/`em`/`%`/`0`），显式拒绝 `url(`、`expression(`、`javascript:`、`@import`、`;`、`{`、`}`、`<`、`>`。
+- `validateManifest` 覆盖全部五类扩展点清单，对 `format_adapter` 同时支持 `yoao-format-adapter/v1` 与 `yoao-format-adapter/v2`（校验 `import`/`export` 分方向选项 Schema、`accept` 文件类型与分组约束）。
+- `validateThemeTokens` 强制仅允许以 `--sc-` 开头的 CSS 变量，每个模式定义 1 至 256 项，值长度不超过 128 字符，允许颜色字面量（hex、`rgb`/`rgba`/`hsl`/`hsla`/`oklch`）或常规尺寸（`px`/`rem`/`em`/`%`/`0`），显式拒绝 `url(`、`expression(`、`javascript:`、`@import`、`;`、`{`、`}`、`<`、`>`。
 
 ## 命令行与测试
 

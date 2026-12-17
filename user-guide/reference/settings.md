@@ -2,12 +2,12 @@
 audience: [annotator, reviewer, project_admin, super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-17
 ---
 
 # 设置页
 
-`/settings` 按角色开放 5–6 个分区：个人资料、标注偏好、API 密钥、我的反馈、通知偏好（全员可见）以及**系统设置（仅 `super_admin`）**。
+`/settings` 按独立路由拆分为个人资料（`/settings/profile`）、API 密钥（`/settings/apikeys`）、通知偏好（`/settings/notifications`）以及**高级设置（`/settings/system`，仅 `super_admin`）**；旧 `/settings?section=...` 链接自动重定向。账号级标注偏好在工作台设置中维护，我的 BUG 反馈记录在问题反馈抽屉中查看。
 
 ## 个人资料与账号安全
 
@@ -23,7 +23,7 @@ last_reviewed: 2026-12-15
 
 ## 标注偏好
 
-账号级工作台默认值跨浏览器同步，修改即时生效。在工作台内被项目规范锁定的项显示为「项目锁定」；本页编辑的是账号基础值，不受单个项目锁定影响。完整字段、默认值与本机项见[工作台设置](../workbench/settings)。
+账号级工作台默认值跨浏览器同步，在[工作台设置](../workbench/settings)中修改并即时生效。在工作台内被项目规范锁定的项显示为「项目锁定」；修改账号基础值不影响单项目锁定策略。完整字段、默认值与本机项见[工作台设置](../workbench/settings)。
 
 <details>
 <summary>账号级标注偏好字段速查</summary>

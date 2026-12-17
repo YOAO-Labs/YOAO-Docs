@@ -4,7 +4,7 @@ description: yoao-plugin-sdk 的模块架构、7 个可选 extra、安装方式�
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-17
 ---
 
 # Python SDK 参考（`yoao-plugin-sdk`）
@@ -57,7 +57,7 @@ last_reviewed: 2026-12-15
 ### 3. 通知与格式模型（`notification` & `format_adapter`）
 
 - `yoao_plugin_sdk.notification`：`NOTIFICATION_CHANNEL_PROTOCOL`、`DeliveryEnvelope`、`DeliverRequest`、`DeliverResult`
-- `yoao_plugin_sdk.format_adapter`：`FORMAT_ADAPTER_PROTOCOL`、`ParsedAnnotation`、`ParsedItem`、`ImportParseResponse`
+- `yoao_plugin_sdk.format_adapter`：`yoao-format-adapter/v1` 与 `yoao-format-adapter/v2` 协议常量（`FORMAT_ADAPTER_PROTOCOL`、`FORMAT_ADAPTER_PROTOCOL_V1`、`FORMAT_ADAPTER_PROTOCOL_V2`、`SUPPORTED_FORMAT_ADAPTER_PROTOCOLS`、`MAX_EXPORT_FILES`、`MAX_EXPORT_MEDIA_LAYOUT`、`MAX_PARSED_ITEMS`、`BUILTIN_FORMAT_IDS`、`BUILTIN_FORMAT_GROUPS`）与模型（`SetupResponseV1`、`SetupResponseV2`、`FormatAdapterImportSpecV2`、`FormatAdapterExportSpecV2`、`ParsedAnnotation`、`ParsedItem`、`ImportParseResponse`、`ImportParseResponseV2`、`ExportRenderRequest`、`ExportRenderRequestV2`、`ExportFile`、`ExportMediaRef`、`ExportRenderResponse`、`ExportRenderResponseV2`）
 
 ### 4. 推理创作接口与共享运行时
 

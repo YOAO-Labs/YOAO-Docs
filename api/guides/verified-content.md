@@ -2,7 +2,7 @@
 audience: [dev, project_admin, super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-12-03
+last_reviewed: 2026-12-17
 ---
 
 # 内容核验与严格图片读取

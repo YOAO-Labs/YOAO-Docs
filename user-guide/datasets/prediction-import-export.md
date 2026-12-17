@@ -2,7 +2,7 @@
 audience: [project_admin, super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-17
 ---
 
 # 外部预测导入 / 导出
@@ -18,7 +18,7 @@ last_reviewed: 2026-12-01
 
 ## 入口差异与预览门禁
 
-- **入口差异**：项目列表/卡片菜单的「导入预测」**不要求项目已绑定模型服务**；AI 预标注页仅列出已启用模型服务的项目。
+- **入口与模态**：项目菜单、`/ai-pre/failures` 与 `/projects/:id/preannotate/failures` 的「导入预测」均**不要求项目已绑定模型服务**，支持图片、视频及 3D 点云/多模态项目；AI 预标执行页仅对已启用模型服务的图片/视频项目开放推理。
 - **先预检后写入**：向导先跑 `dry_run` 返回写入/跳过/错误明细，仅当「将写入 > 0」时才可确认。JSON 支持一次多选同批导入（YOLO 限单 ZIP）。
 - **默认模型版本优先级**：原生 JSON 优先取每条预测自身的 `model_version`，缺失时回退向导默认值；COCO / YOLO 统一用向导默认值（可留空）。
 

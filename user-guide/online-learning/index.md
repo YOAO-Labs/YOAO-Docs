@@ -3,7 +3,7 @@ title: 在线学习
 audience: [project_admin, super_admin]
 type: explanation
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-17
 ---
 
 # 在线学习
@@ -16,6 +16,7 @@ last_reviewed: 2026-12-01
 已审核标注 ─► 训练数据版本（冻结快照）─► 训练实验 / 执行记录 ─► 候选模型 ─► 推理服务部署 ─► 默认预标选择
 ```
 
+- **项目子路由**：项目内在线学习按独立路由组织为训练实验（`/projects/:id/learning/experiments`）、训练数据（`/data`）、模型与发布（`/models`）和自动训练（`/automation`），旧 `?tab=` 链接自动重定向。
 - **任务独立演进**：图片目标检测与图片实例分割各自维护独立的数据版本、实验、默认预标选择与自动策略（设分割默认模型不覆盖检测默认模型；显式指定模型的管线与已排队任务保持各自固定来源）。
 - **角色分工**：项目负责人负责冻结数据、训练、类别绑定、试用与发布；超级管理员负责训练执行器与推理服务（两者可分属不同服务，全局注册后仍须在项目启用）。
 - **脚本与 CLI**：[Python SDK](/sdk/python-client#在线学习命名空间) 与 [yoao learning CLI](/sdk/cli#yoao-learning) 复用同一权限、预检摘要与版本冲突保护；创建日期筛选按 UTC 日界（结束日含全天）。

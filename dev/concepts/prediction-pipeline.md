@@ -2,7 +2,7 @@
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-12-07
+last_reviewed: 2026-12-17
 ---
 
 # 预标注流水线（Prediction Pipeline）
@@ -46,7 +46,7 @@ pnpm dev:worktree -- exec --mode test -- sh -c 'cd apps/api && .venv/bin/python 
 />
 
 - **先提交再派发**：HTTP 统一先提交 `AsyncJob`，再以该 UUID 作为 Celery task ID 入队；派发异常仅将仍为 `pending` 的行原子置 `failed`。普通图片在受理事务固定输入清单成员，排队后新增任务不进入原作业。
-- **实时推送**：前端订阅 `project:{id}:preannotate`（项目高频进度）与 `global:prediction-jobs`（全局 in-flight），并以 `/api/v1/async-jobs` 游标轮询作为用户可见任务真值（通知中心「后台任务」页签 / `/ai-pre/jobs`）。Web 仅用派发回执展示已受理，不缓存模型驻留推断。
+- **实时推送**：前端订阅 `project:{id}:preannotate`（项目高频进度）与 `global:prediction-jobs`（全局 in-flight），并以 `/api/v1/async-jobs` 游标轮询作为用户可见任务真值（统一通知抽屉 / `/ai-pre/jobs`）。Web 仅用派发回执展示已受理，不缓存模型驻留推断。
 - **托管与引用混合输入（`ReferencePredictionJob`）**：服务端冻结原请求凭据、Task 集合、执行快照与 canonical 原件事实；托管成员统一解析 `TaskOriginal` / 直接 `Item` / primary 关联并按保存位置完整核验（不退回当前桶 URL）。每题整图与全部 ROI 共用同一严格快照。`PredictionInputLease` 独立于业务删除，目标桶须开启版本控制，条件 PUT 后完整核对内容、非 null 不可变 `VersionId` 与 lease 标记再签名投递；失败重试刷新权限与 Task 版本而不重采来源，离线恢复仅重映射位置。
 
 ## 模型目录与执行快照
@@ -82,7 +82,7 @@ pnpm dev:worktree -- exec --mode test -- sh -c 'cd apps/api && .venv/bin/python 
 ## 能力协商、模态分流与预标模式
 
 - **能力快照**：`check_health` 探 `/setup` 后调用 `yoao_inference.capabilities.extract_capabilities` 写入 `ml_backend_registry.health_meta["capabilities"]`（`supported_prompts`、`supported_inputs`、`supported_trackers`、`modalities`、`is_interactive`、`warnings`；探测失败 fail-open）。绑定项目时 `PATCH /projects/{id}` 实时校验模态兼容性，不兼容返回 `422`。
-- **前端模态分流（`/ai-pre`）**：`image` 走批量/多阶段 `batch_predict`；`video` 可选整段追踪或逐帧检测（交互视频追踪独立存于 `VideoTrackerJob.staged_result`，见[视频 AI 追踪架构](./video-ai-tracking)）；`lidar` 占位不执行。
+- **前端模态分流（`/ai-pre` 与 `/projects/:id/preannotate/*`）**：`image` 走批量/多阶段 `batch_predict`；`video` 可选整段追踪或逐帧检测（`execution_unit="frame"` 从 `project.video_sampling` 推导抽帧步长并向模型透传阶段/作业 `prompt`，交互视频追踪独立存于 `VideoTrackerJob.staged_result`，见[视频 AI 追踪架构](./video-ai-tracking)）；`lidar` 不执行批量预标，但开放外部预测导入、就绪批次审阅跳转与按来源清理预测。
 - **托管整段视频固定输入**：按 canonical 来源完整读取、同 FD probe、每 attempt 固定版本临时副本与私有结果资格执行；Mask 内容 GET 独立复核权限与原件，采纳时在 `attributes_meta._video_prediction` 记录受服务端保护的血缘（详见[托管视频的固定输入](/api/guides/predictions#托管视频的固定输入)）。
 - **动态参数透传**：`PreannotateRequest.params` 中非 `None` 项覆盖项目级 `box_threshold` / `text_threshold` 兜底值，并按 backend 记忆于 `User.preferences.ai.params_by_backend`。
 - **幂等预标模式（`predict_mode`）**：
