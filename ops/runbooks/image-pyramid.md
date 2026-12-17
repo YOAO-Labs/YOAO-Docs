@@ -3,12 +3,12 @@ title: 图片金字塔运行手册
 audience: [ops]
 type: how-to
 status: stable
-last_reviewed: 2026-11-16
+last_reviewed: 2026-12-17
 ---
 
 # 图片金字塔运行手册
 
-默认由 API 内嵌图片控制、`celery-worker-image-pyramid` 执行，自动生成默认关闭；仅需独立内存 / 临时盘隔离时切至 `assets-images-worker`。派生清理归 `assets-cleanup`。该进程通过 `docker-compose.assets-cleanup.yml` 单独启动，领取已到期的前缀并在对象删除成功后确认回执。设置 `ASSETS_SOURCE_NETWORK` 可加入现有 Source 网络，未设置时使用 `default`。
+默认由 API 内嵌图片控制、`celery-worker-image-pyramid` 执行，自动生成默认关闭；仅需独立内存 / 临时盘隔离时切至 `assets-images-worker`。派生清理归 `assets-cleanup`。该进程通过 `infra/compose/docker-compose.assets-cleanup.yml` 单独启动（单独调用须带 `--project-directory .`），领取已到期的前缀并在对象删除成功后确认回执。设置 `ASSETS_SOURCE_NETWORK` 可加入现有 Source 网络，未设置时使用 `default`。
 
 ## 运行边界与 S3 最小权限
 
@@ -42,9 +42,9 @@ Source 五项配置须同时设置否则拒启（三 token 互不相同且区别
 
 ```bash
 images_stack() {
-  docker compose -f docker-compose.yml -f docker-compose.assets-source.yml \
-    -f docker-compose.assets-media.yml -f docker-compose.assets-cleanup.yml \
-    -f docker-compose.assets-native.yml --profile assets-image-executor "$@"
+  docker compose -f docker-compose.yml -f infra/compose/docker-compose.assets-source.yml \
+    -f infra/compose/docker-compose.assets-media.yml -f infra/compose/docker-compose.assets-cleanup.yml \
+    -f infra/compose/docker-compose.assets-native.yml --profile assets-image-executor "$@"
 }
 images_stack up -d --build --wait assets-source assets-images-worker assets-cleanup
 images_stack exec assets-images-worker python -m yoao_media_images_runtime.worker --healthcheck

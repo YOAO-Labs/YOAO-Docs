@@ -2,7 +2,7 @@
 audience: [dev, ops]
 type: explanation
 status: stable
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-17
 ---
 
 # 部署拓扑
@@ -41,10 +41,10 @@ Kubernetes 编排目前不是既定路线；如果 Compose 和服务池已无法
 
 ### 核心可选运行时（Assets Source 与 Assets Media）
 
-`apps/storage-gateway` 与 `apps/media` 是保留独立边界的核心模块，不进入默认或生产主 Compose，按需通过对应 overlay 启用：
+`apps/storage-gateway` 与 `apps/media` 是保留独立边界的核心模块，不进入默认或生产主 Compose，按需通过 `infra/compose/` 下的对应 overlay 启用（单独调用无主文件叠加时需带 `--project-directory .`）：
 
-- **Assets Source**：负责外部连接器凭据隔离、上传、删除、ZIP/扫描与持久连接器导入。通过 `docker-compose.assets-source.yml` 独立启动（内部监听 8767）。API 的 `ASSETS_SOURCE_URL` 留空时走本地工作流；配置远程地址后仅调用该服务，超时或错误不回退。Source 的 Fernet key 在仅读场景可留空，创建凭据或解密已有密文时须与现有连接器 key 一致；主机 allowlist 以数据库设置为准，SFTP 可选加载只读 `known_hosts`。
-- **Assets Media**：承载视频与图片派生执行（视频时间表、抽帧、分块与图片金字塔、缩略图），通过 `docker-compose.assets-media.yml` 按需拆出独立控制端或执行 worker，减轻主 API 与普通 Celery worker 的 FFmpeg 与内存压力。
+- **Assets Source**：负责外部连接器凭据隔离、上传、删除、ZIP/扫描与持久连接器导入。通过 `infra/compose/docker-compose.assets-source.yml` 独立启动（内部监听 8767）。API 的 `ASSETS_SOURCE_URL` 留空时走本地工作流；配置远程地址后仅调用该服务，超时或错误不回退。Source 的 Fernet key 在仅读场景可留空，创建凭据或解密已有密文时须与现有连接器 key 一致；主机 allowlist 以数据库设置为准，SFTP 可选加载只读 `known_hosts`。
+- **Assets Media**：承载视频与图片派生执行（视频时间表、抽帧、分块与图片金字塔、缩略图），通过 `infra/compose/docker-compose.assets-media.yml` 按需拆出独立控制端或执行 worker，减轻主 API 与普通 Celery worker 的 FFmpeg 与内存压力。
 
 两者的专用最小权限数据库角色仅授予对应能力，不直接读取无关业务表；完整核心模块清单见[核心模块边界与按需部署](./module-deployment)。
 
@@ -52,7 +52,7 @@ Kubernetes 编排目前不是既定路线；如果 Compose 和服务池已无法
 
 模型训练是长耗时、高算力占用的批处理任务，与秒级响应的 ML 推理和普通 Celery 异步任务有本质区别：
 
-- **拉取式执行器**：训练使用独立的 `training-executor` 容器（由 `docker-compose.training.yml` 的 `training` profile 启动），不占用普通的 Celery worker。执行器通过内部 HTTP 轮询（`/api/v1/internal/training/claim`）获取排队中的训练实验，支持单物理节点部署或独立 GPU 主机部署。
+- **拉取式执行器**：训练使用独立的 `training-executor` 容器（由 `infra/compose/docker-compose.training.yml` 的 `training` profile 启动），不占用普通的 Celery worker。执行器通过内部 HTTP 轮询（`/api/v1/internal/training/claim`）获取排队中的训练实验，支持单物理节点部署或独立 GPU 主机部署。
 - **物理 GPU 独占锁**：执行器利用宿主状态卷上的 OS 文件锁（`flock`）保证物理 GPU 的严格独占。每个物理 GPU 同时仅允许一个训练实验运行，训练子进程继承锁句柄，彻底杜绝多实验并发导致的 CUDA OOM。
 - **凭据与 Worker 协同边界**：执行器与 API 通信采用独立的共享凭据（`TRAINING_EXECUTOR_TOKEN`，至少 32 个字符），仅能访问 `/api/v1/internal/training/*`。同时，消费 `default`、`ml.cpu` 与 `export` 队列的 Celery Worker 需同步配置 相同的训练功能开关与训练目录，推理调用另使用注册表中的 Backend 访问凭据，以驱动自动学习策略巡检、超参搜索推进、逐样本评估与主动选样。
 - **存储拓扑**：训练包与产物独立存储于 MinIO `training` 桶（不可变、不设置生命周期过期），执行器使用 API 签发的短期预签名 URL 下载训练包并上传产物，无需直接持有 MinIO 管理凭据。
@@ -95,7 +95,7 @@ Kubernetes 编排目前不是既定路线；如果 Compose 和服务池已无法
 - `gsam2_*`、`sam3_*` 和 `yolo_checkpoints` 为模型权重 / 缓存卷，可重新下载但恢复时间较长。ONNXTools 与 RapidOCR 的模型是运维注入的只读目录，需保留下载源或单独备份。
 - `./data/duckdb` 本就是 bind mount；`prometheus_data`、`grafana_data` 和 `alertmanager_data` 分别保留可观测历史、看板配置和告警运行状态。
 
-`docker-compose.hostvols.yml` 只重定向其中明确列出的命名卷，不会迁移现有数据。当前它覆盖 PostgreSQL、MinIO、Grounded-SAM-2、SAM 3、Prometheus 和 Grafana；未列出的卷仍由 Docker 管理。切换前必须停服、复制并校验数据。
+`infra/compose/docker-compose.hostvols.yml` 只重定向其中明确列出的命名卷，不会迁移现有数据。当前它覆盖 PostgreSQL、MinIO、Grounded-SAM-2、SAM 3、Prometheus 和 Grafana；未列出的卷仍由 Docker 管理。切换前必须停服、复制并校验数据。
 
 ## 相关
 

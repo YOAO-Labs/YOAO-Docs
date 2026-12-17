@@ -2,7 +2,7 @@
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-17
 ---
 
 # Inference 私有运行配置
@@ -29,12 +29,12 @@ last_reviewed: 2026-12-01
 ## 启动私有 HTTP Runtime {#inference-compose}
 
 ```sh
-docker compose --env-file /path/to/inference.env -f docker-compose.inference.yml \
-  up -d --build --wait inference
+docker compose --project-directory . --env-file /path/to/inference.env \
+  -f infra/compose/docker-compose.inference.yml up -d --build --wait inference
 ```
 
 - **Secret 挂载**：在 owner env 中配置 28 个 `INFERENCE_RUNTIME_*_FILE`（18 个 DSN、8 个 bearer、1 个 GPU Redis 身份、1 个 Ed25519 私钥环，UID/GID `10008` 只读挂载）。`GET /health` 要求 8 项能力全部就绪；容器只读根文件系统、32 MiB `/tmp`、仅回环发布；`INFERENCE_MAX_CONCURRENCY` 默认 8（满载直拒）。CPU-only 新环境设 `GPU_ARBITER_MODE=off`、`GPU_ARBITER_ROLLOUT_ENABLED=false`、`GPU_ARBITER_RESOURCES_JSON={}`（仍须保留完整 DSN/Redis/签名配置）。
-- **开发接入**：复用已核验镜像叠 `docker-compose.inference-development.yml`（`--no-build`）；开发 Celery 叠 `docker-compose.inference-workers-development.yml`（按 `default`/`gpu`/`cpu`/`gpu-control` 各配私有目录与 token）。
+- **开发接入**：复用已核验镜像叠 `infra/compose/docker-compose.inference-development.yml`（`--no-build`）；开发 Celery 叠 `infra/compose/docker-compose.inference-workers-development.yml`（按 `default`/`gpu`/`cpu`/`gpu-control` 各配私有目录与 token）。
 - 部署验证使用上面的 `--wait` 命令检查实际配置的服务就绪。要单独回归探测、健康观察和 registry 准入，在应用仓库根目录运行 `uv run --directory apps/inference --extra test --extra runtime pytest -q tests/test_probe.py tests/test_health.py tests/test_registry_ingress.py`。
 
 ## 权限、事务、Workspace 探测与健康写回

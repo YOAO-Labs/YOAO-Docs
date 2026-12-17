@@ -2,7 +2,7 @@
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-17
 ---
 
 # 核心模块边界与按需部署
@@ -31,13 +31,15 @@ last_reviewed: 2026-12-08
 
 ### 按需启用的核心与运维进程
 
-- **推理控制与模型插件**：`docker-compose.inference.yml` 提供 `inference` 控制面（合并 Registry、探测、健康观察、路由、执行与 GPU 仲裁）；Grounded-SAM-2、SAM 3、YOLO、ONNXTools、RapidOCR 使用各自插件镜像与 `docker-compose.ml-*.yml`，不持核心数据库凭据。见 [Inference 运行配置](/api/guides/inference-runtime#inference-compose)与[GPU 节点部署](/ops/deploy/docker-compose#_8-5-gpu-节点部署)。
-- **训练执行器**：`docker-compose.training.yml` 的 `training-executor` 通过内部 HTTP 拉取任务，使用 OS 文件锁独占 GPU，不读取数据库或 broker。见[受控训练执行器](/ops/deploy/docker-compose#_8-5-受控训练执行器-training-executor)。
-- **媒体派生与探测**：`docker-compose.assets-media.yml` 提供 `assets-media-control`、`assets-media-worker` 与 `assets-images-worker`；`docker-compose.modules.yml` 的 `media-probe` 不接触数据库或对象存储。见[媒体部署](/api/guides/assets-media#部署与范围)与[独立素材探测](/api/guides/media-probe)。
-- **掩码字节与回收**：`docker-compose.assets-mask-content.yml` 的 `assets-mask-content` 与 `assets-mask-cleanup` 隔离 RLE 字节读写；`docker-compose.labeling-mask-gc.yml` 的 `mask-gc` profile 只供手动历史回收。见 [Mask 字节接口](/api/guides/mask-content)。
-- **外部来源与导入**：`docker-compose.assets-source.yml` 的 `assets-source` 持有连接器密钥与物理 I/O；`docker-compose.assets-import.yml` 推进持久导入；`docker-compose.assets-cleanup.yml` 按已保存目标回收派生对象。见[素材来源与独立核验](/api/guides/assets-source)。
+仓库根目录仅保留 `docker-compose.yml`、`docker-compose.prod.yml` 与 `docker-compose.lan-prod.yml` 三个主入口，以下可选模块与运维叠加文件统一位于 `infra/compose/`（叠加主文件直接生效，单独调用时从仓库根目录传入 `--project-directory .`）：
+
+- **推理控制与模型插件**：`infra/compose/docker-compose.inference.yml` 提供 `inference` 控制面（合并 Registry、探测、健康观察、路由、执行与 GPU 仲裁）；Grounded-SAM-2、SAM 3、YOLO、ONNXTools、RapidOCR 使用各自插件镜像与 `docker-compose.ml-*.yml`，不持核心数据库凭据。见 [Inference 运行配置](/api/guides/inference-runtime#inference-compose)与[GPU 节点部署](/ops/deploy/docker-compose#_8-5-gpu-节点部署)。
+- **训练执行器**：`infra/compose/docker-compose.training.yml` 的 `training-executor` 通过内部 HTTP 拉取任务，使用 OS 文件锁独占 GPU，不读取数据库或 broker。见[受控训练执行器](/ops/deploy/docker-compose#_8-5-受控训练执行器-training-executor)。
+- **媒体派生与探测**：`infra/compose/docker-compose.assets-media.yml` 提供 `assets-media-control`、`assets-media-worker` 与 `assets-images-worker`；`infra/compose/docker-compose.modules.yml` 的 `media-probe` 不接触数据库或对象存储。见[媒体部署](/api/guides/assets-media#部署与范围)与[独立素材探测](/api/guides/media-probe)。
+- **掩码字节与回收**：`infra/compose/docker-compose.assets-mask-content.yml` 的 `assets-mask-content` 与 `assets-mask-cleanup` 隔离 RLE 字节读写；`infra/compose/docker-compose.labeling-mask-gc.yml` 的 `mask-gc` profile 只供手动历史回收。见 [Mask 字节接口](/api/guides/mask-content)。
+- **外部来源与导入**：`infra/compose/docker-compose.assets-source.yml` 的 `assets-source` 持有连接器密钥与物理 I/O；`infra/compose/docker-compose.assets-import.yml` 推进持久导入；`infra/compose/docker-compose.assets-cleanup.yml` 按已保存目标回收派生对象。见[素材来源与独立核验](/api/guides/assets-source)。
 - **站点 Agent**：[只读站点 Agent](/ops/deploy/site-agents)只发起出站 HTTPS，不是平台 Compose 服务。
-- **独立运维隔离进程**：按安全隔离需要可选启用 `docker-compose.identity.yml`（`identity-mail-v2` 邮件投递）、`docker-compose.notifications-publisher.yml`（隔离 Redis 发布权限）与 `docker-compose.audit.yml`（一次性 `audit-maintenance` 分区维护命令）。
+- **独立运维隔离进程**：按安全隔离需要可选启用 `infra/compose/docker-compose.identity.yml`（`identity-mail-v2` 邮件投递）、`infra/compose/docker-compose.notifications-publisher.yml`（隔离 Redis 发布权限）与 `infra/compose/docker-compose.audit.yml`（一次性 `audit-maintenance` 分区维护命令）。
 
 ## 插件与 SDK
 
