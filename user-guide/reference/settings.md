@@ -7,7 +7,7 @@ last_reviewed: 2026-12-17
 
 # 设置页
 
-`/settings` 按独立路由拆分为个人资料（`/settings/profile`）、API 密钥（`/settings/apikeys`）、通知偏好（`/settings/notifications`）以及**高级设置（`/settings/system`，仅 `super_admin`）**；旧 `/settings?section=...` 链接自动重定向。账号级标注偏好在工作台设置中维护，我的 BUG 反馈记录在问题反馈抽屉中查看。
+`/settings` 按独立路由拆分为个人资料（`/settings/profile`）、API 密钥（`/settings/apikeys`）、通知偏好（`/settings/notifications`）以及**高级设置（`/settings/system`，仅 `super_admin`）**；旧 `/settings?section=...` 链接自动重定向。个人资料与通知偏好与高级设置统一采用 `1040px` 表单宽度与「左说明 + 右控件」扁平分区布局。账号级标注偏好在工作台设置中维护，我的 BUG 反馈记录在问题反馈抽屉中查看。
 
 ## 个人资料与账号安全
 
