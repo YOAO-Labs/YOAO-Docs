@@ -38,6 +38,10 @@ last_reviewed: 2026-12-16
 
 API 每进程同时处理最多 10 个数据集上传或扫描请求。排队超过 10 秒返回 `503 dataset_upload_capacity` 和 `Retry-After: 2`。签名 PUT 直接发送给对象存储。ZIP 导入每批最多并行封存 3 个成员，连接器每进程最多并行两个独立作业。
 
+## 补生成视频元数据
+
+`POST /{id}/backfill-media` 返回 `202` 和 `job_id`。提交任务且仍有数据集管理权限的用户可用 `GET /{id}/backfill-media/{job_id}` 查询本次任务。状态为 `pending` 或 `running` 时继续查询，收到 `ready`、`failed` 或 `canceled` 后停止并刷新文件列表。任务失败时 `error_code` 提供可公开的错误码，未知原因统一返回 `media_backfill_failed`。回执不包含原件授权信息或 Worker 日志。
+
 ## 扫描 {#扫描}
 
 `POST /{id}/items/scan` 扫描固定 `storage_scan_prefix` 与稳定托管根（新建为 `__aap_managed_datasets__/<dataset UUID>/`，改名不改根；`_objects/` 为平台保留区，手工文件放其外）。补登记已有托管对象，跳过已登记路径，ETag 仅作观测不写成 `content_hash`；不用于服务器目录原地引用。回填见[内容身份与兼容回填](/dev/concepts/storage-connections#内容身份与兼容回填)。
