@@ -3,7 +3,7 @@ title: Mask 字节接口
 audience: [dev, ops]
 type: reference
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-17
 ---
 
 # Mask 字节接口
@@ -33,8 +33,8 @@ last_reviewed: 2026-12-01
 先迁移至 head 并应用 `module-data-grants.sql` 与 `labeling-grants.sql`（`-v grant_mask_gc_data=1`），准备好权限 `0700` 目录下的私有 env 与 secret 文件（`LABELING_RUNTIME_MASK_GC_DATABASE_URL_FILE`、`LABELING_RUNTIME_MASK_GC_CONTROL_TOKEN_FILE`、`MASK_CLEANUP_TOKEN_FILE`、`MASK_CLEANUP_S3_ACCESS_KEY_FILE`/`SECRET_KEY_FILE`、`MASK_CONTENT_S3_ENDPOINT_URL`/`BUCKET`）：
 
 ```bash
-docker compose --env-file "$HOME/.config/yoao/mask-gc.env" -p yoao-mask-gc \
-  -f docker-compose.assets-mask-content.yml -f docker-compose.labeling-mask-gc.yml \
+docker compose --project-directory . --env-file "$HOME/.config/yoao/mask-gc.env" -p yoao-mask-gc \
+  -f infra/compose/docker-compose.assets-mask-content.yml -f infra/compose/docker-compose.labeling-mask-gc.yml \
   --profile mask-gc up -d --build --wait labeling-mask-gc
 ```
 

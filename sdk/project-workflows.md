@@ -3,7 +3,7 @@ title: 项目、批次与数据运维
 audience: [dev]
 type: how-to
 status: beta
-last_reviewed: 2026-12-07
+last_reviewed: 2026-12-17
 ---
 
 # 项目、批次与数据运维
@@ -50,7 +50,7 @@ yoao datasets sniff-axis "$DATASET_ID" --json
 ```
 
 - 连接器导入返 HTTP 202 + `job_id`（需显式用 `jobs` 跟进）；`scan` 为同步入库后异步排队媒体（返回 `new_items` 不代表媒体就绪）；`sniff-axis` 虽为 POST 但只读不改配置；`backfill-scenes` 默认 `dry_run=False`。
-- `backfill-dimensions` 与 `backfill-media` 返回持久回执（按 `job_id` 查询进度，非 `dataset_id`）；响应丢失时复用首次提交前保存的 `--idempotency-key`；回执为 `failed`/`canceled` 退出 `1`。
+- `backfill-dimensions` 与 `backfill-media` 返回持久回执（按 `job_id` 查询进度，非 `dataset_id`；媒体回填可用 `datasets.get_backfill_media_status` / `yoao datasets backfill-media-status "$DATASET_ID" "$JOB_ID"` 轮询）；响应丢失时复用首次提交前保存的 `--idempotency-key`；回执为 `failed`/`canceled` 退出 `1`。
 
 ## 指引图片、绩效与部分导入
 
