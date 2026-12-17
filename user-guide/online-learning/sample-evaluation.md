@@ -3,12 +3,12 @@ title: 逐样本评估
 audience: [project_admin, super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-17
 ---
 
 # 逐样本评估
 
-固定一批验证图片对单个或两个候选模型做逐目标误差复查（仅生成报告，不改标注、不切默认模型；目前开放通过共享评估资格的 Ultralytics 图片检测与受控实例分割，LibreYOLO 暂未开放）。
+固定一批验证图片对单个或两个候选模型做逐目标误差复查（仅生成报告，不改标注、不切默认模型；目前开放通过共享评估资格的 Ultralytics 图片检测与受控实例分割，LibreYOLO 暂未开放）。新建评估入口（`/projects/:id/learning/evaluations/new`）直接在样本评估列表之上打开宽模态窗口，右侧常驻已选模型、部署资格、成员与阈值摘要，底部动作栏固定可见，关闭后返回列表并恢复触发焦点。
 
 ## 样本上限、用途与固定参数
 

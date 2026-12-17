@@ -190,11 +190,24 @@ pnpm --filter web lint
 
 ```text
 <main>
-└─ Page                    最大宽度 1480px，居中；padding 20px 28px 40px（<=900px 为 16px 16px 24px）；layout="flow" | "fill"
+└─ Page                    width="form"(1040px) | "standard"(1480px) | "wide"(1800px) | "full"；居中；padding 20px 28px 40px（<=900px 为 16px 16px 24px）；layout="flow" | "fill"
    ├─ PageHeader           mb-5；title 读取 NAV.<id>.label，description 必填，可选 meta / actions / notice
    ├─ PageTabsList / PageNavTabs（可选）  线形页签，整宽底线，mb-5；位于页头正下方（y=96）
    └─ 视图主体             可选 StatStrip + StatCard、工具栏、VirtualList/Table/GridViewport + VirtualListFooter 或 PageSection
 ```
+
+| 页面宽度档位 | `width` 字面量 | 最大宽度 | 适用场景 |
+| --- | --- | ---: | --- |
+| 表单与设置页 | `form` | `1040px` | 个人资料、通知偏好、项目表单设置页（`general` / `video-sampling` / `rendering` / `readiness`），配扁平分区与吸底对齐的 `SettingsSaveBar` |
+| 标准业务页 | `standard`（默认） | `1480px` | 概览、管理列表、双栏配置工作区（如 `/ai-pre`） |
+| 宽内容页 | `wide` | `1800px` | 宽表格与多列密集面板 |
+| 全宽工作区 | `full` | 无上限 | 需占满视口的专用视图 |
+
+### 共享表单、弹窗与详情抽屉约定
+
+- **共享参数表单（`SchemaForm`、`VariantSelector`、`PreannotateConfigForm`）**：`SchemaForm` 默认 `columns={1}`（保护 300px 工作台窄栏），在宽工作区与弹窗中通过 `columns={2}` 开启双列网格；有界滑块同步渲染紧邻的精确数字输入框（失焦或回车钳制范围）。`VariantSelector` 在宽视图通过 `presentation="cards"` 且选项数 `<= 5` 时渲染 `@ui-sdk/react/radio` 横向单选卡片（显式展示显存、档位、推荐标识与说明），下拉态选项标签保持简洁不塞入长说明。`PreannotateConfigForm` 在 `layout="workspace"` 下将 `PresetRow` 内嵌于推理参数标题栏右侧。
+- **弹窗固定底栏与无嵌套卡片**：内容较长的操作或新建弹窗统一将主次按钮放入 `<Modal footer={...}>` 固定底栏；宽模态内部的右侧摘要 `<aside>` 用竖向分割线（`border-s`）划分而非再套带边框圆角卡片，遵守全站反嵌套卡片门禁。
+- **列表项详情抽屉**：在线学习末端详情优先在列表页通过右侧贴边 `Sheet`（`sm:max-w-2xl`，URL 同步 `?drawer=`）承接并提供「独立页查看」直达独立路由，避免连续查看多条记录时反复整页跳出。
 
 | 层级     | 组件／元素            | 字号阶梯                    | 用途                       |
 | -------- | --------------------- | --------------------------- | -------------------------- |

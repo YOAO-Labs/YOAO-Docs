@@ -83,6 +83,10 @@ GET  /api/v1/projects/:id/ml-backends/:bid/setup
 
 - **托管图片**（`predict-test` & `interactive-annotating`）：核验登记原件（TaskOriginal / DatasetItem / primary），以版本固定独占临时副本投递；setup 后与返回前重检原凭据、权限、版本与维护状态（`mask_prompt_source` 需 `annotations:read`）。原生 receipt 与加密 `mask_input_next` 绑 `original_input` 身份。详见[托管图片固定输入](./predictions#托管图片的固定输入)。
 - **托管视频预测测试**（`predict-test?task_id=...`）：完整核验并探测视频（≤ 5 GiB、100 万帧、响应 ≤ 64 MiB），不建后台作业，只读项目管理权限；部署要求见[整视频输入](../../ops/deploy/storage-recovery.md#整视频预标输入的部署与恢复)。
+- **`predict-test` 可选临时配置请求体与归一化响应**：`POST /api/v1/projects/:id/ml-backends/:bid/predict-test?task_id=...` 支持省略请求体（保持与旧客户端及 CLI 完全兼容），也支持传入可选 JSON 请求体用于前端未保存参数的实时试跑（零数据库标注/预测写入）：
+  - 可选请求字段：`model_id`、`task`、`task_type`、`model_variants`、`params`、`prompt`、`prompt_type`、`output_mode`、`class_filter`、`box_threshold`、`text_threshold`、`frame_index`。
+  - 单帧视频预览与校验：视频任务传入非负整数 `frame_index` 时抽取单帧上传临时输入执行同步推理（派生帧尚未就绪返 `409 video_frame_preparing`）；向图片任务传 `frame_index` 或向不支持单次试跑的受控模型（`is_controlled(model_id)`）提交配置均显式返回 `422`。
+  - 增量响应字段：在保留 `results[].result` 原始输出的同时，补充经 `to_internal_shape` 归一化的 `normalized_items`（可直接供前端叠加框、多边形、关键点与掩码）以及 `wall_time_ms`、`inference_time_ms`、`model_version`、`cache_hit`、`frame_index`。
 
 ### 原地引用图片的同步预测
 
