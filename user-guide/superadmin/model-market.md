@@ -2,12 +2,12 @@
 audience: [project_admin, super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-17
 ---
 
 # 模型市场（/model-market）
 
-模型市场包含四个视图（`tab=models|protocol|runtime|registry`）。项目管理员仅可见本人项目的模型目录与只读的「服务池 / 实例」视图；运行时观测、GPU 资源、项目绑定、问题中心与全部变更操作仅限 `super_admin`。
+模型市场包含三个视图（`tab=models|protocol|registry`）。项目管理员仅可见本人项目的模型目录与只读的「服务池 / 实例」视图；GPU 资源、项目绑定、问题中心与全部变更操作仅限 `super_admin`。原独立的「运行时观测」视图已收口至插件市场实例治理视图（访问 `/model-market?tab=runtime` 自动跳转至 `/plugins?tab=governance`）。
 
 > **服务端角色裁剪**：项目管理员视图中隐藏的 `routing_policy`、权重、GPU UUID、显存预算与内部诊断在服务端直接裁剪为 `unknown` / `null`（非仅前端隐藏）；普通成员在工作台读取项目可用模型不会获得模型市场权限。
 
@@ -30,9 +30,11 @@ last_reviewed: 2026-12-15
 
 > 训练模型的原生类别索引用于过滤模型输出，项目绑定名称用于下游父框过滤，二者分开保存。
 
-## 运行时观测（仅超管）
+## 运行态观测与 5 项推理就绪检查（仅超管）
 
-运行时观测基于 `topology` 与 `runtime-snapshot` 按稳定 ID 关联，分五类数据源（拓扑 / 路由账本 / 健康探活 / GPU 仲裁 / 模型驻留）。**单个数据源失效不抹除其余可信数据**，仅在数据来源区标示 `stale` / `error` 与退避原因。
+实例级运行态观测与 **5 项推理就绪检查清单**（容器与端点连通性、模型权重资产审批、显存自动调度与准入、服务池路由状态、临时推理存储桶版本控制）统一展示在插件市场实例治理视图（`/plugins?tab=governance`）及推理插件详情页中；`gpu_admission_denied`、未审批权重资产与服务池不可用等错误会直接翻译为带处理指引的中文提示。
+
+底层观测数据基于 `topology` 与 `runtime-snapshot` 按稳定 ID 关联，分五类数据源（拓扑 / 路由账本 / 健康探活 / GPU 仲裁 / 模型驻留）。**单个数据源失效不抹除其余可信数据**，仅在数据来源区标示 `stale` / `error` 与退避原因。
 
 <DocsVideo
   src="/media/superadmin/model-market/runtime-pools.mp4"
@@ -58,7 +60,7 @@ last_reviewed: 2026-12-15
 - **服务池与实例合并视图**：注册管理将「服务池」与「实例」合并为单一「服务池与实例」视图，路由模式与数据新鲜度统一在顶部摘要展示，问题中心收敛为摘要条按需展开。已退役插件自动从服务池、拓扑、运行态快照、实例列表与模型目录中过滤，激活受管插件自动启用其单实例服务池。
 - **与插件市场联动**：由插件承载的服务池、实例与 GPU 占用项提供直达 `/plugins?plugin=<id>&pTab=setup` 的跳转链接，推理插件的实例端点、健康探活、停流/恢复/卸载、GPU 显存配置与项目绑定摘要均内嵌于插件详情页。
 - **主服务池项目计数**：服务池的「项目」数仅统计以该池为**主服务池**且对当前账号可见的项目，不统计仅启用该池/实例的项目；共用实例的不同池独立计数，空成员池仍可能有主池绑定；无权或读取失败显示「不可用」而非 `0`。
-- **GPU 资源（仅超管）**：静态声明超售与运行时实际承诺（committed）分开统计；GPU 等待队列与实例等待队列分别计数，未上报不显示 `0`。
+- **GPU 资源与显存调度（仅超管）**：静态声明超售与运行时实际承诺（committed）分开统计；GPU 等待队列与实例等待队列分别计数，未上报不显示 `0`。显存调度状态以白话标签呈现：`observe` 显示为「仅监控（不签发凭证）」，`enforce` 显示为「自动调度（已生效）」。当旧 Redis 显卡账本阻塞收敛时，可触发清理旧账本并重新收敛（对应 `POST /api/v1/admin/ml-integrations/gpu-arbiter/resources/reset-ledger`）。
 
 <DocsVideo
   src="/media/superadmin/model-market/gpu-resources.mp4"
@@ -96,5 +98,6 @@ last_reviewed: 2026-12-15
 | `/model-market/video-jobs` | 客户端跳转至 `/ai-pre/jobs?tab=video` |
 | `/model-market?tab=failed` | 客户端跳转至 `/ai-pre/jobs?status=failed` |
 | `/model-market?tab=catalog` | 按分组迁移至 `tab=protocol` 或 `tab=models` |
+| `/model-market?tab=runtime` | 自动跳转至 `/plugins?tab=governance`（运行态观测统一归口插件市场实例治理视图） |
 | `/model-market?tab=registry&registry_view=plugins` | 自动跳转至 `/plugins?tab=governance&ext=inference`（全部后端插件治理统一归口插件市场） |
 | `/ml-integrations` | 已废弃（无 301，返回 404）；后端 API 仍为 `/admin/ml-integrations/*` |

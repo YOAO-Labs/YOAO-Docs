@@ -3,7 +3,7 @@ title: 数据集上传与扫描
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-16
+last_reviewed: 2026-12-17
 ---
 
 # 数据集上传与扫描
@@ -37,6 +37,10 @@ last_reviewed: 2026-12-16
 4. 缺片返回 `409 upload_parts_incomplete`，清单、绑定或校验不匹配返回 `409 upload_parts_mismatch`。分片已过期且没有合并结果时返回 `410 upload_parts_expired`，丢弃旧断点后重新上传。只对 `409 detail.reason=dataset_busy` 退避重试当前阶段。内容重复的 `duplicate_of` 无需重传。
 
 API 每进程同时处理最多 10 个数据集上传或扫描请求。排队超过 10 秒返回 `503 dataset_upload_capacity` 和 `Retry-After: 2`。签名 PUT 直接发送给对象存储。ZIP 导入每批最多并行封存 3 个成员，连接器每进程最多并行两个独立作业。
+
+## 补生成视频元数据
+
+`POST /{id}/backfill-media` 返回 `202` 和 `job_id`。提交任务且仍有数据集管理权限的用户可用 `GET /{id}/backfill-media/{job_id}` 查询本次任务。状态为 `pending` 或 `running` 时继续查询，收到 `ready`、`failed` 或 `canceled` 后停止并刷新文件列表。任务失败时 `error_code` 提供可公开的错误码，未知原因统一返回 `media_backfill_failed`。回执不包含原件授权信息或 Worker 日志。
 
 ## 扫描 {#扫描}
 

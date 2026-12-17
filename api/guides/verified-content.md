@@ -2,7 +2,7 @@
 audience: [dev, project_admin, super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-12-03
+last_reviewed: 2026-12-17
 ---
 
 # 内容核验与严格图片读取
@@ -44,6 +44,8 @@ last_reviewed: 2026-12-03
 客户端已有缓存时，可调用 `/files/tasks/{task_id}/original-identity` 确认当前权限和内容身份后复用。单请求接口沿用完整下载的 512 MiB 上限，超限返回 `413`，Range 请求返回 `416`。对其他媒体类型返回 `415 original_image_requires_image`，引用任务沿用引用内容读取接口。
 
 ## 视频原件准备与范围读取
+
+带 80 字节 IMKH 头的 MPEG-PS 录像可使用兼容播放副本。若 `GET /tasks/{tid}/video/manifest` 返回 `playback`，工作台在任务播放准备请求中额外传入 `playback_generation_id = playback.generation_id`。请求的 `content_id` 与 `sha256` 仍须匹配原件。服务端核验任务权限、当前生成代次及 H.264 副本完整性，代次变化时返回 `409`。读取副本时以 `playback.sha256` 和 `playback.size_bytes` 校验响应。省略该参数仍读取原件。
 
 为 `<video src>` 提供同源受控范围读取（视频 DTO `video_url`/`fallback_video_url` 为空）：
 

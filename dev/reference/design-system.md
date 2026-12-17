@@ -3,7 +3,7 @@ title: 设计系统（Design System）
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-14
+last_reviewed: 2026-12-17
 ---
 
 # 设计系统（Design System）
@@ -86,7 +86,7 @@ last_reviewed: 2026-12-14
 | `z-popover` / `z-popover-elevated`           |     30 / 55 | 气泡卡片                               |
 | `z-dropdown` / `z-modal` / `z-floating` / `z-tooltip` | 50 | 下拉、Radix 模态框、浮动面板、Tooltip  |
 | `z-drawer-backdrop` / `z-drawer`             |     60 / 61 | 自定义抽屉遮罩与内容                   |
-| `z-notification-backdrop` / `z-notification` |   200 / 201 | 通知中心弹层与角标                     |
+| `z-notification-backdrop` / `z-notification` |   200 / 201 | 通知中心抽屉与角标                     |
 | `z-workbench-modal`                          |        1000 | 工作台内部阻塞式对话框                 |
 | `z-app-drawer-backdrop` / `z-app-drawer`     | 1099 / 1100 | 应用外壳抽屉（如快捷 Bug 反馈）        |
 

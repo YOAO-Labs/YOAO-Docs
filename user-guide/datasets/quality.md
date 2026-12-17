@@ -3,12 +3,12 @@ title: 图片质量检测与复核
 audience: [project_admin, super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-17
 ---
 
 # 图片质量检测与复核
 
-数据集负责人或超管可在数据集详情「质量」页签对整份数据集发起解码、尺寸与精确 SHA-256 重复检测，并记录可审计的人工复核决定。
+数据集负责人或超管可在数据集「质量检测」（`/datasets/:id/quality`）对整份数据集发起解码、尺寸与精确 SHA-256 重复检测，并记录可审计的人工复核决定。
 
 ## 检测范围、维度与约束
 

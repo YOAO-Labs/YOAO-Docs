@@ -3,7 +3,7 @@ title: 通知、反馈与预标注
 audience: [dev]
 type: how-to
 status: beta
-last_reviewed: 2026-12-07
+last_reviewed: 2026-12-17
 ---
 
 # 通知、反馈与预标注
@@ -60,8 +60,8 @@ yoao pipelines list --scope private --project "$PROJECT_ID" --json
 yoao pipelines apply --project "$PROJECT_ID" --body apply.json --yes --json
 ```
 
-- `list` 返回完整数组无分页；更新迁移范围时须显式传 `null` 清除旧归属。
-- `apply` 仅复制为目标项目私有编排并校验引用 backend 已启用，**不执行推理、不建 Job**。保存校验结构、复制校验启用、执行校验能力与任务状态三者分离（无独立 dry-run API）。
+- `list` 返回完整数组无分页；更新迁移范围时须显式传 `null` 清除旧归属。修改项目已有私有编排的默认状态应直接调用更新接口（`PUT /api/v1/project-pipelines/{id}` 传 `is_default`）就地更新，不要重复调用 `apply`。
+- `apply` 仅将共享模板复制为目标项目私有编排并校验引用 backend 已启用，**不执行推理、不建 Job**。保存校验结构、复制校验启用、执行校验能力与任务状态三者分离（无独立 dry-run API）。
 
 ## 显式范围与幂等提交预标注
 

@@ -2,7 +2,7 @@
 audience: [dev, ops]
 type: reference
 status: stable
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-17
 ---
 
 # ML Backend
@@ -44,11 +44,14 @@ PATCH   /api/v1/projects/:id   # { "ml_backend_id": ..., "ai_enabled": true }
 ```http
 GET/POST /api/v1/admin/ml-integrations/service-pools · GET/PATCH/DELETE .../service-pools/:pool_id
 PUT/DELETE .../service-pools/:pool_id/members/:registry_id · POST .../{drain,resume}
-GET /api/v1/admin/ml-integrations/{topology,primary-pool-project-counts,runtime-snapshot}
+GET /api/v1/admin/ml-integrations/{topology,primary-pool-project-counts,runtime-snapshot,inference-readiness}
+POST /api/v1/admin/ml-integrations/gpu-arbiter/resources/reset-ledger
 ```
 
-- 池/成员变更与 `runtime-snapshot` 仅超管；成员 `PUT` 对已有成员仅改权重保留 `traffic_state`，跨池或能力指纹不符返 `409`；空池才可删。
+- 池/成员变更、`runtime-snapshot`、`inference-readiness` 与 `reset-ledger` 仅超管；成员 `PUT` 对已有成员仅改权重保留 `traffic_state`，跨池或能力指纹不符返 `409`；空池才可删。
 - `topology` 在服务端为项目管理员裁剪权重、接流与 GPU 标识；`primary-pool-project-counts` 按 Workspace 主池字段聚合（API Key 需 `*`，读失败返 `503` 非 `0`）。
+- `GET /inference-readiness` 返回所有活跃推理实例的 5 项中文就绪检查清单（`container_health` 容器与端点连通性、`asset_approval` 权重资产审批、`gpu_admission` 显存自动调度与准入、`service_pool` 服务池路由状态、`storage_inputs` 临时推理存储桶版本控制）及修复动作提示。
+- `POST /gpu-arbiter/resources/reset-ledger` 接收 `{ "gpu_resource_id": "..." }`，清理该已配置 GPU 在 Redis 中的旧账本键并触发 `repair_gpu_arbiter_resources` 收敛，同时写入 `gpu_arbiter.ledger_reset` 审计记录（未配置资源返 `404`）。
 
 ## 能力目录（capabilities） {#能力目录-capabilities}
 

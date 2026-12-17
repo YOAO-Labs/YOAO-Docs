@@ -2,7 +2,7 @@
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-17
 ---
 
 # Predictions / Async Jobs
@@ -22,6 +22,7 @@ last_reviewed: 2026-12-01
 ### 托管视频的固定输入
 
 - 整段视频预标（`execution_unit=video`）排队前冻结范围（≤ 1,000 题、证明 ≤ 1 MiB、显式 `task_ids` ≤ 200）；Worker 核验原件并实测探测（单视频 ≤ **5 GiB**、**100 万帧**、探测 ≤ 5 分钟），临时视频上传回读，模型 GET 固定非 null `VersionId`（导入桶须开版本控制）。
+- 视频逐帧预标（`execution_unit=frame`）按项目 `video_sampling` 推导抽帧步长并透传阶段/作业 `prompt`（支持文本提示模型如 SAM 3），兼容 VFR 与 80 字节 IMKH 录像首帧归零重算，完成后发送包含成功/失败/跳过帧数摘要的 `job.completed` 通知。
 - 缺证据历史作业返 `409 prediction_video_requires_new_request`。视频轨迹 Mask 读走 `GET /tasks/{tid}/predictions/{pid}/mask-content/{shape_idx}/{frame_idx}` 与 `GET /annotations/{aid}/mask-content/{frame_idx}`（需 `annotations:read`，核验原件与 RLE 归属）。同步视频测试见[托管视频预测测试](./ml-backend.md#托管视频的预测测试)。
 
 ### 原地引用图片

@@ -2,12 +2,12 @@
 audience: [super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-17
 ---
 
 # 失败预测排查
 
-本页补充超管在 `/ai-pre/jobs?status=failed`（旧书签 `/model-market?tab=failed` 自动跳转）进行跨项目失败预测诊断、重试治理与告警配置的规则。项目级操作与候选边界见[AI 任务与失败恢复](../workflows/failed-prediction-recovery)。
+本页补充超管在 `/ai-pre/failures`（跨项目失败预测诊断与外部预测导入）及 `/ai-pre/jobs?status=failed`（旧书签 `/model-market?tab=failed` 自动跳转）进行重试治理与告警配置的规则。项目级操作与候选边界见[AI 任务与失败恢复](../workflows/failed-prediction-recovery)。
 
 ## 常见根因速查
 

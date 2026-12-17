@@ -3,7 +3,7 @@ title: Runbook：模型服务不可用
 audience: [ops]
 type: how-to
 status: stable
-last_reviewed: 2026-07-11
+last_reviewed: 2026-12-17
 ---
 
 # Runbook：模型服务不可用
@@ -92,8 +92,10 @@ curl http://localhost:8001/health
 4. 设置 `GPU_ARBITER_MODE=observe` 时，检索
    `gpu_arbiter_shadow_decision`。`would-reject` 只是非权威预演，不会阻断当前请求；
    若业务已失败，仍需继续排查 backend OOM、网络或权重加载错误。
-5. 检查 `/api/v1/admin/ml-integrations/gpu-resources` 的 `rollout` 与 `runtime`。只有持久
+5. 先调用 `GET /api/v1/admin/ml-integrations/inference-readiness` 或在插件市场实例详情查看 5 项推理就绪检查，快速定位容器连通性、权重资产审批、显存自动调度（`observe` 仅监控不签发凭证 vs `enforce` 自动调度）、服务池路由与临时推理存储桶版本控制阻塞项。
+6. 检查 `/api/v1/admin/ml-integrations/gpu-resources` 的 `rollout` 与 `runtime`。只有持久
    `state=enforcing`、`effective_mode=enforce` 且 `runtime.ready=true` 时才已就绪。
+   若旧 Redis 显卡账本滞留阻塞收敛，可由超管调用 `POST /api/v1/admin/ml-integrations/gpu-arbiter/resources/reset-ledger` 清理指定 `gpu_resource_id` 的旧账本键并触发 `repair_gpu_arbiter_resources` 自动收敛。
    `gpu_rollout_not_ready` 需先修复其 `blocked_reason`；`gpu_rollout_active_while_disabled`
    表示在持久过渡尚未 demotion 时错误关闭了 release latch，不要清表或清 Redis。
 
