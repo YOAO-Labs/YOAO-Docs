@@ -83,6 +83,8 @@
 | GET | `/topology` |
 | GET | `/primary-pool-project-counts` |
 | GET | `/runtime-snapshot` |
+| GET | `/inference-readiness` |
+| POST | `/gpu-arbiter/resources/reset-ledger` |
 
 ## `admin_plugin_deployments.py`
 
@@ -441,6 +443,7 @@
 | POST | `/{dataset_id}/items/upload-complete/{item_id}` |
 | POST | `/{dataset_id}/items/upload-zip` |
 | POST | `/{dataset_id}/items/scan` |
+| GET | `/{dataset_id}/backfill-media/{job_id}` |
 | POST | `/{dataset_id}/backfill-dimensions` |
 | POST | `/{dataset_id}/backfill-media` |
 | POST | `/{dataset_id}/scenes/backfill` |
@@ -1347,4 +1350,4 @@
 
 ---
 
-_共 115 模块 / 810 路由_
+_共 115 模块 / 813 路由_
