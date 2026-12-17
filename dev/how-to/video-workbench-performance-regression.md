@@ -3,7 +3,7 @@ title: 视频工作台性能回归
 audience: [dev]
 type: how-to
 status: stable
-last_reviewed: 2026-10-19
+last_reviewed: 2026-12-17
 ---
 
 # How-to：视频工作台性能回归
@@ -42,13 +42,30 @@ pnpm --filter web video:bench -- \
 - **GOP 与主线程**：同 GOP 逐帧 `encodedChunksSubmitted` 仅增量增长，跨 GOP 触发 `sessionResets`；`buildGopPlan` 归因 `>= 50ms` Long Task 必须为 0、同步阻塞 p95 `<= 16ms`。
 - **内存与三态决策**：操作结束 `liveVideoFrames == 0`、活动 decoder `<= 1`、字节账本不持续增长。三组样本、Long Task、资源计数与连续播放全完成才出 `triggered`/`not-triggered`，否则 `inconclusive`。
 
-## 3. BUG 反馈诊断快照
+## 3. 统一 WebGPU 与跨媒体播放基准
+
+```bash
+# 5 轮跨媒体组件资格基准（4K CLAHE、1080p/4K 增强视频、2.5 万标注平移、冷/热拾取、2,000 万点云八叉树与 500 万点框拟合）
+PLAYWRIGHT_CHROMIUM_CHANNEL=chrome pnpm --dir apps/web gpu:unified-bench
+
+# 真实视频工作台播放/暂停/继续/重开与精确寻帧采样
+UNIFIED_GPU_WORKBENCH_KIND=video \
+UNIFIED_GPU_WORKBENCH_URL="http://127.0.0.1:3001/projects/<pid>/annotate?task=<tid>" \
+UNIFIED_GPU_WORKBENCH_STORAGE_STATE="/path/to/storage-state.json" \
+UNIFIED_GPU_PLAYBACK_MS=2000 \
+pnpm --dir apps/web gpu:unified-bench --workbench --playback
+```
+
+- **指标与证据分离**：合成组件基准（`gpu:unified-bench`）校验 10 项正确性门禁（CPU 参考 CLAHE 精度、外部 `VideoFrame` 关闭、64×64 GPU 空间网格冷拾取与预热整图热拾取、单通道 2.5 万密集标注平移、八叉树 Range 读取及设备丢失回退释放）；真实工作台 `--workbench --playback` 采样分开记录访问来源、安全上下文、实际可见底图（原生视频 / `webgpu-overlay` / `webgpu` / `webgl2-media-fallback`）、运行时适配器、硬件视频解码状态、缓冲余量、视频丢帧、主线程长任务与暂停响应。
+- **结果判读**：省略 `--playback` 时保留暂停态精确寻帧核对；浏览器未广告硬件视频解码（如 Linux CPU 解码路径）或适配器信息缺失时分别标记，不把合成基准或无硬件证据的结果等同于真实用户桌面通过。
+
+## 4. BUG 反馈诊断快照
 
 工作台在 `window.__videoWorkbenchDiagnostics` 与 `window.__videoFrameClockDiagnostics` 维护快照，`BugReportDrawer` 提交时自动附带 `[video-workbench-diagnostics]`。重点核对：
 
 - `frameClock.recentSeeks`（帧号、耗时、ready source）与 `frameClock.longTasks`
 - `framePreview.cacheHits / cacheMisses`、`timelineMode`、`playbackRate`
 
-## 4. PR 检查建议
+## 5. PR 检查建议
 
-改动视频渲染、时间轴、帧预览或 J/K/L 播放时：跑 `video:bench -- --dry-run`，用 ≥ 1080p 夹具录 Performance trace，将 `test-results/video-bench/<run-id>/` 与 trace 附入 PR。
+改动视频渲染、统一 WebGPU 管线、时间轴、帧预览或 J/K/L 播放时：跑 `video:bench -- --dry-run` 与相关 `engine-gpu` 单测；涉及 GPU 渲染路径时在真实硬件上运行 `gpu:unified-bench`（并按需追加 `--workbench --playback`），将报告摘要与限制条件附入 PR。
