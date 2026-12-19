@@ -2,7 +2,7 @@
 audience: [dev, ops, super_admin]
 type: explanation
 status: stable
-last_reviewed: 2026-10-19
+last_reviewed: 2026-12-19
 ---
 
 # 模型服务接入、路由与认证
@@ -48,9 +48,12 @@ flowchart TD
 - `BackendTransport` 对预测、交互、预热、重载、卸载施加派发上下文（`health`/`setup` 除外）：先取本地并发槽再申 GPU 许可；收到完整响应先报 `response_received`，超时/断开/取消记 `uncertain` 不减账；受管卡缺有效非 CPU 绑定在 HTTP 前返 `gpu_config_invalid`。
 - **驱逐与冻结**：冷准入以新 challenge 核实驻留；预算不足先按优先级 + LRU 驱逐同资源空闲模型（须受签 `DRAIN` → 空闲证明 → 受签 `UNLOAD` → 全空证明四步成立才减账），不足再排空 busy victim。等待不自动续期；冻结标记仅由匹配终态或 challenge-bound reset 清除。详见[受管 GPU 生命周期](/plugins/protocols/inference-v2#_1-3-受管-gpu-生命周期-能力协商)与[GPU 仲裁验收](../../ops/runbooks/gpu-arbitration-acceptance)。
 
-## 可安装插件与模型回流
+## 可安装插件、安全档位与受限远端通道
 
-- **插件身份与退出**：插件安装绑定不可变 manifest、OCI 摘要、实例与资源（外部插件用手动 Token）；经准备 → 安装 → 激活 → 停用 → 退役。`disable` 在全部路由模式阻断新流，`quiesce` 须待全部在途执行与 Tracker 范围完成精确物理退役并返回 `safe_to_stop` 方可停机。升级创建新安装身份，不替换旧制品；有活动发布或冻结依赖时拒绝退役。
+- **插件身份与多运行模式**：受管推理插件同时支持容器（绑定不可变 OCI `@sha256` 摘要）与无 Docker 的 `uv_venv`（绑定类型化 OS 进程身份：`pid`、`pgid`、`start_ticks`、`host_boot_id`、`launch_generation`、`lockfile_sha256`），以及外部直连 HTTP 服务。`disable` 在全部路由模式阻断新流，`quiesce` 须待全部在途执行与 Tracker 范围完成精确退出并返回 `safe_to_stop` 方可停机。
+- **样本门禁更新与自动回滚**：插件更新统一按新安装身份拉起候选制品，经独立探活与固定样本真实推理验证后执行单次路由与项目服务池切流（旧任务保持原版本）；候选失败自动恢复旧制品并复测，复测失败停流并告警 `rollback_failed_halted`。
+- **安全档位与认证错误隔离**：新装环境可启用 `PLUGIN_SECURITY_PROFILE=lan`（升级默认维持原限制），允许超管连接私网与本机 HTTP 推理服务，`strict` 保留完整白名单与审批；预检与实际请求均固定 DNS 解析目标，拦截元数据、链路本地、危险 IPv6 映射及重定向绕过。插件侧返回 `401/403` 时以独立服务认证错误呈现并保留平台登录会话，绝不静默降级为匿名调用。
+- **远端推理受限 SSH 数据通道**：分开检查「平台 → 模型」与「模型 → 输入」连通性。仅可出站 SSH 而无法直连对象存储回程时，按需建立绑定项目、作业、对象版本、内容摘要与有效期的受限转发通道（仅暴露指定输入，不转发完整 API、对象存储、数据库或宿主目录），禁止直接把 `127.0.0.1`、容器域名或本地路径交给远端节点。
 - **训练模型回流**：冻结训练数据 → 成功执行 → 添加候选模型 → 安装到认证实例 → 固定验证样本试用 → 负责人人工发布 → 新任务冻结模型、类别与实例。
 
 ## 平台凭据分工

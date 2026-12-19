@@ -4,22 +4,43 @@ description: 超级管理员通过插件市场多节点部署器或 yoao plugins
 audience: [super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-19
 ---
 
 <span id="可安装推理插件" aria-hidden="true"></span>
 
 # 安装官方与自定义推理插件
 
-超级管理员可通过两条受控路径安装推理插件容器：一是在目标宿主机运行 `scripts/ops/plugin-deployer-runner.py` 后从插件市场（`/plugins`）可视化执行部署、镜像构建与启停退役；二是直接在部署机通过 `yoao plugins` CLI 执行。平台 API 本身永不访问 Docker Socket，也不会自动发现容器。若只需要连接外部已部署好的 HTTP 推理服务，可在插件市场直连接入或参阅[模型服务注册](/user-guide/superadmin/ml-backend-registry)。
+超级管理员可按目标环境选择四种受控接入方式：已有服务只填 `IP:端口` 地址直连、本机一键部署（Docker 容器或无 Docker 的独立 `uv_venv` 环境）、免预装远端 Runner 的按需 SSH 安装，以及无 SSH / 离线主机的手动命令与完整离线包。平台 API 永不挂载 Docker Socket，也不会自动发现外部进程。
 
-## 通过插件市场与宿主机部署器部署（可选）
+## 1. 地址直连已有推理服务
 
-在本地或远程 GPU 节点启动 `scripts/ops/plugin-deployer-runner.py`（远程节点可用 `scripts/ops/bootstrap-remote-deployer.sh` 引导，通过 `--transport http` 通信并显式绑定 `--allowed-image-hosts`、`--docker-network`、`--allowed-ports`、`--endpoint-host` 与 `--token-file`）后，超管可在插件详情页直接完成以下闭环：
+在插件市场点击「连接已有服务」或在项目内发起连接，输入服务 `IP:端口` 即可自动探测 `/health` 与 `/setup` 能力：
 
-- **节点自检与标签解析**：通过 `POST /api/v1/admin/plugin-deployments/nodes/{deployment}/{check,onboard}` 核对节点私网白名单、GPU Arbiter 与 Docker 私有仓库配置；通过 `resolve-image` 将 `repo:tag` 解析为不可变 `@sha256` 摘要并提取 `io.yoao.plugin.manifest`。
-- **受控镜像构建**：若 Runner 显式配置 `--allowed-build-roots`、`--allowed-git-hosts` 或 `--build-push-registries`，可提交 `build_plugin_image`（由 `scripts/ops/plugin_image_recipes.py` 注入匹配 SDK 与受管清单），实时流式查看构建与推送日志后直接跳转部署。
-- **自动端口回收与单实例池启用**：部署弹窗自动避开节点心跳上报的已占用端口，将 `qualifying`（GPU 资格校验）与 `activating`（容器激活）拆分跟踪；失败时 Runner 自动清理未激活容器并撤销平台预留释放端口（不再阻塞队列，且 `ml_backend_registry` 唯一索引已排除 `retired` 插件）。激活后自动启用对应单实例服务池，退役时自动移除成员并清理空池；实例运行态、健康探活、停流/恢复/卸载与项目绑定摘要均内嵌于插件详情页。
+- **保留平台会话**：服务要求 Bearer 令牌或令牌输错时，返回可识别的服务认证错误并**保留当前平台登录会话**，不会触发平台退出或静默降级为匿名请求。
+- **断点续办与直达试跑**：网络中断重试先核对目标身份不重复注册；已登记但未绑定项目服务池时可直接续办启用，试跑直接进入 `/projects/:id/preannotate`（单张试跑无业务写入）。
+- **无侵入解除连接**：解除连接仅停止平台派发并移除登记，不读取宿主日志、不停止外部服务进程。
+
+## 2. 通过本机与多节点部署器安装（Docker 与 `uv_venv`）
+
+初始化器（`scripts/ops/yoao_host.py`、`infra/systemd/yoao-plugin-deployer.service.in` 与 `infra/compose/docker-compose.plugin-deployer.yml`）自动配置非 root `plugin-deployer` Runner 与独立令牌文件 `PLUGIN_DEPLOYER_RUNNER_TOKEN_FILE`（仅 API 与目标 Runner 可读，普通 Celery Worker 隔离）。在插件详情页选择安装位置后，设备和端口默认自动分配：
+
+- **容器模式（`container`）**：Runner 将标签解析为固定 `@sha256` 摘要，核验启动回执、实际设备、权重与模型能力后开放试跑；失败自动清理未激活容器并释放端口。支持 `resolve-image`、`nodes/{deployment}/{check,onboard}` 与受控 `build_plugin_image`。
+- **无 Docker 的独立 `uv_venv` 模式**：仅允许受控包根目录白名单内的受信任官方插件包，由 `yoao._plugin_uv` 创建隔离虚拟环境并持久化类型化 OS 进程身份（`pid`、`pgid`、`start_ticks`、`host_boot_id`、`launch_generation`、`lockfile_sha256`）。依赖锁不变时直接复用环境不重建；拒绝旧代回执停止新实例；CUDA 无卡时显式拒绝不静默回退 CPU，停止后完整回收进程树并释放显存。
+- **目标机制品解析与权重缓存**：按目标机的 `os`、`arch`、`device` 与 `python_version` 解析官方目录矩阵（不支持则明确列出已发布目标）；`PluginArtifactCache` 在下载前执行磁盘预检与 SHA-256 校验，支持断点续传、跨兼容版本共享权重、独立于缓存命中的许可/授权范围校验以及按引用计数清理（卸载时绝不误删仍在用权重）。
+
+## 3. 按需 SSH 远端安装与离线交付包
+
+- **免预装 Runner 的按需 SSH 安装**：核对主机指纹（`POST /api/v1/admin/plugin-deployments/ssh/fingerprint`）、目标架构、磁盘、端口、驱动与已有制品。容器镜像已存在则复用，否则优先远端直拉，最后才经 SSH 流式执行 `docker save | docker load`（缓存命中或远端直拉时经 SSH 传输的镜像正文为 0 字节）；同时支持远端 `uv_venv` 校验安装。临时密码或私钥仅在内存单次限时使用、不落盘、不入队列/日志，安装完成后立即断开 SSH；后续查看日志、重启、更新与卸载按安装身份核验后重新授权。
+- **远端推理受限 SSH 数据通道**：分开核验「平台 → 模型」与「模型 → 输入」双向可达性。若目标主机仅可出站 SSH 而无法直连对象存储回程，平台按需建立仅暴露指定授权输入的受限转发通道（绑定项目、作业、对象版本、内容摘要与有效期），不转发完整 API、对象存储或宿主目录，且绝不向远端传递 `127.0.0.1` 或本地路径。
+- **手动命令与 Runner 离线包（`/api/v1/admin/plugin-bundles/*`）**：无 SSH 访问时可复制与离线包共用同一解析结果的在线启动命令，或由有权访问制品的 Runner 按目标架构流式打包容器镜像归档 / `uv_venv` 锁定依赖包与可分发必要权重（附 `SHA256SUMS`、启动脚本与说明，不含平台凭据，启动禁止隐式拉取）。受限许可权重（如 AGPL 未获再分发许可）单独列出合法获取方式与目标机校验步骤，缺件绝不标为完整包。
+
+## 4. 单路径样本门禁更新与自动回滚
+
+推理插件的手动检查、定时巡检与空闲自动更新统一走 `/api/v1/admin/plugin-deployments/updates/*` 与 Runner `update_inference_plugin` 同一作业锁与修订链路，详情页分开展示上游可用版本、已安装版本、实际运行版本与上次成功检查时间：
+
+- **更新策略**：默认 `notify_only`；`auto_compatible_idle` 仅在实例空闲且兼容时自动更新；`follow_dev` 不等于自动执行；`pinned` 不跟随；`external_manual` 仅提示。权限扩大、主版本不兼容、严格档审批与 SSH 重新授权均不能被定时入口绕过。
+- **切流与回滚安全**：先固定原配置与候选制品，同摘要自动跳过不重复传输。双实例模式以独立端口启动候选，单卡模式先提示中断并按 `disable → quiesce → 核实退出` 替换。候选必须通过独立探活与固定样本真实推理才执行单次路由与项目绑定切换（旧任务不换版）。若样本推理失败，自动恢复旧制品并复测；若回滚复测仍失败，平台停流并置告警状态 `rollback_failed_halted` 等待人工核查。
 
 ## CLI 前置条件与环境隔离
 

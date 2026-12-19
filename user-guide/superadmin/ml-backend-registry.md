@@ -2,12 +2,12 @@
 audience: [super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-19
 ---
 
 # 模型服务注册（全局注册表） {#ml-backend-注册-全局注册表}
 
-模型服务注册表（`/model-market` → **注册管理**）是**全局唯一**的物理实例清单：同一 URL 全局只注册一次，新建项目或项目设置启用时仅**引用同一全局 ID（不复制）**。直连外部 HTTP 服务在本页登记；需由平台核验固定镜像、资源与排空证明的容器插件走[安装官方与自定义推理插件](/plugins/manage/inference-install)。两条路径均**不会自动为项目启用**。概念与协议见[模型服务接入、路由与认证](../../dev/concepts/ml-backend-routing-and-auth)。
+模型服务注册表（`/model-market` → **注册管理**）是**全局唯一**的物理实例清单：同一 URL 全局只注册一次，新建项目或项目设置启用时仅**引用同一全局 ID（不复制）**。新增服务连接与插件安装统一归口至[插件市场（`/plugins`）](/plugins/manage/)——模型市场仅负责编辑既有实例与服务池运维。已有外部 HTTP 服务在插件市场只填 `IP:端口` 即可探测连接并在原项目试跑；需平台托管启停、更新与回滚的容器或 `uv_venv` 插件走[安装官方与自定义推理插件](/plugins/manage/inference-install)。两条路径均**不会自动为所有项目启用**。概念与协议见[模型服务接入、路由与认证](../../dev/concepts/ml-backend-routing-and-auth)。
 
 ## 关键字段与约束
 
@@ -21,9 +21,10 @@ last_reviewed: 2026-12-15
 | **驱逐优先级** | `eviction_priority` 越大越难被驱逐（可为负），**不是请求队列优先级** |
 | **最大并发** | `max_concurrency`（1–32）写入 `extra_params`；始终作为单进程本地背压，`ML_BACKEND_ROUTER_MODE=enforce` 时同步作为跨进程实例上限（与 GPU 显存仲裁相互独立） |
 
-### URL 校验：拒绝 loopback
+### URL 校验、安全档位与会话保护
 
-服务端精确拒绝 `localhost`、`127.0.0.1`（不拒绝整个 `127.x.x.x` 段）、`0.0.0.0`、`::1`——容器内 loopback 指向容器自身而非宿主机：
+- **安全档位（`lan` 与 `strict`）**：新装自托管可启用 `PLUGIN_SECURITY_PROFILE=lan` 与 `PLUGIN_LAN_POLICY_ENABLED`，允许超管直连私网和本机 HTTP 推理服务；升级默认保留原有严格策略。`strict` 模式继续要求出网白名单并拦截回环地址（`localhost`、`127.0.0.1`、`0.0.0.0`、`::1`）。两档均在预检与实际请求时核验解析结果并固定连接目标，拒绝元数据地址、链路本地地址、危险 IPv6 映射与重定向绕过。
+- **插件认证错误不登出平台**：输入错误插件 Bearer 令牌或目标服务返回 `401/403` 时，仅提示可识别的服务认证错误并**保留平台登录会话**，不会降级为匿名调用；解除连接仅停止新派发且不停止外部进程。
 
 | 部署位置 | 正确 URL 示例 |
 | --- | --- |
@@ -31,7 +32,7 @@ last_reviewed: 2026-12-15
 | 宿主机 / 局域网 | `http://172.17.0.1:8001`（Linux bridge）/ `http://host.docker.internal:8001`（macOS/Windows） |
 | 独立机器 | 监听目标私网接口的 LAN IP / 域名 |
 
-> `yoao-plugin dev` 仅监听 loopback，不能直接注册。开发机浏览器可达或表单「测试连接」成功，**不能替代**「执行进程 → 模型服务 → 签名图片」的双向可达性验证。
+> 浏览器可达或表单「测试连接」成功，**不能替代**「执行进程 → 模型服务 → 签名图片」的双向可达性验证；若目标主机仅可出站 SSH 而无法直连对象存储回程，请使用受限 SSH 数据通道（见[安装推理插件](/plugins/manage/inference-install#3-按需-ssh-远端安装与离线交付包)）。
 
 ## 认证模式与健康检查语义
 

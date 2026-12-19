@@ -4,7 +4,7 @@ description: yoao-trainer/v1 离线训练器插件标准 CLI 契约、Pydantic v
 audience: [dev, super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-19
 ---
 
 # Trainer Protocol v1（`yoao-trainer/v1`）
@@ -26,7 +26,9 @@ last_reviewed: 2026-11-27
 
 ## 核心数据结构（`yoao_plugin_sdk.trainer.protocol`）
 
-所有协议模型均启用 `extra="forbid"`，禁止未知字段；规范摘要通过 `canonical_json_bytes` 与 `canonical_json_digest` 计算（ASCII/UTF-8 排序键紧凑 JSON，`NaN` 与 `Infinity` 一律拒绝，`-0.0` 归一化为 `0.0`）。
+所有协议模型均启用 `extra="forbid"`，禁止未知字段；规范摘要通过 `canonical_json_bytes` 与 `canonical_json_digest` 计算（ASCII/UTF-8 排序键紧凑 JSON，`NaN` 与 `Infinity` 一律拒绝，`-0.0` 归一化为 `0.0`）。训练器入口身份统一由 `trainer_entrypoint_digest(entrypoint)`（JS：`trainerEntrypointDigest(entrypoint)`，等价于 `canonical_json_digest({"entrypoint": [...]})`）计算并绑定至资格核验报告。
+
+> **试训核验复用正式协议**：平台训练器准入试训直接复用上述 `validate-config` 与 `train --spec … --output …` 子命令在只读固定样本上运行，并通过 `TrainEventV1`、`TrainReceiptV1.artifacts`、加载成员、退出码与权重/检查点 SHA-256 验真，不维护第二套试训协议，且试训产物严禁发布。
 
 ### 1. 能力声明（`TrainerCapabilitiesV1`）
 

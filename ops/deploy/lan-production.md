@@ -2,7 +2,7 @@
 audience: [ops]
 type: how-to
 status: stable
-last_reviewed: 2026-11-16
+last_reviewed: 2026-12-19
 ---
 
 # 局域网生产部署：复用基础设施，隔离业务数据
@@ -24,6 +24,9 @@ last_reviewed: 2026-11-16
 | `GPU_ARBITER_MODE` / `GPU_ARBITER_ROLLOUT_ENABLED` / `DUCKDB_PATH` | `observe` / `false` / `/var/lib/duckdb/analytics.duckdb` |
 | `FRONTEND_BASE_URL` / `CORS_ALLOW_ORIGINS` | `https://<LAN_BIND_IP>:3030` / 同 origin JSON 数组 |
 | `SECRET_KEY` / `ALLOW_OPEN_REGISTRATION` | 强随机密钥（可选 `IDENTITY_EMBEDDED_SIGNING_SECRET(_FILE)`） / `false` |
+| `PLUGIN_SECURITY_PROFILE` / `PLUGIN_LAN_POLICY_ENABLED` | 新装局域网环境可选 `lan` / `true` 允许超管直连私网 HTTP 推理；升级已有环境保持原严格限制不自动放宽 |
+| `PLUGIN_DEPLOYER_RUNNER_TOKEN_FILE` | 仅挂载给 API 与非 root `plugin-deployer` Runner（`infra/compose/docker-compose.plugin-deployer.yml` 或宿主机 systemd），普通 Celery Worker 不可读取 |
+| `YOAO_RUNTIME_CONFIG` | 无 Docker 宿主机可移植运行模式（`scripts/ops/yoao-host.py`）显式指定程序、数据、缓存、临时目录与监听端口 |
 | `JOBS_{DISPATCH,PUBLICATION}_DATABASE_URL_FILE` | `$AAP_PRODUCTION_STATE_DIR` 下单行 `postgresql://` 文件路径 |
 
 - `.env.production` **禁放 `MIGRATION_DATABASE_URL`**；将迁移连接写入 `$AAP_PRODUCTION_STATE_DIR/migration-database-url`（`0400`），仅一次性 `migrate` 容器挂载。自定义 S3/SFTP 密钥只配给[独立 Source](./docker-compose#source-registered-io)。

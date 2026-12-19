@@ -3,7 +3,7 @@ title: 环境变量参考
 audience: [dev, ops]
 type: reference
 status: stable
-last_reviewed: 2026-12-18
+last_reviewed: 2026-12-20
 ---
 
 # 环境变量参考
@@ -88,17 +88,19 @@ last_reviewed: 2026-12-18
 |---|---|---|
 | `TRAINING_ENABLED` | `false` | default worker 同步以下开关、凭据、资源与目录；更改后需重新创建该服务。 |
 | `TRAINING_EXECUTOR_TOKEN` | `—` | — |
+| `TRAINING_LEASE_SIGNING_KEY` | `—` | 服务端独立租约校验密钥（与节点认证凭据分离；支持 version:key 逗号轮换，旧版本仅验证在途任务）。 |
+| `TRAINING_LEASE_SIGNING_KEY_FILE` | `—` | — |
+| `TRAINING_PREVIEW_LEASE_SIGNING_KEY` | `—` | — |
+| `TRAINING_PREVIEW_LEASE_SIGNING_KEY_FILE` | `—` | — |
 | `TRAINING_NODE_ID` | `local` | — |
 | `TRAINING_GPU_UUID` | `—` | — |
 | `TRAINING_GPU_UUIDS` | `—` | — |
 | `TRAINING_CPU_SLOTS` | `0` | — |
 | `TRAINING_HEARTBEAT_TIMEOUT_SECONDS` | `60` | Trainer plugins are registered, qualified, and enabled through the platform admin API (yoao_learning_v1.trainer_plugins) rather than a static catalog JSON env var. |
-| `TRAINING_IMAGE` | `—` | 仅供 infra/compose/docker-compose.training.yml：先准备已发布镜像，Compose 不构建镜像。 TRAINING_IMAGE 为仓库名（可带标签），不得包含 @digest；凭据文件不进入镜像。 TRAINING_IMAGE_DIGEST 必须为 registry manifest digest（RepoDigests），不能用镜像 .Id。 Compose 用同一 repository@sha256 引用选择镜像并生成 TRAINING_IMAGE_REFERENCE。 |
-| `TRAINING_IMAGE_DIGEST` | `—` | — |
-| `TRAINING_API_URL` | `http://host.docker.internal:8000/api/v1/internal/training` | — |
-| `TRAINING_EXECUTOR_TOKEN_PATH` | `—` | — |
+| `TRAINING_API_URL` | `http://127.0.0.1:8000/api/v1/internal/training` | 宿主训练由已打包的 python -m training_executor.worker 按槽直接运行（不再分发训练桥接容器与 TRAINING_IMAGE* 必填项）。 |
+| `TRAINING_EXECUTOR_TOKEN_FILE` | `—` | — |
 | `TRAINING_MODELS_PATH` | `./training/models` | Executor /models and YOLO Backend /model-assets share this read-only host directory only on the same host. On different hosts, prepare separate local directories from the same authoritative bucket. |
-| `TRAINING_SUPERVISOR_MODE` | `—` | — |
+| `TRAINING_ENABLE_EMBEDDED_PREVIEW` | `1` | 多槽同机部署时仅在明确指定的单个槽设为 1，其余槽设为 0，避免重复内嵌 CPU 预览线程。 |
 | `TRAINING_DEVICE_KIND` | `gpu` | — |
 | `TRAINING_CPU_SLOT` | `0` | — |
 | `TRAINING_CONTAINER_RUNTIME` | `docker` | — |
@@ -211,7 +213,15 @@ last_reviewed: 2026-12-18
 | `ML_MANAGED_BACKEND_URLS` | `—` | Credential trust map, not discovery. SAM requires an explicit mapping; unrelated defaults remain. |
 | `ML_MANAGED_BACKEND_URLS` | `{"gsam2":"http://172.17.0.1:8001","sam3":"http://172.17.0.1:8002","yolo":"http://172.17.0.1:8003","onnxtools":"http://172.17.0.1:8004","rapidocr":"http://172.17.0.1:8005"}` | — |
 | `ML_BACKEND_OPERATIONS_DIR` | `./data/backend-manager` | Restricted local operation queue; the separate host runner owns Docker access. |
+| `YOAO_RUNTIME_CONFIG` | `—` | Shared host runtime startup config JSON consumed by yoao-host.py, yoao-init.py, runtime_manifest, and local plugin-deployer-runner.py. |
 | `PLUGIN_DEPLOY_OPERATIONS_DIR` | `./data/plugin-deployer` | Restricted plugin deployment queue shared by API and host-side plugin-deployer-runner.py. |
+| `PLUGIN_DEPLOYER_RUNNER_TOKEN` | `—` | Scoped bearer token shared exclusively by API and the authorized local plugin deployer. |
+| `PLUGIN_DEPLOYER_RUNNER_TOKEN_FILE` | `—` | — |
+| `PLUGIN_DEPLOYER_DEPLOYMENT_NAME` | `local` | — |
+| `PLUGIN_DEPLOYER_DOCKER_NETWORK` | `yoao-plugins` | — |
+| `PLUGIN_DEPLOYER_ALLOWED_IMAGE_HOSTS` | `ghcr.io,docker.io` | — |
+| `PLUGIN_DEPLOYER_ALLOWED_PORTS` | `18100-18120` | — |
+| `PLUGIN_DEPLOYER_ENDPOINT_HOST` | `127.0.0.1` | — |
 | `YOLO_BUILD_TIMEOUT` | `30` | — |
 | `YOLO_IDLE_UNLOAD_SECONDS` | `600` | — |
 | `YOLO_IDLE_CHECK_INTERVAL` | `60` | — |
@@ -330,7 +340,9 @@ last_reviewed: 2026-12-18
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `CONNECTOR_HOST_ALLOWLIST` | `—` | 普通 API／Worker 不配置此密钥；启用自定义目标时，通过下方 Source 专用文件提供。 新部署生成: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())" 存储连接器主机白名单部署默认值（CIDR/IP/域名，CSV 或 JSON 数组）。 超管通过 /storage-connections/allowlist 写入 DB 后会覆盖该默认值。 本地连接宿主机 SFTP 示例: CONNECTOR_HOST_ALLOWLIST=172.17.0.1/32,172.26.1.17/32 |
+| `CONNECTOR_ENCRYPTION_KEY` | `—` | 普通 API／Worker 不配置此密钥；启用自定义目标时，通过下方 Source 专用文件提供。 统一初始化与检查：python3 scripts/ops/yoao-init.py init / check；支持逗号分隔多密钥轮换（主密钥在前）。 |
+| `CONNECTOR_ENCRYPTION_KEY_FILE` | `—` | — |
+| `CONNECTOR_HOST_ALLOWLIST` | `—` | 存储连接器主机白名单部署默认值（CIDR/IP/域名，CSV 或 JSON 数组）。 超管通过 /storage-connections/allowlist 写入 DB 后会覆盖该默认值。 本地连接宿主机 SFTP 示例: CONNECTOR_HOST_ALLOWLIST=172.17.0.1/32,172.26.1.17/32 |
 | `CONNECTOR_DEPLOYMENT_SFTP_HOST` | `—` | 可选：超级管理员「添加部署主机」快捷项预填的 SFTP hostname/IP；留空不展示。 只配置地址，不包含凭据、路径或白名单规则。目标仍须显式加入 CONNECTOR_HOST_ALLOWLIST。 |
 | `STORAGE_FILESYSTEM_ROOTS` | `{}` | 部署允许的只读根；位置和子目录通过存储位置 API 动态登记。 API 与指定 worker 各自配置实际可见路径，默认空映射拒绝所有根。 示例：STORAGE_FILESYSTEM_ROOTS={"ceph":"/mnt/cephfs","local":"/mnt/storage"} |
 | `STORAGE_SFTP_ROOTS` | `{}` | 已验收只读 chroot 的 SFTP 账号资格；整个账号命名空间必须属于该位置，连接 base_path 必须为 /。 JSON 根句柄 → {host, port, username, host_key}；host_key 为完整 SSH 公钥（类型与 base64）。默认不开放。 自定义根由独立 Source 复核；变更前先禁用相关位置，不能用配置变更撤销已取得的访问。 |
@@ -610,7 +622,7 @@ last_reviewed: 2026-12-18
 | `NOTIFICATION_PUBLICATION_TOKEN` | `—` | — |
 | `NOTIFICATION_PUBLICATION_TOKEN_FILE` | `—` | — |
 | `NOTIFICATION_PUBLISH_API_TOKEN_FILE` | `—` | overlay 宿主 secret：同一个即时发布 bearer，挂载到 publisher 和所需调用进程。 |
-| `NOTIFICATION_CHANNEL_ENCRYPTION_KEY` | `—` | 外部通知通道插件：Bearer 令牌 Fernet 加密密钥（与 SECRET_KEY 独立；未配置时写路径失败关闭）。 |
+| `NOTIFICATION_CHANNEL_ENCRYPTION_KEY` | `—` | 外部通知通道插件：Bearer 令牌 Fernet 加密密钥（与 SECRET_KEY 独立；值／文件二选一；支持逗号分隔多密钥轮换）。 |
 | `NOTIFICATION_CHANNEL_ENCRYPTION_KEY_FILE` | `—` | — |
 | `NOTIFICATION_CHANNEL_HOST_ALLOWLIST` | `—` | 外部通知通道 SSRF 允许列表：私网主机的域名/IP/CIDR（留空仅允许公网 HTTPS）。 |
 | `NOTIFICATION_CHANNEL_ALLOW_INSECURE_HTTP_HOSTS` | `—` | 外部通知通道允许明文 http:// 的私网主机列表（仅限私网/容器网，留空强制 HTTPS）。 |
@@ -619,8 +631,12 @@ last_reviewed: 2026-12-18
 | `NOTIFICATION_CHANNEL_DELIVERY_DATABASE_URL_FILE` | `—` | — |
 | `NOTIFICATION_CHANNEL_VERIFY_RATE_LIMIT_PER_MINUTE` | `5` | 每用户每通道 verify-address 限流上限（次/分钟，1..60）与 Beat 扫描间隔（秒，2..300）。 |
 | `NOTIFICATION_CHANNEL_SWEEP_INTERVAL_SECONDS` | `10` | — |
-| `FORMAT_ADAPTER_ENCRYPTION_KEY` | `—` | 外部格式适配器插件：Bearer 令牌 Fernet 加密密钥（与 SECRET_KEY 独立；未配置时写路径失败关闭）。 |
+| `FORMAT_ADAPTER_ENCRYPTION_KEY` | `—` | 外部格式适配器插件：Bearer 令牌 Fernet 加密密钥（与 SECRET_KEY 独立；值／文件二选一；支持逗号分隔多密钥轮换）。 |
 | `FORMAT_ADAPTER_ENCRYPTION_KEY_FILE` | `—` | — |
+| `INFERENCE_PLUGIN_ENCRYPTION_KEY` | `—` | 推理插件凭据静态加密密钥（与 SECRET_KEY 独立；值／文件二选一；支持逗号分隔多密钥轮换；仅注入推理消费者）。 |
+| `INFERENCE_PLUGIN_ENCRYPTION_KEY_FILE` | `—` | — |
+| `PLUGIN_SECURITY_PROFILE` | `strict` | 部署级插件安全档位（strict | lan）；未配置一律 strict，未知值拒绝启动。 仅当 PLUGIN_SECURITY_PROFILE=lan 且 PLUGIN_LAN_POLICY_ENABLED=true 时生效局域网推理放宽策略 （超管连接私网/本机 HTTP 推理服务免配白名单；格式适配器、通知、个人 Webhook 与目录源不随之放宽）。 存量升级即使已写 PLUGIN_SECURITY_PROFILE=lan，未显式开启 PLUGIN_LAN_POLICY_ENABLED=true 仍按严格模式执行。 |
+| `PLUGIN_LAN_POLICY_ENABLED` | `false` | — |
 | `FORMAT_ADAPTER_HOST_ALLOWLIST` | `—` | 外部格式适配器 SSRF 允许列表：私网主机的域名/IP/CIDR（留空仅允许公网 HTTPS）。 |
 | `FORMAT_ADAPTER_ALLOW_INSECURE_HTTP_HOSTS` | `—` | 外部格式适配器允许明文 http:// 的私网主机列表（仅限私网/容器网，留空强制 HTTPS）。 |
 | `INFERENCE_PLUGIN_PRIVATE_HOST_ALLOWLIST` | `—` | 直连推理插件 SSRF 私网允许列表：私网主机的域名/IP/CIDR（留空拒绝私网地址）。 |

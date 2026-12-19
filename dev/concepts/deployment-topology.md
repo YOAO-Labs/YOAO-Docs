@@ -2,7 +2,7 @@
 audience: [dev, ops]
 type: explanation
 status: stable
-last_reviewed: 2026-12-17
+last_reviewed: 2026-12-19
 ---
 
 # 部署拓扑
@@ -48,14 +48,23 @@ Kubernetes 编排目前不是既定路线；如果 Compose 和服务池已无法
 
 两者的专用最小权限数据库角色仅授予对应能力，不直接读取无关业务表；完整核心模块清单见[核心模块边界与按需部署](./module-deployment)。
 
+### 可移植宿主运行与非 root 插件部署器
+
+除 Docker Compose 外，平台通过 `scripts/ops/yoao-host.py`、`scripts/ops/yoao_credentials.py` 与统一的 `YOAO_RUNTIME_CONFIG` 支持在无 Docker、非仓库目录、非 root 普通用户与自定义端口下运行（支持受监督子进程与 systemd 用户服务两种方式）：
+
+- **目录与端口分离**：`YOAO_RUNTIME_CONFIG` 显式分离程序目录、持久数据目录、缓存目录与临时目录，以及监听地址、已分配端口与解释器/工具路径；改端口重启后原数据与已登记插件实例保持连续，退出仅回收本次启动且身份吻合的子进程。
+- **非 root `plugin-deployer` 凭据隔离**：部署器令牌文件 `PLUGIN_DEPLOYER_RUNNER_TOKEN_FILE` 仅授权给 API 与目标 `plugin-deployer` Runner（支持 `infra/systemd/yoao-plugin-deployer.service.in` 与 `infra/compose/docker-compose.plugin-deployer.yml`），普通 Celery Worker 启动时显式清除部署器令牌与文件选择器；API 与 Worker 均不挂载 Docker Socket。
+- **目标机制品矩阵与引用计数权重缓存**：本机、按需 SSH、离线打包与更新统一按目标机 `os`/`arch`/`device`/`python_version` 解析官方目录矩阵；`PluginArtifactCache` 跨兼容版本复用权重并在卸载时按引用计数安全清理，不误删仍在用文件。
+- **受限远端 SSH 数据通道**：当远端推理或训练节点无法直连平台对象存储回程且仅可出站 SSH 时，按需建立独立的受限转发通道（仅暴露指定输入与受限控制路径，不转发完整 API、对象存储、数据库或宿主目录），安装用 SSH 凭据用完即断。
+
 ### 受控训练计算节点（Training Executor）与在线学习协同
 
 模型训练是长耗时、高算力占用的批处理任务，与秒级响应的 ML 推理和普通 Celery 异步任务有本质区别：
 
-- **拉取式执行器**：训练使用独立的 `training-executor` 容器（由 `infra/compose/docker-compose.training.yml` 的 `training` profile 启动），不占用普通的 Celery worker。执行器通过内部 HTTP 轮询（`/api/v1/internal/training/claim`）获取排队中的训练实验，支持单物理节点部署或独立 GPU 主机部署。
-- **物理 GPU 独占锁**：执行器利用宿主状态卷上的 OS 文件锁（`flock`）保证物理 GPU 的严格独占。每个物理 GPU 同时仅允许一个训练实验运行，训练子进程继承锁句柄，彻底杜绝多实验并发导致的 CUDA OOM。
-- **凭据与 Worker 协同边界**：执行器与 API 通信采用独立的共享凭据（`TRAINING_EXECUTOR_TOKEN`，至少 32 个字符），仅能访问 `/api/v1/internal/training/*`。同时，消费 `default`、`ml.cpu` 与 `export` 队列的 Celery Worker 需同步配置 相同的训练功能开关与训练目录，推理调用另使用注册表中的 Backend 访问凭据，以驱动自动学习策略巡检、超参搜索推进、逐样本评估与主动选样。
-- **存储拓扑**：训练包与产物独立存储于 MinIO `training` 桶（不可变、不设置生命周期过期），执行器使用 API 签发的短期预签名 URL 下载训练包并上传产物，无需直接持有 MinIO 管理凭据。
+- **拉取式执行器与规范资源标识**：训练使用独立的 `training-executor` 监督器（支持 `infra/compose/docker-compose.training.yml` 容器与 `yoao-training-executor@.service.in` 宿主机服务），通过 `/api/v1/admin/training/nodes/provision` 统一分配规范资源 ID（`<node>/<GPU-UUID>`、`<node>/cpu-N`、`<node>/augmentation-preview/cpu-0`），绝不以易变的槽位序号替代物理卡。
+- **物理 GPU 独占锁与独立状态目录**：每个训练槽维护独立状态目录并利用 OS 文件锁（`flock`）保证物理 GPU 严格独占，每节点仅运行一个 CPU 预览进程，彻底杜绝多实验并发导致的 CUDA OOM。
+- **槽位受限凭据与 Worker 协同边界**：执行器令牌按节点、用途（`training`/`preview`）与物理设备槽位隔离签发（平台仅存校验摘要，租约签发密钥不下发），强制拦截跨槽领取与撤权令牌。同时，消费 `default`、`ml.cpu` 与 `export` 队列的 Celery Worker 需同步配置相同的训练功能开关与训练目录，驱动自动学习策略、超参搜索、逐样本评估与主动选样。
+- **存储拓扑与增量同步**：训练包与产物独立存储于 MinIO `training` 桶（不可变、不设置生命周期过期），双向可达时执行器使用短期预签名 URL，仅出站 SSH 节点经受限训练数据通道按冻结清单增量同步并校验归属、摘要与加载成员。
 
 ## 生产入口与端口
 
