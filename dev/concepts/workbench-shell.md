@@ -92,6 +92,11 @@ WorkbenchShell
 
 ## 偏好四分树、快捷键改绑与上下文工具栏
 
+- `useWorkbenchShortcutPreferences` 与管理页 `TopBar` 共用登录账号的偏好缓存。缺省采用 `character`。物理模式将 `KeyboardEvent.code` 解析为美式键位，录制和执行共用 `shortcutMode.ts`。例如 `KeyV` 对应 `v`，`Digit4` 对应 `4`，按住 Shift 时对应 `$`。保留原始 `key + modifiers` 绑定结构，缺少位置时不回退到字符匹配。
+- 管理页的单个 `keydown` 监听器使用 TanStack 的显式字符或位置匹配。工作台继续由 `createCommandEventMatcher` 解析可改绑命令，固定命令沿用原事件。模式请求和命令请求分别排队，成功响应只合并被写入的字段。会话更换后旧响应失效，失败时可重试或撤销这次模式更改。
+- `useWorkbenchFocusLoss` 在窗口失焦、页面隐藏和 `pagehide` 时清理按住状态。视频与图片场景仅在有效的空格按下和松开之间没有拖拽时切换播放。3D 播放区单独接收首次按下，漫游在失焦后等待下一次真实按下。
+- `useBboxNudges` 保存图片框预览。松键、失焦与离开保护共用进行中的保存，逐框核对会话、任务、锁、选中状态及原几何。为防整表乐观回滚覆盖相邻写入，同批请求串行执行。仅服务端确认或已持久入队的变更进入撤销历史。失败项保留在内存中，离开前重试，仍失败时由用户选择是否放弃。
+
 - **偏好四分树（`user.preferences.workbench`）**：含 `common`、`image`、`video`、`pointcloud`（后端模型均 `extra="forbid"`，迁移 `0103` 改写存量）、顶层 `layout` 与 `shortcuts`。`state/workbenchSettingsFields.ts` 为个人页与 `WorkbenchSettingsDialog` 单一字段注册表；`ProjectRenderingConfig` 保持平铺并映射到 `image.*` 覆盖；`useWorkbenchConfig.setFields()` 300ms 防抖保存。
 - **快捷键四层链路**：`HOTKEYS`（稳定 id）→ `hotkeyBindings.ts`（可编辑命令 + `FIXED_SHORTCUTS` + 冲突引擎）→ `useWorkbenchShortcutPreferences`（定向 PATCH `workbench.shortcuts`，每命令 ≤2 条，不降级 `schemaVersion`）→ `dispatchKey(ctx.matchCommand)`。仅可证明域/谓词互斥的命令允许共用键（否则拒确认，加载时成对停用冲突覆盖）；类别直选固定数字槽 `1–9, 0`（视频实际尺寸与 3D 重置让位至 `Shift+Digit0`，属性数字键仅聚焦 `AttributeForm.shortcutRegion` 时生效）；IME 组合期与 AltGr 不触发命令。
 - **可复用上下文工具栏（`shell/ContextToolbar.tsx`）**：Mask、交互 AI、二次推理与视频追踪审阅共用左侧胶囊 + 顶部展开完整栏；业务状态放容器外（关闭动画后卸载完整栏内容）；呈现优先级（`workbenchContextToolbar`）为：活动 Mask / 交互 AI > 追踪审阅 > 二次推理 / 能力恢复。
