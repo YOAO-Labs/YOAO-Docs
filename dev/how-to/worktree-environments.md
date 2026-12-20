@@ -3,7 +3,7 @@ title: 独立工作树开发环境
 audience: [dev]
 type: how-to
 status: stable
-last_reviewed: 2026-10-23
+last_reviewed: 2026-12-20
 ---
 
 # 独立工作树开发环境
@@ -58,6 +58,9 @@ pnpm dev:worktree -- exec --mode e2e --with-worker -- pnpm test:e2e
 
 - `exec --mode e2e` 撤销本库 `PUBLIC` 临时表权限，并启动独立函数账号的真实 Routing / 健康观测 HTTP owner（凭据在 `.worktree/e2e/inference-credentials.json`，30s 总就绪期限）；API/worker 仅获 HTTP 选择器。
 - 规范 E2E 在 Linux subreaper 边界下运行，中断时协作通知而不强杀，无法证明后代排空时保留 `run.json` 阻断 `stop`/`destroy`。
+- Linux 内核未启用 `CONFIG_CHECKPOINT_RESTORE` 时，工作树监督进程和 Mask 消费者会从同一 PID 命名空间的 `/proc/<pid>/stat` 读取父进程号。仍需完整的 procfs 进程视图、pidfd 和退出回执。权限错误不能视为子进程已退出。
+- Rootless Docker 的网关可能只在 Docker 自己的网络命名空间内可用。若绑定网关报 `EADDRNOTAVAIL`，在实际运行 Playwright 的网络命名空间检查 `ip addr` 和 `ip route`。确认测试进程能绑定测试网关、访问专用对象存储，且 Inference 能回连测试提供方公布的非回环地址（默认来自主机名解析，可用 `PLAYWRIGHT_ML_FIXTURE_HOST` 指定）。单独检查宿主机映射端口无法覆盖这两条链路。
+- 使用独立网络命名空间时，先准备离线构建依赖。仅转发本次隔离服务的端口，保持网络可用直至监督进程完成清理。若回收失败，保留归属记录，先运行 `doctor --mode e2e` 确认阻塞原因。
 - 原监督进程已退出但 Inference owner 仍在服务或排空回执丢失时，用持有模式锁的恢复命令处理：
 
 ```bash

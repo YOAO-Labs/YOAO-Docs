@@ -26,6 +26,7 @@ SDK/CLI 会话与敏感输出说明见[账户、管理与运维](/sdk/account-an
   - `ui` 子树：`theme`（`light|dark|system`）、`secondary_bar_hidden`、`changelog_seen_version`；`workbench.common.showAnnotationComments` 默认 `true`。
   - `workbench.layout.workspace.contexts`：按 `annotate|review × image|video|3d` 原子替换单键，写入须带 `engine`（更新版引擎降级返 `409 layout_engine_downgrade`）。
   - `workbench.shortcuts`：按 `common`/`image`/`video` 桶内命令深合并（`null` 恢复默认、`[]` 停用、最多 2 条组合，修饰键限 `mod|alt|shift`，**禁传 `schemaVersion` 或 `null` 整桶**）。
+  - `workbench.shortcuts.matchMode` 允许 `character`（默认，按输入字符）或 `physical`（按美式键盘位置）。例如 PATCH 请求体 `{"workbench":{"shortcuts":{"matchMode":"physical"}}}`。只改模式不会重置命令。旧账号可能尚无 `shortcuts` 子树，客户端按字符模式处理。
   - `namedPresets`（最多 5 条，名称 1–40 字符账号内唯一）：**出现即整表替换**，写入须在根部携带 `namedPresetsRevision` CAS token；冲突返 `409 named_presets_conflict`（须重读合并，禁止将 `currentRevision` 填回旧图重发）。
 
 ## 邀请、注册与账号恢复
