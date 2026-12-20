@@ -3,7 +3,7 @@ title: 在线学习与训练体系
 audience: [dev, ops]
 type: explanation
 status: stable
-last_reviewed: 2026-11-26
+last_reviewed: 2026-12-19
 ---
 
 # 在线学习与训练体系
@@ -21,7 +21,7 @@ last_reviewed: 2026-11-26
 ### 1.1 四项核心设计边界
 
 - **不可变快照**：数据版本发布即只读，图片、标签与 ZIP 清单永不原地篡改，派生分析与训练均绑定完整 SHA-256。
-- **无 ML 依赖监督器 + 插件化训练器**：平台核心与 `training-supervisor`（`apps/training-executor`）零 PyTorch/CUDA 依赖。训练器以只读非 root 镜像封装，遵循 `yoao-extension-manifest/v1` 与 `yoao-trainer/v1`（见[开发自定义训练器插件](/plugins/sdk/trainer-quickstart)）；注册表 `yoao_learning_v1.trainer_plugins` 强制「发现不等于资格」，须经能力核验并导入资格报告后启用。监督器经 `/state` 目录 OS `flock`、先落盘后启动与启动期孤儿容器对账确保物理 GPU UUID 严格互斥，支持 `TRAINING_GPU_UUIDS` / `TRAINING_CPU_SLOTS` 多槽位并发。
+- **无 ML 依赖监督器 + 正式协议试训核验**：平台核心与 `training-supervisor`（`apps/training-executor`）零 PyTorch/CUDA 依赖。训练器以只读非 root 容器镜像或可信本地包封装，遵循 `yoao-extension-manifest/v1` 与 `yoao-trainer/v1`（见[开发自定义训练器插件](/plugins/sdk/trainer-quickstart)）；注册表 `yoao_learning_v1.trainer_plugins` 强制「发现不等于资格」，由执行器直接复用 `yoao-trainer/v1` 运行 `validate-config` 与断网只读固定样本真实 `train` 试训核验（试训禁止发布），不要求用户手填资格报告。训练节点通过 `/api/v1/admin/training/nodes/provision` 统一登记 `<node>/<GPU-UUID>`、`<node>/cpu-N` 与 `<node>/augmentation-preview/cpu-0` 规范资源 ID，按节点/用途/物理槽位签发受限令牌，并经独立状态目录 OS `flock` 确保物理 GPU 严格互斥；仅出站 SSH 节点经受限训练数据通道增量同步冻结样本并回传检查点与产物。
 - **不可变 Attempt 隔离**：重试或断点续训均新建 `TrainingAttempt`，不覆盖历史指标曲线或前次权重。
 - **数据驱动回流门禁**：按训练器产出的 `serving_compatibility` 匹配受控推理插件，双向校验类别顺序、产物格式与运行时资格，固定样本试跑后由负责人 CAS 发布。
 

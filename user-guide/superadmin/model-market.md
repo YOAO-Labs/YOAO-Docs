@@ -2,7 +2,7 @@
 audience: [project_admin, super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-12-17
+last_reviewed: 2026-12-19
 ---
 
 # 模型市场（/model-market）
@@ -87,9 +87,9 @@ last_reviewed: 2026-12-17
 - **Mask 与续点边界**：Grounded 文本请求 `output=mask` 走多边形路径，精确原生 Mask 属交互能力；SAM3 不透明续点 token 仅在无歧义单候选交互返回（多候选阶段不返回），不可把模型原生 logits 当作续点数据，无 token 也不影响采纳候选掩码。
 - **任务监控入口**：视频追踪任务已并入 [`/ai-pre/jobs`](../projects/ai-preannotate) 的「视频」页签，模型市场仅保留后端与显存池健康观测。
 
-## 新建 / 编辑模型服务实例 {#新建-编辑-backend}
+## 编辑既有模型服务实例 {#新建-编辑-backend}
 
-通过「注册管理」注册或编辑全局实例，env 配置的服务自动以 `env` 来源出现。表单约束、loopback 校验、GPU 退役保护与删除规则详见[模型服务注册](./ml-backend-registry)（删除物理实例仅超管可用，有运行中任务返 `409`；项目管理员仅在项目设置取消勾选启用）。
+模型市场仅负责编辑既有实例与服务池运维（新建服务地址直连、本机/SSH/离线安装及样本门禁更新统一在[插件市场（`/plugins`）](/plugins/manage/)完成），env 配置的服务自动以 `env` 来源出现。表单约束、安全档位、GPU 退役保护与删除规则详见[模型服务注册](./ml-backend-registry)（删除物理实例仅超管可用，有运行中任务返 `409`；项目管理员仅在项目设置取消勾选启用）。
 
 ## 历史路由兼容
 

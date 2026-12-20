@@ -3,7 +3,7 @@ title: 在线学习与模型训练 API
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-07
+last_reviewed: 2026-12-19
 ---
 
 # 在线学习与模型训练 API
@@ -25,6 +25,7 @@ last_reviewed: 2026-12-07
 | 训练配方与克隆 | `/api/v1/projects/{project_id}/training-recipes` | 项目负责人 / `super_admin` | [项目训练配方与克隆](#项目训练配方与克隆) |
 | 模型注册、部署与谱系 | `/api/v1/projects/{project_id}/{trained-models,model-releases,model-lineage}` | 项目负责人 / `super_admin` | [模型注册、部署与发布](#模型注册、部署与发布) |
 | 自动训练策略 | `/api/v1/projects/{project_id}/learning-policy` | 项目负责人 / `super_admin` | [自动训练策略](#自动训练策略) |
+| 训练节点配置 | `/api/v1/admin/training/nodes` | 仅 `super_admin` | [训练节点配置与受限数据通道](#训练节点配置与受限数据通道) |
 | 训练器插件治理 | `/api/v1/admin/trainer-plugins` | 仅 `super_admin` | [训练器插件治理 API](#训练器插件治理-api) |
 | 执行器内部回报 | `/api/v1/internal/training` | `X-Training-Executor-Token`（无用户凭据） | [实际训练成员回执](#实际训练成员回执) |
 
@@ -233,16 +234,29 @@ training 新分配经[存储用途映射](./storage-locations#训练文件用途
 - 新 schema2 在原 11 字段外增加 `key_prefix`（外部受控根 `_aap_managed/training/`，≤266 Unicode 字符 / 707 UTF-8 字节）；旧 schema1 与 `verified-retained` 保持，旧 NULL 仅在 legacy A 经 `storage-pin` 核验。
 - 带根初始化权重仅派发给 `runtime_identity.training_saved_prefix_schema>=2` 的监督器（缺字段按 1 处理）。部署与九桶恢复边界见[部署说明](/ops/deploy/storage-recovery#训练文件用途切换的部署顺序)。
 
+## 训练节点配置与受限数据通道
+
+基路径 `/api/v1/admin/training/nodes`（仅 `super_admin`）：
+
+| 方法 | 路径后缀 | 行为 |
+| --- | --- | --- |
+| GET | 空 | 列出已登记训练节点、槽位状态（区分已登记、已安装、已上线、可领取）与活跃令牌摘要 |
+| POST | `/provision` | 为本机、SSH 或手动模式生成规范资源标识（`<node>/<GPU-UUID>`、`<node>/cpu-N`、`<node>/augmentation-preview/cpu-0`）并按节点、用途（`training`/`preview`）与物理设备槽位签发受限令牌（平台仅存校验摘要，不向节点下发租约签发密钥） |
+| POST | `/{node_id}/revoke` | 撤回目标节点或槽位令牌，立即阻断后续心跳、领单与产物上传 |
+
+- **严格槽位归属与单预览约束**：每个训练槽独立维护状态目录，单节点仅允许一个 CPU 预览槽位；槽位序号不可替代物理 GPU UUID。执行器领单、续租、上传、完成与恢复均校验节点与槽位归属，跨槽或跨用途请求一律拒绝。
+- **远端训练受限 SSH 数据通道**：面向仅可出站 SSH 的远端训练节点，执行器沿受限转发路径完成领单、续租、按冻结清单增量拉取样本及回传检查点与产物；缓存命中仍校验归属、摘要与加载成员。网络中断在原租约有效期内可续传，超租约按规则停工并保留日志、检查点与未决租约，重连核对原尝试与物理进程后再决定补传、恢复或拒收迟到结果。
+
 ## 训练器插件治理 API
 
-基路径 `/api/v1/admin/trainer-plugins`（仅 `super_admin`，同事务审计；SDK `client.trainer_plugins`，CLI `yoao plugins trainer`）。强制“发现不等于资格”，须导入已核验资格报告后方可启用：
+基路径 `/api/v1/admin/trainer-plugins`（仅 `super_admin`，同事务审计；SDK `client.trainer_plugins`，CLI `yoao plugins trainer`）。强制「发现不等于资格」，除手工提交资格报告外，平台支持通过执行器复用 `yoao-trainer/v1` 直接执行 `validate-config` 与断网只读固定样本真实 `train` 试训完成资格核验（试训产物禁止发布或进入正式模型列表；LAN 档位试训通过后自动启用，严格档另需审批）：
 
 | 方法 | 路径后缀 | 行为 |
 | --- | --- | --- |
 | GET | 空 | 按可选 `status`、`execution_mode` 列出插件（含只读投影与 `capabilities_digest`） |
 | POST | 空 | 注册新插件（`container` 档须绑定 `@sha256:...`，`local_process` 档 `artifact` 为空），返回 `201` |
 | GET | `/{plugin_id}` | 读取详情、能力快照与资格状态 |
-| POST | `/{plugin_id}/qualify` | 携带 `expected_revision` 与 `qualification_report_sha256` / `qualification_report` 完成资格核验 |
-| POST | `/{plugin_id}/enable` | 携带 `expected_revision` 启用已核验插件（未核验 `422`；同 `framework_id` 仅 1 个活跃） |
+| POST | `/{plugin_id}/qualify` | 携带 `expected_revision` 与 `qualification_report_sha256` / `qualification_report`（或执行器试训结果）完成资格核验 |
+| POST | `/{plugin_id}/enable` | 携带 `expected_revision` 启用已核验插件（未核验 `422`；同 `framework_id` 仅 1 个活跃；在途及待恢复任务阻断切版） |
 | POST | `/{plugin_id}/disable` | 携带 `expected_revision` 停用，阻断新实验，不影响历史运行与模型 |
-| POST | `/{plugin_id}/retire` | 携带 `expected_revision` 不可逆退役已停用插件，保留审计与血缘 |
+| POST | `/{plugin_id}/retire` | 携带 `expected_revision` 不可逆退役已停用插件（存在在途或待恢复任务时阻断），保留审计与血缘 |
