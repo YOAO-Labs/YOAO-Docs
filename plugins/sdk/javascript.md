@@ -21,10 +21,10 @@ last_reviewed: 2026-12-17
 
 | 分类 | 导出符号 | 说明 |
 | --- | --- | --- |
-| 清单与推理常量 | `EXTENSION_MANIFEST_SCHEMA`, `INFERENCE_CAPABILITIES`, `INFERENCE_EXECUTION_MODES`, `INFERENCE_PROTOCOL_VERSION`, `INFERENCE_TASK_VALUES`, `INFERENCE_WIRE_PROTOCOL_VERSION`, `TARGET_ARCH_VALUES`, `TARGET_DEVICE_VALUES`, `TARGET_EXECUTION_MODES`, `TARGET_OS_VALUES`, `validateCatalogArtifacts`, `validateManifest` | 校验 `yoao-extension-manifest/v1` 五类扩展点清单（含推理 `container`/`direct`/`uv_venv` 模式与目标机制品矩阵） |
+| 清单与推理常量 | `EXTENSION_MANIFEST_SCHEMA`, `INFERENCE_CAPABILITIES`, `INFERENCE_EXECUTION_MODES`, `INFERENCE_PROTOCOL_VERSION`, `INFERENCE_TASK_VALUES`, `INFERENCE_WIRE_PROTOCOL_VERSION`, `validateManifest` | 校验 `yoao-extension-manifest/v1` 五类扩展点清单（含推理 `container`/`direct` 模式） |
 | 声明式主题 | `validateThemeTokens` | 校验 `light`/`dark` 下 `--sc-*` 语义 CSS Token，阻止注入构造 |
 | 鉴权辅助 | `readSecret`, `verifyBearerToken` | 只读凭据及 `*_FILE` 读取，基于 `crypto.timingSafeEqual` 的恒定时间鉴权 |
-| 训练器协议校验 | `PREVIEW_MAX_EDGE`, `PREVIEW_MAX_OUTPUTS`, `PREVIEW_MAX_OUTPUT_BOXES`, `PREVIEW_MAX_OUTPUT_BYTES`, `PREVIEW_MAX_POOL_BOXES`, `PREVIEW_MAX_POOL_BYTES`, `PREVIEW_MAX_POOL_PIXELS`, `PREVIEW_MAX_SOURCES`, `PREVIEW_MAX_SOURCE_BOXES`, `PREVIEW_MAX_SOURCE_BYTES`, `PREVIEW_MAX_SOURCE_PIXELS`, `PREVIEW_SEED_MAX`, `SHA256_PATTERN`, `TRAINER_PROTOCOL_VERSION`, `canonicalJsonDigest`, `trainerEntrypointDigest`, `validateConfigResult`, `validatePreviewReport`, `validatePreviewSpec`, `validateServingCompatibility`, `validateTrainEvent`, `validateTrainReceipt`, `validateTrainSpec`, `validateTrainerCapabilities` | 对应 `yoao-trainer/v1` 的静态/运行时契约校验 |
+| 训练器协议校验 | `PREVIEW_MAX_EDGE`, `PREVIEW_MAX_OUTPUTS`, `PREVIEW_MAX_OUTPUT_BOXES`, `PREVIEW_MAX_OUTPUT_BYTES`, `PREVIEW_MAX_POOL_BOXES`, `PREVIEW_MAX_POOL_BYTES`, `PREVIEW_MAX_POOL_PIXELS`, `PREVIEW_MAX_SOURCES`, `PREVIEW_MAX_SOURCE_BOXES`, `PREVIEW_MAX_SOURCE_BYTES`, `PREVIEW_MAX_SOURCE_PIXELS`, `PREVIEW_SEED_MAX`, `SHA256_PATTERN`, `TRAINER_PROTOCOL_VERSION`, `canonicalJsonDigest`, `validateConfigResult`, `validatePreviewReport`, `validatePreviewSpec`, `validateServingCompatibility`, `validateTrainEvent`, `validateTrainReceipt`, `validateTrainSpec`, `validateTrainerCapabilities` | 对应 `yoao-trainer/v1` 的静态/运行时契约校验 |
 
 <!-- plugin-sdk-js:end -->
 

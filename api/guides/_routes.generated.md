@@ -51,28 +51,12 @@
 | POST | `/jobs` |
 | GET | `/jobs/{job_id}` |
 
-## `admin_inference_data_channels.py`
-
-| Method | Path |
-|---|---|
-| GET | `/` |
-| GET | `/{registry_id}` |
-| POST | `/{registry_id}/probe` |
-| PUT | `/{registry_id}/storage-host` |
-| POST | `/{registry_id}/authorize` |
-| POST | `/{registry_id}/forwarder-state` |
-| POST | `/{registry_id}/disconnect` |
-| GET | `/inputs/{grant_token}` |
-
 ## `admin_ml_integrations.py`
 
 | Method | Path |
 |---|---|
 | GET | `/overview` |
 | POST | `/probe` |
-| POST | `/connect/inspect` |
-| POST | `/connect` |
-| POST | `/registry/{registry_id}/disconnect` |
 | GET | `/runtime-hints` |
 | GET | `/managed-auth` |
 | POST | `/managed-auth/initialize` |
@@ -102,47 +86,17 @@
 | GET | `/inference-readiness` |
 | POST | `/gpu-arbiter/resources/reset-ledger` |
 
-## `admin_plugin_bundles.py`
-
-| Method | Path |
-|---|---|
-| POST | `/manual-plan` |
-| POST | `/exports` |
-| GET | `/exports/{export_id}` |
-| POST | `/exports/{export_id}/cancel` |
-| DELETE | `/exports/{export_id}` |
-| GET | `/exports/{export_id}/download` |
-| POST | `/runners/claim` |
-| GET | `/runners/exports/{export_id}/cancel-state` |
-| POST | `/runners/exports/{export_id}/progress` |
-| PUT | `/runners/exports/{export_id}/upload` |
-| POST | `/runners/exports/{export_id}/fail` |
-
 ## `admin_plugin_deployments.py`
 
 | Method | Path |
 |---|---|
 | GET | `/status` |
 | POST | `/resolve-image` |
-| POST | `/resolve-target` |
 | POST | `/nodes/{deployment}/check` |
 | POST | `/nodes/{deployment}/onboard` |
 | POST | `/runners/heartbeat` |
 | POST | `/runners/claim` |
 | POST | `/runners/jobs/{job_id}/progress` |
-| GET | `/runners/pending-inspection` |
-| POST | `/runners/jobs/{job_id}/reconcile` |
-| GET | `/runners/installations/{installation_id}/in-flight` |
-| POST | `/runners/installations/{installation_id}/fixed-sample-smoke` |
-| GET | `/runners/installations/cutover-status` |
-| POST | `/runners/installations/cutover` |
-| GET | `/runners/installations/{installation_id}/retirement-check` |
-| GET | `/updates/status` |
-| POST | `/updates/check` |
-| PUT | `/updates/{installation_id}/policy` |
-| POST | `/updates/{installation_id}/apply` |
-| POST | `/ssh/fingerprint` |
-| POST | `/runners/ephemeral-credentials/{credential_id}/consume` |
 | POST | `/jobs` |
 | GET | `/jobs/{job_id}` |
 | POST | `/jobs/{job_id}/acknowledge` |
@@ -185,12 +139,7 @@
 | Method | Path |
 |---|---|
 | GET | `/admin/trainer-plugins` |
-| GET | `/admin/trainer-plugins/trials` |
-| POST | `/admin/trainer-plugins/trials` |
-| GET | `/admin/trainer-plugins/trials/{trial_id}` |
-| POST | `/admin/trainer-plugins/trials/{trial_id}/cancel` |
 | GET | `/admin/trainer-plugins/{plugin_id}` |
-| POST | `/admin/trainer-plugins/{plugin_id}/trials` |
 | POST | `/admin/trainer-plugins` |
 | POST | `/admin/trainer-plugins/{plugin_id}/qualify` |
 | POST | `/admin/trainer-plugins/{plugin_id}/enable` |
@@ -1401,4 +1350,4 @@
 
 ---
 
-_共 117 模块 / 854 路由_
+_共 115 模块 / 813 路由_

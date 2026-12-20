@@ -25,7 +25,7 @@ const JS_EXPORT_GROUPS = [
   {
     category: "清单与推理常量",
     from: "./manifest.mjs",
-    desc: "校验 `yoao-extension-manifest/v1` 五类扩展点清单（含推理 `container`/`direct`/`uv_venv` 模式与目标机制品矩阵）",
+    desc: "校验 `yoao-extension-manifest/v1` 五类扩展点清单（含推理 `container`/`direct` 模式）",
   },
   {
     category: "声明式主题",
