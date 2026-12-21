@@ -4,7 +4,7 @@ description: YOAO 全角色插件市场、宿主机多节点容器部署器、�
 audience: [super_admin, project_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-19
+last_reviewed: 2026-12-21
 ---
 
 # 安装与运行管理
@@ -38,7 +38,7 @@ YOAO 对所有扩展点强制执行「发现不等于资格」：管理员显式
 | `inference`（受管安装：本机 / SSH / 离线包） | 插件市场（经非 root `plugin-deployer-runner.py`）或 `yoao plugins` CLI | 支持本机 Docker 容器与无 Docker 的受管 `uv_venv` 独立环境、免预装远端 Runner 的一次性 SSH 安装（装完即断、后续管理再授权）、Runner 流式组装的容器/`uv_venv` 离线包，以及单路径样本门禁更新与自动回滚（`rollback_failed_halted`）。见[安装官方与自定义推理插件](./inference-install) |
 | `trainer` | 插件市场训练器详情页（执行器试训核验）或 `yoao plugins trainer` | 自动复用 `yoao-trainer/v1` 执行 `validate-config` 与断网只读固定样本 `train` 试训，无需手填资格 JSON；支持 `/api/v1/admin/training/nodes/provision` 配置 `<node>/<GPU-UUID>` 训练节点。见[注册与启用训练器插件](./trainer-install) |
 | `notification_channel` | 插件市场一键容器部署 / 端点接入 / 启用内置个人通道，或 `/api/v1/admin/notification-channels` | 组织级支持[飞书](../official/notification-channel/feishu-dm)、[钉钉](../official/notification-channel/dingtalk-dm)、[企业微信](../official/notification-channel/wecom-dm)；另内置 8 种零部署个人公网 HTTPS 通道（初始 `disabled`，由超管开启，需配置 `NOTIFICATION_CHANNEL_ENCRYPTION_KEY`） |
-| `format_adapter` | 插件市场内置格式启停、接入外部端点或 `/api/v1/admin/format-adapters` | 平台内置全部 22 种进程内数据格式（`source_tier=builtin`，默认启用，超管可停用未受核心依赖的格式；受在线学习 `training:ultralytics-yolo` 依赖的 YOLO 检测/分割不可停用），外部格式适配器登记解析与导出 HTTP 端点、Bearer 密钥与支持媒体类型，参考[LabelMe JSON 插件](../official/format-adapter/labelme-json) |
+| `format_adapter` | 插件市场内置格式启停、接入外部端点或 `/api/v1/admin/format-adapters` | 市场按 [11 个内置格式家族](/user-guide/reference/export-formats) 展示。超级管理员可整组启停，训练依赖的 Ultralytics YOLO 始终启用。外部格式适配器登记解析与导出 HTTP 端点、Bearer 密钥与支持媒体类型，参考[LabelMe JSON 插件](../official/format-adapter/labelme-json) |
 | `theme` | 插件市场自助启用或 URL 导入 | 纯声明式 `--sc-*` JSON，按账号持久化同步，参考[官方主题插件](../official/theme/) |
 
 ## 安全档位与权限边界（`lan` 与 `strict`）
@@ -53,6 +53,8 @@ API 永不挂载 Docker Socket，部署器凭据 `PLUGIN_DEPLOYER_RUNNER_TOKEN_F
 - **本地队列与可移植宿主配置（`YOAO_RUNTIME_CONFIG`）**：与同机 API 共享 `PLUGIN_DEPLOY_OPERATIONS_DIR` 私有目录，并消费同一份 `YOAO_RUNTIME_CONFIG` 显式区分程序、持久数据、缓存与临时目录及端口，支持受监督子进程与 systemd 用户服务两种启动方式。
 - **远程多节点模式（`--transport http`）与按需 SSH 安装**：常驻远程 GPU 节点可通过 `--transport http` 汇报 `docker_available`、`uv_available`、`execution_modes`、目标机平台信息（`os`/`arch`/`python_version`）及已占用端口；无常驻 Runner 的远端主机可经按需 SSH 直接安装容器或 `uv_venv` 插件。
 - **目标机制品矩阵与引用计数权重缓存**：本机、SSH、离线导出与更新共用同一目标机解析器，按目标机的系统、架构、设备与 Python 版本匹配官方目录矩阵（不支持直接提示，不要求填写源码路径）；`PluginArtifactCache` 负责空间预检、断点续传、SHA-256 原子入缓存、跨兼容版本复用权重、许可/授权范围校验及按引用计数安全清理。
+- **按需下载**：安装带权重清单的独立 uv 服务后，在[实例详情中确认许可并选择模型](./inference-install#model-weights)。缓存命中不代表已获授权。
+- **启动中断**：若无法确认远端启动或清理结果，部署器保留原作业供核查。先核对目标实例，再选择[恢复启用或清理](./inference-install#instance-recovery)。查看日志不会解除核查。
 
 ## 安装工具环境准备
 

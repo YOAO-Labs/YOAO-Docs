@@ -403,6 +403,8 @@ SigV4 将 Host 纳入签名，禁止改写已签链接主机名：
 
 `apps/training-executor`（`infra/compose/docker-compose.training.yml`）无 ML 依赖，领取作业后按 `yoao-trainer/v1` 拉起一次性断网非 root 训练器容器。
 
+升级使用登记存储的远端训练节点时，先暂停新任务并等待在途训练和预览收尾。在同一维护窗口更新存储网关、API 和训练监督器。恢复接单前，确认试训能通过 `validate-config --spec` 校验，预览图和报告能按原对象版本回读。不要用上传进度或对象存在代替完成回执。
+
 ```bash
 # 1. 生成共享 Token（0600）与查物理 GPU UUID
 openssl rand -hex 32 > ./secrets/training_executor_token && chmod 600 ./secrets/training_executor_token

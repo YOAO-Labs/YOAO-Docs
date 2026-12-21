@@ -215,6 +215,9 @@ last_reviewed: 2026-12-21
 | `ML_BACKEND_OPERATIONS_DIR` | `./data/backend-manager` | Restricted local operation queue; the separate host runner owns Docker access. |
 | `YOAO_RUNTIME_CONFIG` | `—` | Shared host runtime startup config JSON consumed by yoao-host.py, yoao-init.py, runtime_manifest, and local plugin-deployer-runner.py. |
 | `PLUGIN_DEPLOY_OPERATIONS_DIR` | `./data/plugin-deployer` | Restricted plugin deployment queue shared by API and host-side plugin-deployer-runner.py. |
+| `PLUGIN_SCHEDULE_CAPABILITY_DIR` | `—` | Compose and yoao-host set these per process. The API owns both directories. Mount only the matching directory read-only in each consumer, neither in Beat. |
+| `PLUGIN_CHANNEL_CAPABILITY_DIR` | `—` | — |
+| `PLUGIN_CONTROL_API_URL` | `—` | Consumers only: internal API origin, without /api/v1. Leave empty on the API. |
 | `PLUGIN_DEPLOYER_RUNNER_TOKEN` | `—` | Scoped bearer token shared exclusively by API and the authorized local plugin deployer. |
 | `PLUGIN_DEPLOYER_RUNNER_TOKEN_FILE` | `—` | — |
 | `PLUGIN_DEPLOYER_DEPLOYMENT_NAME` | `local` | — |

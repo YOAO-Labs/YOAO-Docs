@@ -37,6 +37,8 @@ last_reviewed: 2026-12-17
 
 ### YOLO（ZIP）
 
+选择 YOLO 后，在「格式变体」中指定检测、旋转框或分割。API 可分别使用 `yolo-det`、`yolo-obb`、`yolo-seg`。已有的 `format=yolo` 与 `yolo_variant` 组合继续生效。
+
 - 包内须含 `classes.txt` 或 `data.yaml`（`names`），都缺且项目无回退类别序时整包报错；空 `.txt` 表示该图无预测。
 - 按去除了 `labels/` 前缀和扩展名的文件 stem 匹配任务；同名跨目录/跨扩展名歧义不自动猜测，直接报预览错误。
 - **变体与 OBB 专项**：`det`（`cls cx cy w h`）→ `bbox`；`seg`（`cls x1 y1 ...` ≥3 点）→ `polygon`；`obb`（`cls x1 y1 ... x4 y4`）→ 须匹配任务的 `dataset_item` 有有效像素 `width/height` 才可还原 `rotated_bbox`（否则跳过），四角非矩形（容差约 3%）自动降级为 `polygon`。

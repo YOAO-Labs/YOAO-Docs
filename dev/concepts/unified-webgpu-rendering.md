@@ -63,7 +63,7 @@ flowchart LR
 
 ### 解码直连通道、播放路径与画布重建
 
-- **直连 `MessageChannel` 与有界背压**：`videoDecode.worker.ts` 经专用 `MessagePort` 将精确寻帧产出的 `VideoFrame` 直接转移给 `workbenchRender.worker.ts`，无需主线程中转。每个呈现目标至多保留 1 个提交中帧与 1 个最新待提交帧；转移前由发送方负责关闭 `VideoFrame`，转移后由接收方在建立驻留副本或丢弃过期帧后确定性关闭。
+- **直连 `MessageChannel` 与有界背压**：`videoDecode.worker.ts` 经专用 `MessagePort` 将精确寻帧产出的 `VideoFrame` 直接转移给 `workbenchRender.worker.ts`，无需主线程中转。每个呈现目标至多保留 1 个提交中帧与 1 个最新待提交帧；`VideoFrame` 在转移前保持打开，仅在转移前被丢弃或 `postMessage` 转移失败时由发送方显式关闭；转移成功后发送方句柄自动失效，由接收方在建立驻留副本或丢弃过期帧后确定性关闭。
 - **视频播放双路径**：未开启 Gamma/CLAHE 的连续播放保留原生 `<video>` 底图，Worker 仅绘制透明矢量与掩码叠加层（`overlayOnly: true`）。开启 Gamma/CLAHE 的连续播放继续使用主线程 `HTMLVideoElement` 路径，不引入逐帧 `createImageBitmap` 拷贝。
 - **确定性 `canvasKey` 画布重建**：浏览器规定同一 `<canvas>` 调用 `transferControlToOffscreen()` 后不能再在主线程获取 WebGL2 上下文。当 Worker 异常退出、设备丢失或切回 `webgl2-media-fallback` 时，`MediaGpuUnderlay` 与 `VideoGpuUnderlay` 递增 `canvasKey` 挂载全新的 `<canvas>` 元素并释放旧上下文。
 

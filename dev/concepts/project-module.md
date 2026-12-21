@@ -49,6 +49,10 @@ last_reviewed: 2026-10-26
 - **Project ↔ Dataset 与生命周期**：`ProjectDataset` 关联校验媒体/场景兼容性与归档/创建者权限，样本数 `<= task_create_sync_threshold` 同步分块建题，否则创 `AsyncJob(kind=create_tasks)`；数据集工作台组合筛选可在创建训练版本时冻结至 `TrainingDatasetVersion.snapshot`。项目删除走 `application/project_deletion.py`（检查学习引用保护，保留原始素材与全局 ML 后端）；孤儿任务清理走 `application/project_task_cleanup.py`。
 - **读取边界**：项目普通读取、成员与访问上下文在 API 同一请求事务内组合返回，统一经 `services/project_access.py` 校验最新权限。
 
+## 项目格式与市场家族
+
+`mask_formats/catalog.py` 注册具体目标，`dynamic_registry.py` 聚合市场家族。项目仍按模态、方向和导入用途获取具体描述符。多选导出保留各目标的选项和损失预检，视频原生交换与视频轨迹展开分别使用 `native_json` 和 `video_json`。新增变体时检查家族启停、跨模态过滤及训练依赖保护，参见[格式发现与家族管理](/api/guides/export#格式发现与家族管理)。
+
 ## 常见修改落点与联动点
 
 | 改动目标 | 入口文件 |

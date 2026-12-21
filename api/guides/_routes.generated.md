@@ -60,8 +60,9 @@
 | POST | `/{registry_id}/probe` |
 | PUT | `/{registry_id}/storage-host` |
 | POST | `/{registry_id}/authorize` |
-| POST | `/{registry_id}/forwarder-state` |
 | POST | `/{registry_id}/disconnect` |
+| POST | `/{registry_id}/batch-route` |
+| POST | `/{registry_id}/batch-grant` |
 | GET | `/inputs/{grant_token}` |
 
 ## `admin_ml_integrations.py`
@@ -135,13 +136,16 @@
 | GET | `/runners/installations/{installation_id}/in-flight` |
 | POST | `/runners/installations/{installation_id}/fixed-sample-smoke` |
 | GET | `/runners/installations/cutover-status` |
+| POST | `/runners/installations/cutover-abandon` |
 | POST | `/runners/installations/cutover` |
 | GET | `/runners/installations/{installation_id}/retirement-check` |
 | GET | `/updates/status` |
+| POST | `/updates/scheduled` |
 | POST | `/updates/check` |
 | PUT | `/updates/{installation_id}/policy` |
 | POST | `/updates/{installation_id}/apply` |
 | POST | `/ssh/fingerprint` |
+| POST | `/runners/channel-state` |
 | POST | `/runners/ephemeral-credentials/{credential_id}/consume` |
 | POST | `/jobs` |
 | GET | `/jobs/{job_id}` |
@@ -1401,4 +1405,4 @@
 
 ---
 
-_共 117 模块 / 854 路由_
+_共 118 模块 / 858 路由_
