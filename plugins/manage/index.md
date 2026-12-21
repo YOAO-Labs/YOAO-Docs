@@ -4,7 +4,7 @@ description: YOAO 全角色插件市场、宿主机多节点容器部署器、�
 audience: [super_admin, project_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-21
 ---
 
 # 安装与运行管理
@@ -34,20 +34,27 @@ YOAO 对所有扩展点强制执行「发现不等于资格」：管理员显式
 
 | 扩展点 | 安装与生命周期入口 | 说明 |
 | --- | --- | --- |
-| `inference`（容器安装） | 插件市场（经宿主机 `plugin-deployer-runner.py`）或 `yoao plugins prepare/install/approve-assets/disable/restart/upgrade` | 平台 API 不挂载 Docker Socket；支持多节点部署、标签解析 `@sha256` 摘要、受控镜像构建与单实例服务池自动启用，见[安装官方与自定义推理插件](./inference-install) |
-| `inference`（直连 HTTP） | 插件市场或 `yoao plugins register-direct` | 适用于外部已有 HTTP 服务，运行态详情内嵌在插件详情页并与[模型服务注册](/user-guide/superadmin/ml-backend-registry)联动；旧 `/model-market?tab=registry&registry_view=plugins` 自动跳转至 `/plugins?tab=governance&ext=inference` |
-| `trainer` | 插件市场自动容器接入 / Web 结构化登记，或 `yoao plugins trainer {register,qualify,enable,disable,retire}` | 同 `framework_id` 仅允许单个活跃插件，见[注册与启用训练器插件](./trainer-install) |
+| `inference`（地址直连） | 插件市场「连接已有服务」或 `POST /api/v1/admin/ml-integrations/connect` | 仅填 `IP:端口` 即可自动探测能力并在原项目试跑；插件 `401/403` 保留平台会话不登出；解除连接不停止外部进程。详见[模型服务注册](/user-guide/superadmin/ml-backend-registry) |
+| `inference`（受管安装：本机 / SSH / 离线包） | 插件市场（经非 root `plugin-deployer-runner.py`）或 `yoao plugins` CLI | 支持本机 Docker 容器与无 Docker 的受管 `uv_venv` 独立环境、免预装远端 Runner 的一次性 SSH 安装（装完即断、后续管理再授权）、Runner 流式组装的容器/`uv_venv` 离线包，以及单路径样本门禁更新与自动回滚（`rollback_failed_halted`）。见[安装官方与自定义推理插件](./inference-install) |
+| `trainer` | 插件市场训练器详情页（执行器试训核验）或 `yoao plugins trainer` | 自动复用 `yoao-trainer/v1` 执行 `validate-config` 与断网只读固定样本 `train` 试训，无需手填资格 JSON；支持 `/api/v1/admin/training/nodes/provision` 配置 `<node>/<GPU-UUID>` 训练节点。见[注册与启用训练器插件](./trainer-install) |
 | `notification_channel` | 插件市场一键容器部署 / 端点接入 / 启用内置个人通道，或 `/api/v1/admin/notification-channels` | 组织级支持[飞书](../official/notification-channel/feishu-dm)、[钉钉](../official/notification-channel/dingtalk-dm)、[企业微信](../official/notification-channel/wecom-dm)；另内置 8 种零部署个人公网 HTTPS 通道（初始 `disabled`，由超管开启，需配置 `NOTIFICATION_CHANNEL_ENCRYPTION_KEY`） |
-| `format_adapter` | 插件市场接入或 `/api/v1/admin/format-adapters` | 登记解析与导出 HTTP 端点、Bearer 密钥与支持媒体类型，参考[LabelMe JSON 插件](../official/format-adapter/labelme-json) |
+| `format_adapter` | 插件市场内置格式启停、接入外部端点或 `/api/v1/admin/format-adapters` | 平台内置全部 22 种进程内数据格式（`source_tier=builtin`，默认启用，超管可停用未受核心依赖的格式；受在线学习 `training:ultralytics-yolo` 依赖的 YOLO 检测/分割不可停用），外部格式适配器登记解析与导出 HTTP 端点、Bearer 密钥与支持媒体类型，参考[LabelMe JSON 插件](../official/format-adapter/labelme-json) |
 | `theme` | 插件市场自助启用或 URL 导入 | 纯声明式 `--sc-*` JSON，按账号持久化同步，参考[官方主题插件](../official/theme/) |
+
+## 安全档位与权限边界（`lan` 与 `strict`）
+
+- **安全档位**：新装自托管环境可由初始化器启用 `PLUGIN_SECURITY_PROFILE=lan` 与 `PLUGIN_LAN_POLICY_ENABLED`，允许超管直连私网与本机 HTTP 推理服务；已有部署升级默认保持原有效限制，不会因配置标有 `lan` 自动放宽。`strict` 保留出网白名单、强制认证、不可变制品固定与人工审批。两档共用同一套执行与恢复路径。
+- **管理权限区分**：用户自行启动的直连实例仅支持试跑、查看版本与解除连接，不读宿主日志、不停止外部进程、不代为升级；平台本机或经 SSH 安装的受管实例在核对安装身份后支持日志查看、重启、更新、回滚与卸载（一次性 SSH 凭据不留存，后续管理按需重新授权）。
 
 ## 受控宿主机与多节点插件部署器
 
-API 永不挂载 Docker Socket。要在插件市场执行推理、训练器或通知渠道的容器部署、启停退役及受控镜像构建，须在目标宿主机运行独立执行器 `scripts/ops/plugin-deployer-runner.py`：
+API 永不挂载 Docker Socket，部署器凭据 `PLUGIN_DEPLOYER_RUNNER_TOKEN_FILE` 仅授权给 API 与目标 Runner（普通 Celery Worker 不可读取）。要在插件市场执行推理、训练器或通知渠道的本机/远程安装、离线包导出与更新回滚，须运行非 root 独立执行器 `scripts/ops/plugin-deployer-runner.py`（初始化器 `scripts/ops/yoao_host.py` 与 `infra/compose/docker-compose.plugin-deployer.yml` 统一完成配置）：
 
-- **本地队列模式（`--transport local`）**：与同机 API 共享 `PLUGIN_DEPLOY_OPERATIONS_DIR` 指定的 `0700` 私有目录。
-- **远程多节点模式（`--transport http`）**：无需共享目录或完整 `apps/api`，远程 GPU 节点仅需 Docker 与 `yoao` SDK，可用 `scripts/ops/bootstrap-remote-deployer.sh` 引导；Runner 通过 `/api/v1/admin/plugin-deployments/runners/{heartbeat,claim,jobs/{job_id}/progress}` 按节点隔离领取任务并回传实时流式日志与本机已占用端口、私仓信任列表及缓存镜像清单。
-- **部署闭环能力**：支持 `POST /api/v1/admin/plugin-deployments/resolve-image` 将 `repo:tag` 解析为不可变 `@sha256` 摘要与镜像清单标签、`POST .../nodes/{deployment}/{check,onboard}` 自检节点配置并一键放行私网白名单、受控镜像构建（`build_plugin_image`，需显式配置 `--allowed-build-roots` / `--allowed-git-hosts` / `--build-push-registries`），以及任务记录单条删除或批量清理（`DELETE .../jobs/{job_id}`、`POST .../jobs/prune`，运行中与 `requires_inspection` 任务禁止删除）。部署失败时 Runner 自动清理未激活容器并撤销平台预留释放端口。
+- **本地队列与可移植宿主配置（`YOAO_RUNTIME_CONFIG`）**：与同机 API 共享 `PLUGIN_DEPLOY_OPERATIONS_DIR` 私有目录，并消费同一份 `YOAO_RUNTIME_CONFIG` 显式区分程序、持久数据、缓存与临时目录及端口，支持受监督子进程与 systemd 用户服务两种启动方式。
+- **远程多节点模式（`--transport http`）与按需 SSH 安装**：常驻远程 GPU 节点可通过 `--transport http` 汇报 `docker_available`、`uv_available`、`execution_modes`、目标机平台信息（`os`/`arch`/`python_version`）及已占用端口；无常驻 Runner 的远端主机可经按需 SSH 直接安装容器或 `uv_venv` 插件。
+- **目标机制品矩阵与引用计数权重缓存**：本机、SSH、离线导出与更新共用同一目标机解析器，按目标机的系统、架构、设备与 Python 版本匹配官方目录矩阵（不支持直接提示，不要求填写源码路径）；`PluginArtifactCache` 负责空间预检、断点续传、SHA-256 原子入缓存、跨兼容版本复用权重、许可/授权范围校验及按引用计数安全清理。
+- **按需下载**：安装带权重清单的独立 uv 服务后，在[实例详情中确认许可并选择模型](./inference-install#model-weights)。缓存命中不代表已获授权。
+- **启动中断**：若无法确认远端启动或清理结果，部署器保留原作业供核查。先核对目标实例，再选择[恢复启用或清理](./inference-install#instance-recovery)。查看日志不会解除核查。
 
 ## 安装工具环境准备
 

@@ -3,12 +3,26 @@ title: 文件上传与数据集场景
 audience: [dev]
 type: how-to
 status: beta
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-16
 ---
 
 # 文件上传与数据集场景
 
 `client.files` 管理直接挂在项目任务上的文件上传，`client.scenes` 管理全局数据集目录中的场景与有序位姿。文件 task ID、dataset ID、scene ID 互不相同，且与 `client.datasets.upload_files()` 不是同一套上传路径。
+
+## 数据集并行上传与续传
+
+```python
+items = client.datasets.upload_files(
+    dataset_id, paths, concurrency=3, checkpoint_dir="./checkpoints"
+)
+```
+
+文件与分片共用一个传输池，默认 3 路，可设为 1–8。按输入顺序确认入库，进度回调在调用线程报告已成功数。只有明确返回 `409 dataset_busy` 才重试当前阶段，最多重试 5 次。单文件上限 5 GiB，达到 32 MiB 时按 8 MiB 分片。
+
+要跨进程续传，请在首次上传时指定断点目录。重启后沿用同一服务地址、凭据、数据集、文件路径、内容与断点目录。成功文件的断点会删除。多文件出错时，SDK 停止启动新文件并收尾已启动的传输。捕获 `yoao.DatasetUploadError`，检查 `uploaded`、`failures`（路径与原始异常）及 `unstarted`，只重试未成功的文件。单文件失败保留原异常。
+
+也可以用 `upload_init`、`upload_parts` 和 `upload_complete` 自行控制阶段。这些底层写接口不自动重试，详见[分片接口](../api/guides/datasets#大文件分片续传)。
 
 ## 任务文件三步上传与下载
 

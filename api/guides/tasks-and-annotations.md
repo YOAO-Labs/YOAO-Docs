@@ -2,7 +2,7 @@
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-14
+last_reviewed: 2026-12-20
 ---
 
 # 任务与标注
@@ -36,6 +36,7 @@ last_reviewed: 2026-12-14
 
 ## 领取、保存标注、送审与任务锁
 
+- **续期任务锁**　`POST /api/v1/tasks/{task_id}/lock/heartbeat` 成功时返回 `{"status":"renewed","expire_at":"2026-12-20T12:05:00Z"}`。只用当前任务会话的响应更新到期时间。找不到当前用户的锁时返回 `404`，客户端需重新获取锁。
 - **领取下一个**：`GET /api/v1/tasks/next?project_id=...&batch_id=...` 优先复用当前账号任务；进工作台后须显式持锁（`POST /tasks/:id/lock` 续锁，`DELETE /tasks/:id/lock` 释放，过期由后台回收，见[任务锁](../../dev/concepts/task-locking)与 [ADR 0005](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0005-task-lock-and-review-matrix.md)）。
 - **读取与保存标注**：
   - `GET /api/v1/tasks/:id/annotations` 与 `/annotations/page`：支持可选 `video_segment_id`、`sensor_role`（`^camera_.+`，按单路相机筛选 2D 标注）与 `include_camera_members`（默认 `false`，置 `true` 时一并返回关联 3D 轨迹的相机 2D 成员）。
@@ -149,7 +150,7 @@ GET /api/v1/feedbacks/:root_id/thread?limit=50
 
 ### 历史、导出预检与图片金字塔
 
-- **历史与导出预检**：`GET /tasks/:id/{history,comments}` 与 `GET /annotations/{annotation_id}/history` 均按实际任务权限鉴权；Mask 格式导出预检 `POST /projects/{project_id}/mask-formats/exports:preflight` 需 `export.annotations`；点云质量派发失败 `503` 保留 `run_id` 与 `async_job_id`。
+- **历史、格式目录与导出预检**：`GET /tasks/:id/{history,comments}` 与 `GET /annotations/{annotation_id}/history` 均按实际任务权限鉴权；项目格式目录 `GET /projects/{project_id}/formats` 按项目模态返回统一 `FormatDescriptor`（支持 `direction=import|export` 与 `target=annotations|predictions` 筛选，拒绝 `direction=export` 混用 `target`）；Mask 格式导出预检 `POST /projects/{project_id}/mask-formats/exports:preflight` 需 `export.annotations`；点云质量派发失败 `503` 保留 `run_id` 与 `async_job_id`。
 - **图片金字塔与点云分块 LOD**：`GET /tasks/{id}/image-pyramid`、`POST .../asset-urls`（批签 ≤128 项去重）与 `POST .../retry` 沿用 `annotations:read` 与当前 Task 可见性；原件须已登记 `DatasetAsset` 或 `TaskOriginal`（拒原地引用），每次尝试固定独立输出位置并在签名前完整核验 manifest / tile，旧无归属 ready 代须显式重试（详见[派生资产合同](../../dev/concepts/image-pyramid-assets)）。当服务端配置只读挂载 `POINT_CLOUD_LOD_DIR` 且已发布对应原件的不可变八叉树包时，`GET /tasks/{id}/point-cloud/manifest` 额外返回 `point_cloud_lod_url`，由 `GET /tasks/{id}/point-cloud/lod` 与 `/lod/chunks/{chunk_sha256}`（需 `tasks:read` 与原件身份核验）按 HTTP Range 流式下发 `aap-pointcloud-lod/v1` 节点块。
 
 ## 相关

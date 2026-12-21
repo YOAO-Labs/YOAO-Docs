@@ -2,7 +2,7 @@
 audience: [dev, ops]
 type: reference
 status: stable
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-21
 ---
 
 # ML Backend
@@ -13,6 +13,8 @@ last_reviewed: 2026-12-15
 
 ```http
 GET /api/v1/admin/ml-integrations/all · POST /admin/ml-integrations/probe
+POST /api/v1/admin/ml-integrations/connect/inspect · POST .../connect
+POST /api/v1/admin/ml-integrations/registry/:registry_id/disconnect
 POST/PUT/DELETE /api/v1/admin/ml-integrations/registry[/:registry_id] · POST .../health
 POST/GET /api/v1/admin/ml-integrations/plugins/installations[/:id]
 POST .../plugins/installations/:id/{activate,disable,quiesce,retire,cancel-prepared}
@@ -20,13 +22,48 @@ GET/PUT .../plugins/installations/:id/assets
 GET /api/v1/plugins/{catalog,catalog-status,instances} · POST /api/v1/plugins/{catalog/sync,inspect-url}
 POST /api/v1/plugins/instances/:extension_point/:instance_id/start
 GET /api/v1/admin/plugin-deployments/status · POST .../resolve-image · POST .../nodes/:deployment/{check,onboard}
+POST /api/v1/admin/plugin-deployments/ssh/fingerprint
 POST/GET/DELETE /api/v1/admin/plugin-deployments/jobs[/:job_id] · POST .../jobs/{prune,:job_id/acknowledge}
-POST /api/v1/admin/plugin-deployments/runners/{heartbeat,claim,jobs/:job_id/progress}
+POST /api/v1/admin/plugin-deployments/runners/{heartbeat,claim,jobs/:job_id/progress,channel-state}
+GET /api/v1/admin/inference-data-channels[/:registry_id]
+POST /api/v1/admin/inference-data-channels/:registry_id/{probe,authorize,disconnect}
+GET /api/v1/admin/training/nodes/:node_id/data-channel
+POST /api/v1/admin/training/nodes/:node_id/data-channel/{authorize,disconnect}
+POST /api/v1/admin/plugin-bundles/manual-plan · POST /api/v1/admin/plugin-bundles/exports
+GET/DELETE /api/v1/admin/plugin-bundles/exports/:export_id · POST .../cancel · GET .../download
+GET /api/v1/admin/plugin-deployments/updates/status · POST .../updates/check
+PUT /api/v1/admin/plugin-deployments/updates/:installation_id/policy · POST .../:installation_id/apply
 ```
 
-- **注册约束**：`gpu_resource_id` 与 `vram_budget_mb` 成对填写或同为 `null`；URL 在未退役实例内全局唯一（迁移 `bo0555` 将唯一约束改为排除 `retired` 插件的部分唯一索引），拒绝 `localhost` / `127.0.0.1` / `0.0.0.0` / `::1`（返 `422`）；`/probe` 拒内嵌凭据/query/fragment/控制字符。认证方式用 `auth_method`（`none`/`token`/托管）+ `auth_token`。
+- **地址直连与安全档位（`lan` / `strict`）**：`POST /connect/inspect` 与 `POST /connect` 支持仅填 `IP:端口` 自动探测 `/health` 与 `/setup` 能力，并按需携带服务 Bearer 令牌完成登记与项目服务池绑定（已登记未绑定支持中断续办，试跑直达 `/projects/:id/preannotate`）；插件自身返回 `401/403` 时返回可识别的服务认证错误并**保留平台登录会话**、不降级为匿名调用。`POST /registry/:id/disconnect` 无侵入解除平台连接且不停止外部进程。新装自托管可由初始化器启用 `PLUGIN_SECURITY_PROFILE=lan` 与 `PLUGIN_LAN_POLICY_ENABLED` 允许超管直连私网/本机 HTTP 推理服务（升级默认保留原有严格策略，`strict` 保留白名单、固定制品与审批）；预检与实际请求均校验解析结果并固定连接目标，阻断元数据地址、链路本地地址、危险 IPv6 映射与重定向绕过。
+- **注册约束**：`gpu_resource_id` 与 `vram_budget_mb` 成对填写或同为 `null`；URL 在未退役实例内全局唯一（已退役插件记录不占唯一约束），`/probe` 拒内嵌凭据/query/fragment/控制字符。认证方式用 `auth_method`（`none`/`token`/托管）+ `auth_token`。
 - **编辑与删除保护**：仅改 `auth_method`/`auth_token` 可直接保存（递增内部认证修订并清空健康缓存）；修改 URL/GPU/驱逐优先级/`extra_params` 对已有运行时 epoch 的 GPU 实例须先完成 retirement（混合修改返 `409 gpu_backend_retirement_required`）。删除与移除成员要求 `ML_BACKEND_ROUTER_MODE=enforce`、`draining` 且新鲜路由账本 `inflight=0`（否则 `409`/`503`；写锁内重验拓扑，冲突返 `409 ml_backend_topology_changed` / `project_busy`）。
-- **独立插件安装与受控宿主机部署器**：API 不访问 Docker socket，超管可通过插件市场（经 `scripts/ops/plugin-deployer-runner.py` 本地队列或 `--transport http` 多节点远程执行器，支持 `resolve-image`、`nodes/{deployment}/{check,onboard}`、`build_plugin_image` 及任务删除/清理）或 `yoao plugins` CLI 执行（见[插件安装与管理](/plugins/manage/)、[安装推理插件](/plugins/manage/inference-install#可安装推理插件)与[旧收据迁移](/plugins/manage/legacy-migration#历史清单与本地收据迁移)）。激活/注册受管插件自动启用对应单实例服务池，退役或撤销预留自动清理成员与空池（迁移 `bo0557`）。`project_admin` 可通过 `GET /api/v1/plugins/instances` 查看脱敏运行态并仅对超管已核验实例调用 `POST .../start`。`manifest.models[]` 与 `manifest.pools` 须与实际 `/setup`/健康及资格一致（ORT CUDA 额外核对每个真实 session 的 provider 链，拒整 session CPU 回退）。预训练变体组合在 HTTP 发送前复核审批；`disable` 不等于 `safe_to_stop`，须完成 `quiesce`（绑定容器 ID 证明）后才可停容器或 `retire`；`cancel-prepared` 仅取消无启动/发布引用的预留。
+- **本机 / SSH / `uv_venv` 部署、离线交付与样本门禁更新**：API 永不挂载 Docker Socket，部署器凭据 `PLUGIN_DEPLOYER_RUNNER_TOKEN_FILE` 仅授权给 API 与非 root `plugin-deployer` Runner（普通 Celery Worker 不可读取）。除容器外支持无 Docker 的受管 `uv_venv` 模式，持久化类型化 OS 进程身份（`pid`/`pgid`/`start_ticks`/`host_boot_id`/`launch_generation`/`lockfile_sha256`），依赖锁不变时跳过重建并拒绝旧代回执。按需 SSH 部署先经 `/ssh/fingerprint` 核验主机指纹并用内存单次 TTL 凭据安装（缓存命中或远端直拉零字节推送，否则流式 `docker save | docker load`，安装完立断 SSH，后续查看日志/重启/更新/卸载按需重新授权）。无 SSH 目标可通过 `POST /api/v1/admin/plugin-bundles/manual-plan` 与 `/api/v1/admin/plugin-bundles/exports`（含 `/:export_id`、`/:export_id/cancel`、`/:export_id/download`）由 Runner 流式组装含 `SHA256SUMS` 与启动脚本的容器/`uv_venv` 离线包（不含平台凭据，受限许可权重禁止标为完整包）。更新统一经 `/api/v1/admin/plugin-deployments/updates/{status,check,:installation_id/policy,:installation_id/apply}` 执行（策略：`notify_only` / `auto_compatible_idle` / `follow_dev` / `pinned` / `external_manual`），新制品经独立探活与固定样本真实推理后才单次切流，失败自动回滚并复测，复测失败停流并标记 `rollback_failed_halted`。详见[插件安装与管理](/plugins/manage/)与[安装推理插件](/plugins/manage/inference-install#可安装推理插件)。
+- **远端推理受限 SSH 数据通道**：当远端推理节点无法直连平台对象存储回程时，平台分开核验「平台 → 模型」与「模型 → 输入」两条路径，仅在出站 SSH 可达时按需建立绑定项目、作业、对象版本、内容摘要与有效期的受限输入转发通道（不转发完整 API、对象存储、数据库或宿主目录），禁止把 `127.0.0.1`、容器域名或本地路径直接交给远端。
+
+### 实例排空、GPU 核验与权重授权
+
+正常排空只需向 `quiesce` 提交 `expected_revision`。本机 CPU 模式的独立 uv 进程异常退出时，只有所属部署节点能附带 `process_exit`，包含运行中的 `job_id`、`runner_id`、机器的 `host_boot_id` 和完整的 `launch` 进程收据。平台核对作业目标和代次，仍检查追踪任务和服务池排空。管理员不能代报进程退出。
+
+CUDA 独立 uv 进程激活时，平台读取已认证的 `/setup` 中的 `uv_gpu_qualification`，并与健康检查、启动收据对照。报告须匹配安装、注册、PID、启动标识、设备、驱动和依赖及权重清单摘要。`cycles` 的两组值分别为分配前、分配后、卸载后的显存字节数。容器资格报告不能代替该检查。
+
+声明 `manifest.weight_plan` 的 uv 实例通过部署作业管理权重。先读取实例 `assets`，再向 `POST /api/v1/admin/plugin-deployments/jobs` 提交 `prepare_inference_weights`（`manage_inference`）或 `manage_inference_ssh`（`manage_ssh.operation=prepare_weights`，`runtime_mode=uv_venv`，附一次性 SSH 凭据）。指定安装 ID 和当前修订号，在对应载荷的 `weights` 中传入 `expected_asset_revision`、`descriptor_sha256`、完整的 `approved` 模型规格列表及 `accepted_licenses`。两份列表均为空表示撤销。只有部署节点能凭运行中的作业 ID 回写核验结果。不要向 `PUT .../assets` 直接提交清单或库存来授权。
+
+### 远端数据通道
+
+两种 `authorize` 均提交 `remote_bind_port`（1024 至 65535）、`ttl_seconds`（60 至 86400，默认 3600）及一次性认证信息。`auth_method=password` 只传 `ssh_password`；`auth_method=private_key` 传 `ssh_private_key` 和可选的 `ssh_passphrase`。不要把认证字段写入日志或重试草稿。推理使用安装所属的部署节点；训练有多个可选 Runner 时须传 `deployment`。节点须在线、支持 `supports_data_channels` 且无需核查。
+
+授权响应不保证已连通。重新读取推理实例的 `channel_state` 或训练节点的 `channel.state`；仅 `connected` 表示本次授权通过探测。推理的 `connection_state` 表示当前输入路径，`bidirectional` 表示已选直连存储，不是 SSH 授权结果。分别检查 `reachability.platform_to_model_ok` 和 `reachability.model_to_input_ok`。断开、过期或更换授权后，不要复用先前的地址。状态回报只接受持部署器令牌且匹配本次作业、目标、Runner 和代次的请求。
+
+### 上游更新与 SSH 恢复
+
+执行 `updates/check` 后，向当前安装的 `updates/:installation_id/apply` 提交确认项即可，无需重填制品。`candidate_image` 必须与检查结果的固定摘要一致。`candidate_package_url` 和 `candidate_package_sha256` 只能复述已验证的目录值，不能代替目录证明；不匹配返回 `422`。检查失败时先查看 `last_check_error`，不要复用上次成功的候选。
+
+`manage_inference_ssh` 仅在 `manage_ssh.operation` 为 `recover` 时接受 `reconcile_job_id`。使用该实例在部署节点 `ssh_targets` 中的 `pending_start_job_id`，核对安装 ID、修订、主机指纹和运行模式。`logs` 与 `reauth_preflight` 只读；`stop` 和 `uninstall` 不会启用实例。以上四种操作都不要传 `reconcile_job_id`。
+
+`updates/status` 返回已确认的替换关系。若 `superseded_by_installation_id` 非空，沿该字段找到当前安装，再用当前安装 ID 检查、保存策略或更新。旧记录仅供定位，不能提交更新。若新安装还不可见，先刷新实例列表，不要回退到旧 ID。
+
+`active_job` 表示真实作业，`last_checked_at` 表示最近一次上游检查，`last_result` 表示最近一次执行结果或顺延。调度器发现实例忙碌时不会创建作业。此时 `last_result.status` 为 `deferred_busy`，`job_id` 以 `sched-defer-` 开头，不能用它查询部署队列。读取状态不会重新解析已检查的镜像标签。
 
 ## 项目启用与服务池绑定
 
@@ -44,11 +81,14 @@ PATCH   /api/v1/projects/:id   # { "ml_backend_id": ..., "ai_enabled": true }
 ```http
 GET/POST /api/v1/admin/ml-integrations/service-pools · GET/PATCH/DELETE .../service-pools/:pool_id
 PUT/DELETE .../service-pools/:pool_id/members/:registry_id · POST .../{drain,resume}
-GET /api/v1/admin/ml-integrations/{topology,primary-pool-project-counts,runtime-snapshot}
+GET /api/v1/admin/ml-integrations/{topology,primary-pool-project-counts,runtime-snapshot,inference-readiness}
+POST /api/v1/admin/ml-integrations/gpu-arbiter/resources/reset-ledger
 ```
 
-- 池/成员变更与 `runtime-snapshot` 仅超管；成员 `PUT` 对已有成员仅改权重保留 `traffic_state`，跨池或能力指纹不符返 `409`；空池才可删。
+- 池/成员变更、`runtime-snapshot`、`inference-readiness` 与 `reset-ledger` 仅超管；成员 `PUT` 对已有成员仅改权重保留 `traffic_state`，跨池或能力指纹不符返 `409`；空池才可删。
 - `topology` 在服务端为项目管理员裁剪权重、接流与 GPU 标识；`primary-pool-project-counts` 按 Workspace 主池字段聚合（API Key 需 `*`，读失败返 `503` 非 `0`）。
+- `GET /inference-readiness` 返回所有活跃推理实例的 5 项中文就绪检查清单（`container_health` 容器与端点连通性、`asset_approval` 权重资产审批、`gpu_admission` 显存自动调度与准入、`service_pool` 服务池路由状态、`storage_inputs` 临时推理存储桶版本控制）及修复动作提示。
+- `POST /gpu-arbiter/resources/reset-ledger` 接收 `{ "gpu_resource_id": "..." }`，清理该已配置 GPU 在 Redis 中的旧账本键并触发 `repair_gpu_arbiter_resources` 收敛，同时写入 `gpu_arbiter.ledger_reset` 审计记录（未配置资源返 `404`）。
 
 ## 能力目录（capabilities） {#能力目录-capabilities}
 
@@ -80,6 +120,10 @@ GET  /api/v1/projects/:id/ml-backends/:bid/setup
 
 - **托管图片**（`predict-test` & `interactive-annotating`）：核验登记原件（TaskOriginal / DatasetItem / primary），以版本固定独占临时副本投递；setup 后与返回前重检原凭据、权限、版本与维护状态（`mask_prompt_source` 需 `annotations:read`）。原生 receipt 与加密 `mask_input_next` 绑 `original_input` 身份。详见[托管图片固定输入](./predictions#托管图片的固定输入)。
 - **托管视频预测测试**（`predict-test?task_id=...`）：完整核验并探测视频（≤ 5 GiB、100 万帧、响应 ≤ 64 MiB），不建后台作业，只读项目管理权限；部署要求见[整视频输入](../../ops/deploy/storage-recovery.md#整视频预标输入的部署与恢复)。
+- **`predict-test` 可选临时配置请求体与归一化响应**：`POST /api/v1/projects/:id/ml-backends/:bid/predict-test?task_id=...` 支持省略请求体（保持与旧客户端及 CLI 完全兼容），也支持传入可选 JSON 请求体用于前端未保存参数的实时试跑（零数据库标注/预测写入）：
+  - 可选请求字段：`model_id`、`task`、`task_type`、`model_variants`、`params`、`prompt`、`prompt_type`、`output_mode`、`class_filter`、`box_threshold`、`text_threshold`、`frame_index`。
+  - 单帧视频预览与校验：视频任务传入非负整数 `frame_index` 时抽取单帧上传临时输入执行同步推理（派生帧尚未就绪返 `409 video_frame_preparing`）；向图片任务传 `frame_index` 或向不支持单次试跑的受控模型（`is_controlled(model_id)`）提交配置均显式返回 `422`。
+  - 增量响应字段：在保留 `results[].result` 原始输出的同时，补充经 `to_internal_shape` 归一化的 `normalized_items`（可直接供前端叠加框、多边形、关键点与掩码）以及 `wall_time_ms`、`inference_time_ms`、`model_version`、`cache_hit`、`frame_index`。
 
 ### 原地引用图片的同步预测
 

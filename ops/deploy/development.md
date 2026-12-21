@@ -2,7 +2,7 @@
 audience: [dev, ops]
 type: how-to
 status: stable
-last_reviewed: 2026-10-20
+last_reviewed: 2026-12-17
 ---
 
 # 开发部署（本地）
@@ -152,7 +152,7 @@ API 默认内嵌 Identity 签发与查询。若需结合 Mailpit 测试真实发
 
 ```bash
 docker compose --env-file .env --env-file "$IDENTITY_OWNER_ENV" \
-  -f docker-compose.yml -f docker-compose.identity.yml up -d --build --wait identity-mail-v2
+  -f docker-compose.yml -f infra/compose/docker-compose.identity.yml up -d --build --wait identity-mail-v2
 ```
 
 邮件进程使用 API 镜像单独启动。默认连接 Compose 的 `default` 网络，使用 LAN 共享网络时设 `IDENTITY_MAIL_NETWORK=shared`。打开 Mailpit 后，从管理界面发送 SMTP 测试邮件即可核对投递。

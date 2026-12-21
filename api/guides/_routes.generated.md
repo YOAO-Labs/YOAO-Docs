@@ -51,12 +51,29 @@
 | POST | `/jobs` |
 | GET | `/jobs/{job_id}` |
 
+## `admin_inference_data_channels.py`
+
+| Method | Path |
+|---|---|
+| GET | `/` |
+| GET | `/{registry_id}` |
+| POST | `/{registry_id}/probe` |
+| PUT | `/{registry_id}/storage-host` |
+| POST | `/{registry_id}/authorize` |
+| POST | `/{registry_id}/disconnect` |
+| POST | `/{registry_id}/batch-route` |
+| POST | `/{registry_id}/batch-grant` |
+| GET | `/inputs/{grant_token}` |
+
 ## `admin_ml_integrations.py`
 
 | Method | Path |
 |---|---|
 | GET | `/overview` |
 | POST | `/probe` |
+| POST | `/connect/inspect` |
+| POST | `/connect` |
+| POST | `/registry/{registry_id}/disconnect` |
 | GET | `/runtime-hints` |
 | GET | `/managed-auth` |
 | POST | `/managed-auth/initialize` |
@@ -83,6 +100,24 @@
 | GET | `/topology` |
 | GET | `/primary-pool-project-counts` |
 | GET | `/runtime-snapshot` |
+| GET | `/inference-readiness` |
+| POST | `/gpu-arbiter/resources/reset-ledger` |
+
+## `admin_plugin_bundles.py`
+
+| Method | Path |
+|---|---|
+| POST | `/manual-plan` |
+| POST | `/exports` |
+| GET | `/exports/{export_id}` |
+| POST | `/exports/{export_id}/cancel` |
+| DELETE | `/exports/{export_id}` |
+| GET | `/exports/{export_id}/download` |
+| POST | `/runners/claim` |
+| GET | `/runners/exports/{export_id}/cancel-state` |
+| POST | `/runners/exports/{export_id}/progress` |
+| PUT | `/runners/exports/{export_id}/upload` |
+| POST | `/runners/exports/{export_id}/fail` |
 
 ## `admin_plugin_deployments.py`
 
@@ -90,11 +125,28 @@
 |---|---|
 | GET | `/status` |
 | POST | `/resolve-image` |
+| POST | `/resolve-target` |
 | POST | `/nodes/{deployment}/check` |
 | POST | `/nodes/{deployment}/onboard` |
 | POST | `/runners/heartbeat` |
 | POST | `/runners/claim` |
 | POST | `/runners/jobs/{job_id}/progress` |
+| GET | `/runners/pending-inspection` |
+| POST | `/runners/jobs/{job_id}/reconcile` |
+| GET | `/runners/installations/{installation_id}/in-flight` |
+| POST | `/runners/installations/{installation_id}/fixed-sample-smoke` |
+| GET | `/runners/installations/cutover-status` |
+| POST | `/runners/installations/cutover-abandon` |
+| POST | `/runners/installations/cutover` |
+| GET | `/runners/installations/{installation_id}/retirement-check` |
+| GET | `/updates/status` |
+| POST | `/updates/scheduled` |
+| POST | `/updates/check` |
+| PUT | `/updates/{installation_id}/policy` |
+| POST | `/updates/{installation_id}/apply` |
+| POST | `/ssh/fingerprint` |
+| POST | `/runners/channel-state` |
+| POST | `/runners/ephemeral-credentials/{credential_id}/consume` |
 | POST | `/jobs` |
 | GET | `/jobs/{job_id}` |
 | POST | `/jobs/{job_id}/acknowledge` |
@@ -137,7 +189,12 @@
 | Method | Path |
 |---|---|
 | GET | `/admin/trainer-plugins` |
+| GET | `/admin/trainer-plugins/trials` |
+| POST | `/admin/trainer-plugins/trials` |
+| GET | `/admin/trainer-plugins/trials/{trial_id}` |
+| POST | `/admin/trainer-plugins/trials/{trial_id}/cancel` |
 | GET | `/admin/trainer-plugins/{plugin_id}` |
+| POST | `/admin/trainer-plugins/{plugin_id}/trials` |
 | POST | `/admin/trainer-plugins` |
 | POST | `/admin/trainer-plugins/{plugin_id}/qualify` |
 | POST | `/admin/trainer-plugins/{plugin_id}/enable` |
@@ -437,9 +494,11 @@
 | GET | `/{dataset_id}/training-versions` |
 | POST | `/{dataset_id}/import-from-connection` |
 | POST | `/{dataset_id}/items/upload-init` |
+| POST | `/{dataset_id}/items/upload-parts/{item_id}` |
 | POST | `/{dataset_id}/items/upload-complete/{item_id}` |
 | POST | `/{dataset_id}/items/upload-zip` |
 | POST | `/{dataset_id}/items/scan` |
+| GET | `/{dataset_id}/backfill-media/{job_id}` |
 | POST | `/{dataset_id}/backfill-dimensions` |
 | POST | `/{dataset_id}/backfill-media` |
 | POST | `/{dataset_id}/scenes/backfill` |
@@ -534,7 +593,7 @@
 
 | Method | Path |
 |---|---|
-| GET | `/projects/{project_id}/mask-formats` |
+| GET | `/projects/{project_id}/formats` |
 | POST | `/projects/{project_id}/mask-formats/exports:preflight` |
 | POST | `/projects/{project_id}/mask-formats/imports:upload-init` |
 | POST | `/projects/{project_id}/mask-formats/imports:preflight` |
@@ -1346,4 +1405,4 @@
 
 ---
 
-_共 115 模块 / 809 路由_
+_共 118 模块 / 858 路由_

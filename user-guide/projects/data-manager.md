@@ -2,12 +2,12 @@
 audience: [project_admin, reviewer]
 type: how-to
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-17
 ---
 
 # Data Manager
 
-Data Manager（`/projects/<project_id>/data-manager`）分为 **概览 / 数据 / 成员** 三区，严格遵循项目与批次可见范围（**成员**区仅项目负责人与超管可见）。
+Data Manager 拆分为三个独立子路由：概览（`/projects/<project_id>/data-manager/overview`）、数据（`/projects/<project_id>/data-manager/data`）与成员（`/projects/<project_id>/data-manager/members`，仅项目负责人与超管可见），旧查询参数链接自动重定向。各视图均严格遵循项目与批次可见范围。
 
 ## 三种查看粒度
 
@@ -45,8 +45,8 @@ Data Manager（`/projects/<project_id>/data-manager`）分为 **概览 / 数据 
 对象与轨迹视图只读；任务视图仅对**显式勾选的任务**操作（跨页保留最多 **200 题**，不支持「全部匹配结果」，切筛选清空勾选，排序保留勾选；不提供批量审核、批量删或清预测）：
 
 - **分派**：可单独指定标注员（待审任务还可指审核员）或「恢复批次默认」。显式指定的任务负责人**不再跟随后续批次改派**，选「恢复批次默认」后才重新跟随。确认前须预览并在锁内重校验，锁定/归档/编辑繁忙任务跳过不强改。
-- **导出**：异步打包所选任务（≤ 200 题）；局部任务**不支持** VOC、KITTI、nuScenes、Multi-camera COCO 和 Point Mask，请用项目/批次导出。提交报错不一定未登记，重提前先看后台任务防重复。
-- **运行预标**：仅接受待标注、在活动批次（或未分批）且无编辑锁的任务；失败后可沿原勾选与参数直接重跑。
+- **导出**：异步打包所选任务（≤ 200 题）；局部任务**不支持** VOC、KITTI、nuScenes、Multi-camera COCO 和 Point Mask，请用项目/批次导出。提交报错不一定未登记，重提前先在通知中心核对是否已排队防重复。
+- **运行预标**：仅接受待标注、在活动批次（或未分批）且无编辑锁的任务；失败后可沿原勾选与参数直接重跑。分派、导出与预标弹窗均使用固定底部操作栏，并在参数较长时以双列紧凑表单与横向模型档位卡片呈现，减少矮屏纵向滚动。
 
 ## 成员绩效（仅负责人 / 超管）
 

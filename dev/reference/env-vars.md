@@ -3,7 +3,7 @@ title: 环境变量参考
 audience: [dev, ops]
 type: reference
 status: stable
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-21
 ---
 
 # 环境变量参考
@@ -88,17 +88,19 @@ last_reviewed: 2026-12-15
 |---|---|---|
 | `TRAINING_ENABLED` | `false` | default worker 同步以下开关、凭据、资源与目录；更改后需重新创建该服务。 |
 | `TRAINING_EXECUTOR_TOKEN` | `—` | — |
+| `TRAINING_LEASE_SIGNING_KEY` | `—` | 服务端独立租约校验密钥（与节点认证凭据分离；支持 version:key 逗号轮换，旧版本仅验证在途任务）。 |
+| `TRAINING_LEASE_SIGNING_KEY_FILE` | `—` | — |
+| `TRAINING_PREVIEW_LEASE_SIGNING_KEY` | `—` | — |
+| `TRAINING_PREVIEW_LEASE_SIGNING_KEY_FILE` | `—` | — |
 | `TRAINING_NODE_ID` | `local` | — |
 | `TRAINING_GPU_UUID` | `—` | — |
 | `TRAINING_GPU_UUIDS` | `—` | — |
 | `TRAINING_CPU_SLOTS` | `0` | — |
 | `TRAINING_HEARTBEAT_TIMEOUT_SECONDS` | `60` | Trainer plugins are registered, qualified, and enabled through the platform admin API (yoao_learning_v1.trainer_plugins) rather than a static catalog JSON env var. |
-| `TRAINING_IMAGE` | `—` | 仅供 docker-compose.training.yml：先准备已发布镜像，Compose 不构建镜像。 TRAINING_IMAGE 为仓库名（可带标签），不得包含 @digest；凭据文件不进入镜像。 TRAINING_IMAGE_DIGEST 必须为 registry manifest digest（RepoDigests），不能用镜像 .Id。 Compose 用同一 repository@sha256 引用选择镜像并生成 TRAINING_IMAGE_REFERENCE。 |
-| `TRAINING_IMAGE_DIGEST` | `—` | — |
-| `TRAINING_API_URL` | `http://host.docker.internal:8000/api/v1/internal/training` | — |
-| `TRAINING_EXECUTOR_TOKEN_PATH` | `—` | — |
+| `TRAINING_API_URL` | `http://127.0.0.1:8000/api/v1/internal/training` | 宿主训练由已打包的 python -m training_executor.worker 按槽直接运行（不再分发训练桥接容器与 TRAINING_IMAGE* 必填项）。 |
+| `TRAINING_EXECUTOR_TOKEN_FILE` | `—` | — |
 | `TRAINING_MODELS_PATH` | `./training/models` | Executor /models and YOLO Backend /model-assets share this read-only host directory only on the same host. On different hosts, prepare separate local directories from the same authoritative bucket. |
-| `TRAINING_SUPERVISOR_MODE` | `—` | — |
+| `TRAINING_ENABLE_EMBEDDED_PREVIEW` | `1` | 多槽同机部署时仅在明确指定的单个槽设为 1，其余槽设为 0，避免重复内嵌 CPU 预览线程。 |
 | `TRAINING_DEVICE_KIND` | `gpu` | — |
 | `TRAINING_CPU_SLOT` | `0` | — |
 | `TRAINING_CONTAINER_RUNTIME` | `docker` | — |
@@ -211,7 +213,18 @@ last_reviewed: 2026-12-15
 | `ML_MANAGED_BACKEND_URLS` | `—` | Credential trust map, not discovery. SAM requires an explicit mapping; unrelated defaults remain. |
 | `ML_MANAGED_BACKEND_URLS` | `{"gsam2":"http://172.17.0.1:8001","sam3":"http://172.17.0.1:8002","yolo":"http://172.17.0.1:8003","onnxtools":"http://172.17.0.1:8004","rapidocr":"http://172.17.0.1:8005"}` | — |
 | `ML_BACKEND_OPERATIONS_DIR` | `./data/backend-manager` | Restricted local operation queue; the separate host runner owns Docker access. |
+| `YOAO_RUNTIME_CONFIG` | `—` | Shared host runtime startup config JSON consumed by yoao-host.py, yoao-init.py, runtime_manifest, and local plugin-deployer-runner.py. |
 | `PLUGIN_DEPLOY_OPERATIONS_DIR` | `./data/plugin-deployer` | Restricted plugin deployment queue shared by API and host-side plugin-deployer-runner.py. |
+| `PLUGIN_SCHEDULE_CAPABILITY_DIR` | `—` | Compose and yoao-host set these per process. The API owns both directories. Mount only the matching directory read-only in each consumer, neither in Beat. |
+| `PLUGIN_CHANNEL_CAPABILITY_DIR` | `—` | — |
+| `PLUGIN_CONTROL_API_URL` | `—` | Consumers only: internal API origin, without /api/v1. Leave empty on the API. |
+| `PLUGIN_DEPLOYER_RUNNER_TOKEN` | `—` | Scoped bearer token shared exclusively by API and the authorized local plugin deployer. |
+| `PLUGIN_DEPLOYER_RUNNER_TOKEN_FILE` | `—` | — |
+| `PLUGIN_DEPLOYER_DEPLOYMENT_NAME` | `local` | — |
+| `PLUGIN_DEPLOYER_DOCKER_NETWORK` | `yoao-plugins` | — |
+| `PLUGIN_DEPLOYER_ALLOWED_IMAGE_HOSTS` | `ghcr.io,docker.io` | — |
+| `PLUGIN_DEPLOYER_ALLOWED_PORTS` | `18100-18120` | — |
+| `PLUGIN_DEPLOYER_ENDPOINT_HOST` | `127.0.0.1` | — |
 | `YOLO_BUILD_TIMEOUT` | `30` | — |
 | `YOLO_IDLE_UNLOAD_SECONDS` | `600` | — |
 | `YOLO_IDLE_CHECK_INTERVAL` | `60` | — |
@@ -267,8 +280,8 @@ last_reviewed: 2026-12-15
 | `MEDIA_PROBE_TOKEN_FILE` | `—` | 独立媒体执行进程可用 secret 文件替代 MEDIA_PROBE_TOKEN；二者不要同时传入。 主 API 网关仍使用上面的实际 token 值；Compose 文件路径需由自有 override 挂载。 |
 | `MEDIA_PROBE_TIMEOUT_SECONDS` | `90` | HTTP 各 I/O 阶段超时秒数，包含上传／等待／读取；ffprobe 自身仍有独立的 30 秒上限。 |
 | `MEDIA_PROBE_MAX_FILE_BYTES` | `1073741824` | 独立探测服务单次文件输入上限（字节），仅由 apps/media-probe 读取。 |
-| `MEDIA_PROBE_HOST_PORT` | `8092` | docker-compose.modules.yml 的宿主回环端口，仅供显式本地独立部署。 |
-| `ASSET_CLEANUP_DATABASE_URL` | `—` | docker-compose.assets-cleanup.yml 启动独立清理进程，与 Assets Source 共用 ASSETS_SOURCE_NETWORK。 宿主进程可直接设置 ASSET_CLEANUP_DATABASE_URL / S3_ACCESS_KEY / S3_SECRET_KEY； 每项与对应 *_FILE 二选一。Compose 的 *_FILE 是宿主 secret 文件路径。 |
+| `MEDIA_PROBE_HOST_PORT` | `8092` | infra/compose/docker-compose.modules.yml 的宿主回环端口，仅供显式本地独立部署。 |
+| `ASSET_CLEANUP_DATABASE_URL` | `—` | infra/compose/docker-compose.assets-cleanup.yml 启动独立清理进程，与 Assets Source 共用 ASSETS_SOURCE_NETWORK。 宿主进程可直接设置 ASSET_CLEANUP_DATABASE_URL / S3_ACCESS_KEY / S3_SECRET_KEY； 每项与对应 *_FILE 二选一。Compose 的 *_FILE 是宿主 secret 文件路径。 |
 | `ASSET_CLEANUP_S3_ACCESS_KEY` | `—` | — |
 | `ASSET_CLEANUP_S3_SECRET_KEY` | `—` | — |
 | `ASSET_CLEANUP_DATABASE_URL_FILE` | `—` | — |
@@ -330,7 +343,9 @@ last_reviewed: 2026-12-15
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `CONNECTOR_HOST_ALLOWLIST` | `—` | 普通 API／Worker 不配置此密钥；启用自定义目标时，通过下方 Source 专用文件提供。 新部署生成: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())" 存储连接器主机白名单部署默认值（CIDR/IP/域名，CSV 或 JSON 数组）。 超管通过 /storage-connections/allowlist 写入 DB 后会覆盖该默认值。 本地连接宿主机 SFTP 示例: CONNECTOR_HOST_ALLOWLIST=172.17.0.1/32,172.26.1.17/32 |
+| `CONNECTOR_ENCRYPTION_KEY` | `—` | 普通 API／Worker 不配置此密钥；启用自定义目标时，通过下方 Source 专用文件提供。 统一初始化与检查：python3 scripts/ops/yoao-init.py init / check；支持逗号分隔多密钥轮换（主密钥在前）。 |
+| `CONNECTOR_ENCRYPTION_KEY_FILE` | `—` | — |
+| `CONNECTOR_HOST_ALLOWLIST` | `—` | 存储连接器主机白名单部署默认值（CIDR/IP/域名，CSV 或 JSON 数组）。 超管通过 /storage-connections/allowlist 写入 DB 后会覆盖该默认值。 本地连接宿主机 SFTP 示例: CONNECTOR_HOST_ALLOWLIST=172.17.0.1/32,172.26.1.17/32 |
 | `CONNECTOR_DEPLOYMENT_SFTP_HOST` | `—` | 可选：超级管理员「添加部署主机」快捷项预填的 SFTP hostname/IP；留空不展示。 只配置地址，不包含凭据、路径或白名单规则。目标仍须显式加入 CONNECTOR_HOST_ALLOWLIST。 |
 | `STORAGE_FILESYSTEM_ROOTS` | `{}` | 部署允许的只读根；位置和子目录通过存储位置 API 动态登记。 API 与指定 worker 各自配置实际可见路径，默认空映射拒绝所有根。 示例：STORAGE_FILESYSTEM_ROOTS={"ceph":"/mnt/cephfs","local":"/mnt/storage"} |
 | `STORAGE_SFTP_ROOTS` | `{}` | 已验收只读 chroot 的 SFTP 账号资格；整个账号命名空间必须属于该位置，连接 base_path 必须为 /。 JSON 根句柄 → {host, port, username, host_key}；host_key 为完整 SSH 公钥（类型与 base64）。默认不开放。 自定义根由独立 Source 复核；变更前先禁用相关位置，不能用配置变更撤销已取得的访问。 |
@@ -501,8 +516,8 @@ last_reviewed: 2026-12-15
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `DATA_ROOT` | `/srv/annotation-data` | 默认 docker compose 用 Docker 托管的命名卷 (落在 /var/lib/docker/volumes)。 想把所有命名卷 (pgdata/minio/模型权重/监控) 集中到宿主机统一目录便于 备份/迁移/指定磁盘, 叠加 docker-compose.hostvols.yml 并设 DATA_ROOT: export DATA_ROOT=/srv/annotation-data   # 绝对路径, 子目录须先 mkdir docker compose -f docker-compose.yml -f docker-compose.hostvols.yml up -d 想固化成默认 (免每次敲 -f), 取消下面两行注释: |
-| `COMPOSE_FILE` | `docker-compose.yml:docker-compose.hostvols.yml` | — |
+| `DATA_ROOT` | `/srv/annotation-data` | 默认 docker compose 用 Docker 托管的命名卷 (落在 /var/lib/docker/volumes)。 想把所有命名卷 (pgdata/minio/模型权重/监控) 集中到宿主机统一目录便于 备份/迁移/指定磁盘, 叠加 infra/compose/docker-compose.hostvols.yml 并设 DATA_ROOT: export DATA_ROOT=/srv/annotation-data   # 绝对路径, 子目录须先 mkdir docker compose -f docker-compose.yml -f infra/compose/docker-compose.hostvols.yml up -d 想固化成默认 (免每次敲 -f), 取消下面两行注释: |
+| `COMPOSE_FILE` | `docker-compose.yml:infra/compose/docker-compose.hostvols.yml` | — |
 
 ## 工作树运行时内部标识
 
@@ -511,7 +526,7 @@ last_reviewed: 2026-12-15
 | `YOAO_WORKTREE_MODE` | `—` | 由 pnpm dev:worktree 向子进程注入 dev/test/e2e；不要手工配置。 pytest / Playwright 据此拒绝在 dev 模式运行破坏性测试；测试连接、队列和存储也由入口覆盖。 |
 | `YOAO_WORKTREE_RESOURCE_ROOT` | `—` | 启动器注入当前 checkout 的规范绝对路径；夹具据此核对 manifest 和资源归属。不要手工配置。 |
 
-## Identity 签发由 API 内嵌提供，邮件由 docker-compose.identity.yml 独立投递
+## Identity 签发由 API 内嵌提供，邮件由 infra/compose/docker-compose.identity.yml 独立投递
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
@@ -585,7 +600,7 @@ last_reviewed: 2026-12-15
 | `IDENTITY_RUNTIME_LOGIN_FAILED_WINDOW_SECONDS` | `3600` | — |
 | `IDENTITY_RUNTIME_ALLOW_OPEN_REGISTRATION` | `false` | — |
 | `IDENTITY_RUNTIME_FRONTEND_BASE_URL` | `http://localhost:3000` | — |
-| `IDENTITY_MAIL_NETWORK` | `default` | docker-compose.identity.yml 启动 identity-mail-v2。两个 DSN 分别使用 MailV2 四函数和 Settings SMTP 三函数 LOGIN。 邮件进程与签发端使用相同的 Fernet key。Compose 网络默认为 default，局域网生产部署使用 shared。 |
+| `IDENTITY_MAIL_NETWORK` | `default` | infra/compose/docker-compose.identity.yml 启动 identity-mail-v2。两个 DSN 分别使用 MailV2 四函数和 Settings SMTP 三函数 LOGIN。 邮件进程与签发端使用相同的 Fernet key。Compose 网络默认为 default，局域网生产部署使用 shared。 |
 | `IDENTITY_RUNTIME_MAIL_V2_DATABASE_URL_FILE` | `—` | — |
 | `IDENTITY_RUNTIME_MAIL_SETTINGS_DATABASE_URL_FILE` | `—` | — |
 | `IDENTITY_RUNTIME_RECOVERY_MAIL_KEY_FILE` | `—` | — |
@@ -606,11 +621,11 @@ last_reviewed: 2026-12-15
 | `NOTIFICATION_PUBLISH_REDIS_URL_FILE` | `—` | — |
 | `NOTIFICATION_PUBLISH_DATABASE_URL` | `—` | 默认由 Beat 每 10 秒恢复耐久投递，是否启用独立 Identity 与之无关。 窄发布 DSN 可仅注入实际 relay worker；独立 publisher 必须使用该仅函数 LOGIN。 |
 | `NOTIFICATION_PUBLISH_DATABASE_URL_FILE` | `—` | — |
-| `NOTIFICATION_PUBLICATION_URL` | `—` | LAN 部署可叠加 docker-compose.notifications-publisher.yml。独立发布进程接管耐久投递，Beat 停止调度该任务。 API／producer 使用下列私网 origin 和 bearer，远程故障不回退到 Redis。 |
+| `NOTIFICATION_PUBLICATION_URL` | `—` | LAN 部署可叠加 infra/compose/docker-compose.notifications-publisher.yml。独立发布进程接管耐久投递，Beat 停止调度该任务。 API／producer 使用下列私网 origin 和 bearer，远程故障不回退到 Redis。 |
 | `NOTIFICATION_PUBLICATION_TOKEN` | `—` | — |
 | `NOTIFICATION_PUBLICATION_TOKEN_FILE` | `—` | — |
 | `NOTIFICATION_PUBLISH_API_TOKEN_FILE` | `—` | overlay 宿主 secret：同一个即时发布 bearer，挂载到 publisher 和所需调用进程。 |
-| `NOTIFICATION_CHANNEL_ENCRYPTION_KEY` | `—` | 外部通知通道插件：Bearer 令牌 Fernet 加密密钥（与 SECRET_KEY 独立；未配置时写路径失败关闭）。 |
+| `NOTIFICATION_CHANNEL_ENCRYPTION_KEY` | `—` | 外部通知通道插件：Bearer 令牌 Fernet 加密密钥（与 SECRET_KEY 独立；值／文件二选一；支持逗号分隔多密钥轮换）。 |
 | `NOTIFICATION_CHANNEL_ENCRYPTION_KEY_FILE` | `—` | — |
 | `NOTIFICATION_CHANNEL_HOST_ALLOWLIST` | `—` | 外部通知通道 SSRF 允许列表：私网主机的域名/IP/CIDR（留空仅允许公网 HTTPS）。 |
 | `NOTIFICATION_CHANNEL_ALLOW_INSECURE_HTTP_HOSTS` | `—` | 外部通知通道允许明文 http:// 的私网主机列表（仅限私网/容器网，留空强制 HTTPS）。 |
@@ -619,8 +634,12 @@ last_reviewed: 2026-12-15
 | `NOTIFICATION_CHANNEL_DELIVERY_DATABASE_URL_FILE` | `—` | — |
 | `NOTIFICATION_CHANNEL_VERIFY_RATE_LIMIT_PER_MINUTE` | `5` | 每用户每通道 verify-address 限流上限（次/分钟，1..60）与 Beat 扫描间隔（秒，2..300）。 |
 | `NOTIFICATION_CHANNEL_SWEEP_INTERVAL_SECONDS` | `10` | — |
-| `FORMAT_ADAPTER_ENCRYPTION_KEY` | `—` | 外部格式适配器插件：Bearer 令牌 Fernet 加密密钥（与 SECRET_KEY 独立；未配置时写路径失败关闭）。 |
+| `FORMAT_ADAPTER_ENCRYPTION_KEY` | `—` | 外部格式适配器插件：Bearer 令牌 Fernet 加密密钥（与 SECRET_KEY 独立；值／文件二选一；支持逗号分隔多密钥轮换）。 |
 | `FORMAT_ADAPTER_ENCRYPTION_KEY_FILE` | `—` | — |
+| `INFERENCE_PLUGIN_ENCRYPTION_KEY` | `—` | 推理插件凭据静态加密密钥（与 SECRET_KEY 独立；值／文件二选一；支持逗号分隔多密钥轮换；仅注入推理消费者）。 |
+| `INFERENCE_PLUGIN_ENCRYPTION_KEY_FILE` | `—` | — |
+| `PLUGIN_SECURITY_PROFILE` | `strict` | 部署级插件安全档位（strict | lan）；未配置一律 strict，未知值拒绝启动。 仅当 PLUGIN_SECURITY_PROFILE=lan 且 PLUGIN_LAN_POLICY_ENABLED=true 时生效局域网推理放宽策略 （超管连接私网/本机 HTTP 推理服务免配白名单；格式适配器、通知、个人 Webhook 与目录源不随之放宽）。 存量升级即使已写 PLUGIN_SECURITY_PROFILE=lan，未显式开启 PLUGIN_LAN_POLICY_ENABLED=true 仍按严格模式执行。 |
+| `PLUGIN_LAN_POLICY_ENABLED` | `false` | — |
 | `FORMAT_ADAPTER_HOST_ALLOWLIST` | `—` | 外部格式适配器 SSRF 允许列表：私网主机的域名/IP/CIDR（留空仅允许公网 HTTPS）。 |
 | `FORMAT_ADAPTER_ALLOW_INSECURE_HTTP_HOSTS` | `—` | 外部格式适配器允许明文 http:// 的私网主机列表（仅限私网/容器网，留空强制 HTTPS）。 |
 | `INFERENCE_PLUGIN_PRIVATE_HOST_ALLOWLIST` | `—` | 直连推理插件 SSRF 私网允许列表：私网主机的域名/IP/CIDR（留空拒绝私网地址）。 |
@@ -944,7 +963,7 @@ last_reviewed: 2026-12-15
 | `INFERENCE_GPU_ENDPOINT_GPU_CONTROL_DATABASE_URL` | `—` | — |
 | `INFERENCE_GPU_ENDPOINT_GPU_CONTROL_DATABASE_URL_FILE` | `—` | — |
 
-## Host files mounted only into docker-compose.inference.yml's owner container.
+## Host files mounted only into infra/compose/docker-compose.inference.yml's owner container.
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|

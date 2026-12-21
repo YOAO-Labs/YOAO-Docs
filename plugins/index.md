@@ -35,7 +35,7 @@ YOAO 将核心平台、官方插件实现与插件开发 SDK 拆分为三个独�
 | `inference`（推理服务） | `yoao-inference/v2` | `container` / `direct` HTTP 服务 | [安装推理插件](/plugins/manage/inference-install) · [Inference Protocol v2](/plugins/protocols/inference-v2) |
 | `trainer`（训练器） | `yoao-trainer/v1` | `training-supervisor` 拉起的断网非 root 容器或本地进程 | [注册训练器插件](/plugins/manage/trainer-install) · [Trainer Protocol v1](/plugins/protocols/trainer-v1) |
 | `notification_channel`（通知渠道） | `yoao-notification-channel/v1` | 受 Bearer 保护的独立 HTTP 服务（及平台内置 8 种个人免部署通道） | [飞书](/plugins/official/notification-channel/feishu-dm) · [钉钉](/plugins/official/notification-channel/dingtalk-dm) · [企业微信](/plugins/official/notification-channel/wecom-dm) · [协议规范](/plugins/protocols/notification-format-theme) |
-| `format_adapter`（格式适配） | `yoao-format-adapter/v1` | 受 Bearer 保护的解析与导出 HTTP 服务 | [LabelMe JSON 插件](/plugins/official/format-adapter/labelme-json) · [协议规范](/plugins/protocols/notification-format-theme) |
+| `format_adapter`（格式适配） | `yoao-format-adapter/v1` / `v2` | 受 Bearer 保护的解析与导出 HTTP 服务 | [LabelMe JSON 插件](/plugins/official/format-adapter/labelme-json) · [协议规范](/plugins/protocols/notification-format-theme) |
 | `theme`（声明式主题） | `yoao-theme/v1` | `--sc-*` 语义 CSS 变量包（静态 JSON） | [官方主题插件](/plugins/official/theme/) · [JS SDK](/plugins/sdk/javascript) · [协议规范](/plugins/protocols/notification-format-theme) |
 
 ## 从哪里开始

@@ -2,7 +2,7 @@
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-17
 ---
 
 # 素材来源与独立核验
@@ -28,7 +28,7 @@ last_reviewed: 2026-12-01
 Source 控制 LOGIN、保存 I/O LOGIN（见[保存 I/O 授权](/ops/deploy/docker-compose#source-registered-io)）与 Importer LOGIN 严格隔离，均无业务表/序列权限；媒体派发 outbox 仅由 API maintenance relay 消费。S3 身份限 `dataset-uploads/*`（Get/Put）、datasets 桶历史读与 `dataset-sources/*`（Put/Abort/`GetObjectVersion`），禁删对象；Native 金字塔签名另配独立只读 S3 身份。
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.assets-source.yml \
+docker compose -f docker-compose.yml -f infra/compose/docker-compose.assets-source.yml \
   up -d --build --wait assets-source
 ```
 
@@ -42,10 +42,10 @@ docker compose -f docker-compose.yml -f docker-compose.assets-source.yml \
 - **Source 所属核验**：Importer 调用内部 `POST /v1/import/verify` / `verify-status`（仅接收 `job_id/lease_token/entry_index/item_id/creation_id/operation_id/mode` 7 字段，不传 endpoint/key，不返回字节）。独立密钥 `ASSETS_SOURCE_IMPORT_VERIFY_TOKEN` / `ASSETS_IMPORT_VERIFY_TOKEN` **不得与 `ASSETS_SOURCE_TOKEN` 相同**；总超时 `ASSETS_SOURCE_IMPORT_VERIFY_TIMEOUT_SECONDS` 默认 120s、上限 600s。发布与重复跳过必须带匹配的 `verification_operation_id`（`0453_import_original_completion.schema.json`）；缺 `GetObjectVersion` 权限或准确版本即失败，不改读当前版本。
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.assets-source.yml \
-  -f docker-compose.assets-import.yml up -d --build --wait assets-import
-docker compose -f docker-compose.yml -f docker-compose.assets-source.yml \
-  -f docker-compose.assets-import.yml exec assets-import \
+docker compose -f docker-compose.yml -f infra/compose/docker-compose.assets-source.yml \
+  -f infra/compose/docker-compose.assets-import.yml up -d --build --wait assets-import
+docker compose -f docker-compose.yml -f infra/compose/docker-compose.assets-source.yml \
+  -f infra/compose/docker-compose.assets-import.yml exec assets-import \
   python -m yoao_storage_gateway_import --healthcheck
 ```
 

@@ -264,6 +264,18 @@ names:
 
 > 只选 COCO 或只选原生 JSON 时，标注写入包根的 `annotations.json`；为兼容原有布局，包根仍附带 `data.yaml`。
 
+## 格式插件导出
+
+超级管理员启用支持导出的[格式适配器插件](/plugins/protocols/notification-format-theme#格式适配器协议)（例如 [LabelMe JSON](/plugins/official/format-adapter/labelme-json)）后，图片项目的导出弹窗会在内置格式下方列出该插件，可与内置格式一起多选。
+
+- 插件文件按常规布局写入：单目标放在包根，多目标放在 `<format_id>/`。
+- 插件收到的图片路径与 COCO `file_name` 相同，默认图片仍由 `fetch_images.py` 按 `images_manifest.json` 回源；采用 `yoao-format-adapter/v2` 的插件还可在导出响应中声明 `media_layout`（例如官方 LabelMe JSON 勾选 `include_images`），由平台宿主核验配额与路径后将原图直接嵌入 ZIP（嵌入数量记录在 `data_contract.json` 的 `format_adapters.<format_id>.embedded_media_files`）。
+- 导出作业创建时记录插件版本。作业执行前插件被停用、退役或升级时，作业失败并提示重新发起。
+- 插件返回的文件或 `media_layout` 路径与平台生成的文件（`data.yaml`、`fetch_images.py` 等）或延迟下载的图片目标路径冲突（含大小写不敏感与目录前缀冲突），或总文件数超出归档预算时，作业失败，不会覆盖。
+- 一次导出发给插件的标注载荷不超过 16 MiB，超出时作业失败。
+- 暂不支持视频与点云项目，暂不导出栅格 Mask 标注（导出预检会将其标记为不支持，实际跳过数量记录在 `data_contract.json` 的 `format_adapters.<format_id>.skipped_mask_annotations`）。
+- 插件声明的分组（`group`）与导出选项（含必填项）会自动在导出弹窗与数据管理器选任务导出中渲染为分组控件与表单，校验后随 `format_options` 发送给插件 `/export/render`。
+
 ## 原生 JSON {#aap-json-1-5-无损}
 
 > 任务、输出媒体和格式分别记录为 `task`、`media_type`、`format`。当前原生格式的文件标识为 `yoao`，混合标注通过 `available_tasks` 列出候选，不会自动选择训练任务。新 ZIP 的 `data_contract.json` 按目标记录契约；视频来源另保留原采样参数与绝对源帧号。

@@ -3,7 +3,7 @@ title: yoao CLI 参考
 audience: [dev]
 type: reference
 status: beta
-last_reviewed: 2026-12-14
+last_reviewed: 2026-12-16
 ---
 
 # yoao CLI 参考
@@ -46,7 +46,8 @@ yoao tui                                       # 启动 TUI（需 [tui] extra）
 yoao projects list|create|update|delete ...          # create 支持 --template 或 --source-project
 yoao datasets list [--state active|archived|all] [--has-scenes|--no-scenes] ...
 yoao datasets create|update|items|delete-item|projects|delete ...
-yoao datasets upload <dataset-id> <路径> [--zip]     # 目录递归三步上传；--zip 整包上传
+yoao datasets upload <dataset-id> ./videos --concurrency 3 --checkpoint-dir ./checkpoints
+yoao datasets upload <dataset-id> ./images.zip --zip --idempotency-key <uuid>
 yoao datasets link|preview-unlink|unlink <dataset-id> <project-id> [--idempotency-key <UUID>]
 yoao datasets archive|restore <dataset-id> [--yes]   # 先预览影响再提交（JSON 预览写 stderr）
 yoao batches list|create|update|delete [--force]|transition|reject|reset|distribute ...
@@ -57,6 +58,8 @@ yoao members list|add|preview-role|change-role|remove <project-id> ...
 - `datasets unlink` 自动化重放须在首次调用前生成并复用 `--idempotency-key`；已归档数据集须先 `restore` 才能删除。
 - `batches delete` 若含已完成/审核/退回结果须同时 `--force --yes`；批量命令遇 `failed` 非空先输出完整 JSON 再退出 `1`。
 - `members change-role` 须带 `preview-role` 返回的 `--expected-version`、`--preview-token` 与 `--reason`（409 重预检，见[成员角色变更与交接](/dev/concepts/visibility-and-permissions#成员角色变更与交接)）。
+
+上传目录会递归展开。并发数可设为 1–8，断点目录应位于上传目录外。ZIP 使用整包幂等键，不接受断点目录或自定义并发数。详见[数据集并行上传与续传](./files-and-scenes#数据集并行上传与续传)。
 
 ### `yoao tasks` / `annotations` / `predictions` / `jobs` / `export`
 

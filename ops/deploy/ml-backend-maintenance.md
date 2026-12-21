@@ -54,10 +54,29 @@ apps/api/.venv/bin/python scripts/ops/ml-backend-runner.py \
 - 完整输出仅存于 `<operations-dir>/<任务 UUID>.log`（不返回浏览器），按日志保留策略清理。
 - runner 重启不自动重放旧任务；未开始任务安全取消。停止阶段后失败、跟踪超时或执行中中断会阻塞新提交：须先在宿主机核实旧容器是否仍在退出、新容器与模型挂载状态（勿强杀在途推理），确认安全后停 runner 并以原命令附加 `--acknowledge-interrupted <任务 UUID>` 启动以解除队列阻塞，再由超管重新提交。程序不提供强杀、自动回滚或删数据选项。
 
+## 隔离插件部署队列 {#plugin-queue}
+
+Compose 只把部署队列挂载给 API。Runner 通过 HTTP 领取作业。使用本地队列时，只允许获准的同机 Runner 与 API 共享私有目录。不要把部署目录、Runner 令牌、安装收据或 Docker Socket 挂载给 Worker 和 Beat。
+
+升级已有部署：
+
+1. 先停 Beat，再等旧 Worker 结束当前任务并停止。暂停提交部署作业。保留原 Compose 项目名、`plugin_control_state` 卷和 Runner 的状态目录。不要复制出另一份可写队列，也不要执行 `down -v`。
+2. 启动新 API。核对未决作业 ID、安装 ID、更新策略和数据通道代次。API 在两个独立卷内生成授权文件，重启时继续使用原文件。
+3. 重建 Worker 并最后启动 Beat。检查 `default` 队列的更新任务能返回检查数量，批量推理能读取已授权样本。回退时也要先停止消费者。
+
+手工部署时，API 需要两个独立的绝对目录。只给 `default` Worker 只读挂载 `PLUGIN_SCHEDULE_CAPABILITY_DIR`，只给 `ml` 和 `ml.cpu` Worker 只读挂载 `PLUGIN_CHANNEL_CAPABILITY_DIR`。这些消费者还需要 `PLUGIN_CONTROL_API_URL`，例如 `http://api:8000`。不要给 API 或 Beat 配置这个地址。Beat 只投递定时任务。若授权缺失，请检查挂载和运行账号，不要放宽文件权限。环境变量过滤不能隔离同一系统账号下的进程。
+
 ## 与多节点插件部署器的边界
 
 本页 `scripts/ops/ml-backend-runner.py` 仅负责维护本机 Compose 中固定的五个官方 ML 服务。若需在[插件市场](/plugins/manage/)对任意节点执行推理、训练器或通知渠道插件容器部署、受控镜像构建与启停退役，请在目标宿主机运行独立的 `scripts/ops/plugin-deployer-runner.py`：
 
 - **本地队列模式**：设置 API 的 `PLUGIN_DEPLOY_OPERATIONS_DIR` 并以 `--transport local --operations-dir ...` 启动。
-- **远程多节点模式（推荐跨主机 GPU 节点）**：使用 `--transport http`（或用 `scripts/ops/bootstrap-remote-deployer.sh` 一键引导），无需共享目录或 `apps/api`，仅依赖 Docker 与 `yoao` SDK，按 `--deployment-name` 隔离注册并显式绑定 `--allowed-image-hosts`、非 `host` 的 `--docker-network`、`--allowed-ports`、`--endpoint-host` 与 `0600` 权限 `--token-file`；需在前端构建镜像时另显式配置 `--allowed-build-roots`、`--allowed-git-hosts` 与 `--build-push-registries`。
+- **远程多节点模式（推荐跨主机 GPU 节点）**：使用 `--transport http`（或用 `scripts/ops/bootstrap-remote-deployer.sh` 引导），无需共享目录或 `apps/api`。按 `--deployment-name` 隔离注册并显式绑定 `--allowed-image-hosts`、非 `host` 的 `--docker-network`、`--allowed-ports`、`--endpoint-host` 与 `0600` 权限 `--token-file`。构建镜像时另配置 `--allowed-build-roots`、`--allowed-git-hosts` 与 `--build-push-registries`。官方 uv 自动取包不要求配置根目录，手动选目录时须配置 `--allowed-build-roots`。
 - 遇中断锁定时核实宿主机容器状态后，使用 `--acknowledge-job <任务 UUID>` 或调用 `POST /api/v1/admin/plugin-deployments/jobs/{job_id}/acknowledge` 解除节点锁定。
+
+## 受限 SSH 数据通道 {#restricted-channel}
+
+- 部署器须常驻，能访问平台 API 和目标 SSH 服务。升级时同步 `plugin_ssh_deployer.py`、`plugin_data_channel.py` 和 `training_data_channel.py`，安装 Paramiko。即使使用本地队列，也要配置 `--api-url` 与 `--token-file`。不要将部署器令牌交给模型或训练进程。
+- 使用已核验指纹的 SSH 目标。宿主机转发只需允许所选回环端口的远程转发，不要开放整个管理 API。桥接容器通过目标机的 `docker exec` 在容器内建立回环监听，不能把宿主机的回环地址当作容器地址。探测所在的宿主机或容器须提供 `python3`。
+- 训练节点须已安装有效槽位。旧节点升级执行器后重新配置槽位，使监督器能读取当前的控制地址。若槽位更换或凭据轮换，须重新授权。切换端口后核对槽位的 `TRAINING_API_URL` 和下一次心跳，不要靠重启正在训练的进程刷新地址。
+- 在[插件市场](/plugins/manage/inference-install#remote-inputs)授权并检查状态。若 Runner 退出、心跳失效或授权过期，先恢复部署器，再提交新的临时凭据。不要手工修改通道状态或把端口监听当作读写成功。

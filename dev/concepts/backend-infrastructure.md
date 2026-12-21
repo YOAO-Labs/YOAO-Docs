@@ -2,12 +2,12 @@
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-10-19
+last_reviewed: 2026-12-17
 ---
 
 # 后端基础设施（容器）
 
-本页对照 `docker-compose.yml`、ML 插件叠加与 `docker-compose.training.yml`，说明各基础设施、后台队列与计算容器的职责与启停方式。开发态 API（`uvicorn`）与 Web（`vite`）跑宿主机，生产容器形态见[部署拓扑](./deployment-topology)与[生产部署](/ops/deploy/docker-compose)。
+本页对照 `docker-compose.yml`、ML 插件叠加与 `infra/compose/docker-compose.training.yml`，说明各基础设施、后台队列与计算容器的职责与启停方式。开发态 API（`uvicorn`）与 Web（`vite`）跑宿主机，生产容器形态见[部署拓扑](./deployment-topology)与[生产部署](/ops/deploy/docker-compose)。
 
 <ExcalidrawDiagram
   src="/diagrams/dev/concepts/backend-infrastructure.svg"
@@ -21,7 +21,7 @@ last_reviewed: 2026-10-19
 docker compose up -d                                                                                              # 基础设施 + 7 类 worker + beat
 docker compose -f docker-compose.yml -f docker-compose.ml.yml -f docker-compose.ml-gsam2.yml --profile gpu up -d grounded-sam2-backend
 docker compose -f docker-compose.yml -f docker-compose.ml.yml -f docker-compose.ml-yolo.yml --profile gpu-yolo up -d yolo-backend
-docker compose -f docker-compose.training.yml --profile training up -d training-executor                          # 独立训练执行器
+docker compose --project-directory . -f infra/compose/docker-compose.training.yml --profile training up -d training-executor  # 独立训练执行器
 docker compose --profile monitoring up -d prometheus grafana alertmanager                                         # 监控栈
 docker compose down                                                                                               # 停容器保留数据卷
 docker compose down -v                                                                                            # 清空全部数据卷（慎用）
@@ -37,8 +37,8 @@ docker compose down -v                                                          
   - 队列长度检查：`docker exec ai-annotation-platform-redis-1 redis-cli llen <queue>`。
 - **`minio`（`icr.io/fusion-open/minio/minio`，`:9000`/`:9001`，默认 `minioadmin/minioadmin`，卷 `miniodata`）**：按 9 个专用桶隔离存储（见[存储桶布局](../reference/storage-buckets)）。
 - **`mailpit`（`:1025`/`:8025`）**：本地邮件沙箱，只收不发（生产移除）。
-- **`audit-summary`（`docker-compose.experiments.yml`，`127.0.0.1:8091`）**：隔离 Go 实验，无数据库/Redis/S3 凭据，不影响本地 Python 月报。
-- **`assets-source`（`docker-compose.assets-source.yml`，内部 `:8767`）**：可选来源与连接管理服务（42 项 Source LOGIN 能力，独立 Fernet key；`ASSETS_SOURCE_URL` 留空走本地，设值后故障不回退）。
+- **`audit-summary`（`infra/compose/docker-compose.experiments.yml`，`127.0.0.1:8091`）**：隔离 Go 实验，无数据库/Redis/S3 凭据，不影响本地 Python 月报。
+- **`assets-source`（`infra/compose/docker-compose.assets-source.yml`，内部 `:8767`）**：可选来源与连接管理服务（42 项 Source LOGIN 能力，独立 Fernet key；`ASSETS_SOURCE_URL` 留空走本地，设值后故障不回退）。
 - **可选 ML Backend 叠加**：`grounded-sam2-backend`（`:8001`，`gpu`）、`sam3-backend`（`:8002`，`gpu-sam3`）、`yolo-backend`（`:8003`，`gpu-yolo`）、`onnxtools-backend`（`:8004`，`gpu-onnxtools`）、`rapidocr-backend`（`:8005`，`gpu-rapidocr`）；独立训练执行器 `training-executor`（无暴露端口，OS `flock` 互斥 GPU）。
 - **监控栈（`profile: monitoring`）**：`prometheus`（`:9090`，保留 14 天，动态发现 `/api/v1/internal/metrics-targets`）、`grafana`（`:3001`，默认 `admin/admin`）、`alertmanager`（`:9093`）。
 

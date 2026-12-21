@@ -3,12 +3,12 @@ title: AI 任务与失败恢复
 audience: [project_admin, super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-17
 ---
 
 # AI 任务与失败恢复
 
-图片批量预标与失败重试记录在 `/ai-pre/jobs`；视频追踪记录在 `/ai-pre/jobs?tab=video`（候选审阅仍在视频工作台）；外部预测导入见后台任务铃。任务铃会隐藏终态记录，排查历史以 Jobs 页面为准。列表、详情和重试均实时重校验当前账号权限。
+批量预标、单题重试与外部预测导入统一记录在 `/ai-pre/jobs`（项目维度为 `/projects/:id/preannotate/jobs`）；工作台视频追踪记录在 `/ai-pre/jobs?tab=video`（候选审阅仍在视频工作台）；已预标就绪批次在 `/ai-pre/jobs?tab=batches`；跨项目失败预测排查与外部预测导入统一在 `/ai-pre/failures`（项目维度为 `/projects/:id/preannotate/failures`）。进行中的作业也会实时出现在[通知中心](../reference/notifications)中，完整历史排查以队列与历史页为准。列表、详情和重试均实时重校验当前账号权限。
 
 ## 状态与数据影响
 

@@ -40,7 +40,7 @@ last_reviewed: 2026-12-15
 | `notification_channel` | `yoao-dingtalk-dm` | 钉钉企业通知 (`1.0.0`) | `yoao-notification-channel/v1`，Node.js >=20 | `deliver`, `verify_address`（出站仅 `api.dingtalk.com`） | [钉钉企业通知](./notification-channel/dingtalk-dm) |
 | `notification_channel` | `yoao-feishu-dm` | 飞书私信 (`1.0.0`) | `yoao-notification-channel/v1`，Node.js >=20 | `deliver`, `verify_address`（出站仅 `open.feishu.cn`） | [飞书私信](./notification-channel/feishu-dm) |
 | `notification_channel` | `yoao-wecom-dm` | 企业微信应用通知（支持个人微信） (`1.0.0`) | `yoao-notification-channel/v1`，Node.js >=20 | `deliver`, `verify_address`（出站仅 `qyapi.weixin.qq.com`） | [企业微信应用通知](./notification-channel/wecom-dm) |
-| `format_adapter` | `yoao.format.labelme-json` | LabelMe JSON (`1.0.0`) | `yoao-format-adapter/v1`，Node.js >=20 | `import`, `export`（无外部出站 `[]`） | [LabelMe JSON](./format-adapter/labelme-json) |
+| `format_adapter` | `yoao.format.labelme-json` | LabelMe JSON (`2.0.0`) | `yoao-format-adapter/v2`，Node.js >=20 | `import`, `export`（无外部出站 `[]`） | [LabelMe JSON](./format-adapter/labelme-json) |
 
 ## 官方主题插件（4 个）
 

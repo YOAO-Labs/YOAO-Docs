@@ -3,7 +3,7 @@ title: AI 预标注接管
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-10-26
+last_reviewed: 2026-12-17
 ---
 
 # AI 预标注接管
@@ -20,7 +20,7 @@ last_reviewed: 2026-10-26
 
 - **先提交再派发**：`POST /projects/{id}/preannotate` 先提交 `AsyncJob(kind=batch_predict)` 并以该 UUID 作为 Celery task ID 入队；派发异常仅将仍为 `pending` 的行原子置 `failed`。
 - **现存接管断点**：普通 assigned annotator 的任务列表与 `/tasks/next` 排除 `pre_annotated` 批次；现阶段须由 owner / `super_admin` 从 `/ai-pre` 深链进入工作台产生首个有效 `Annotation` 使批次推进至 `annotating` 后，普通标注员才恢复常规可见性。
-- **模态分流**：`/ai-pre` 图像项目走批量链路；视频项目追踪由工作台发起；lidar 暂占位。
+- **模态分流与路由**：全局 `/ai-pre/{pipelines,jobs,failures}` 与项目 `/projects/:id/preannotate/{run,pipeline,jobs,failures}` 统一承载四子页架构（`/ai-pre?project=` 自动切入项目子路由）；图像项目走批量/多阶段链路，视频项目支持整段序列与逐帧检测（交互追踪由工作台发起），3D 点云项目不执行批量预标但支持外部预测导入、就绪批次审阅与按来源清理。
 
 ## 代码入口与管理权限范围
 

@@ -13,7 +13,7 @@ last_reviewed: 2026-12-01
 | `comments` | `list`/`page`/`task_page`/`discussion_page`、`create/update/delete`、附件上传/下载 | 按当前任务可见性鉴权；修改/删除另校验作者或管理权限 |
 | `annotation_history` | `annotation`、`task` | 未分页、最新在前（含软删除）；非可恢复快照 |
 | `bug_reports` | `list`/`list_mine`/`get`、`create/update/delete`、`comment`、`cluster`、截图 | 提交者仅管自身内容；平台管理员访问全局队列 |
-| `mask_formats` | `list`、`export_preflight`、`upload_init/bytes`、`import_preflight`、`execute/get/resume_import` | 服务端适配器；15 分钟有效回执 + `plan_digest` + 有损确认 |
+| `mask_formats` | `list(project_id, direction=..., target=...)`、`export_preflight`、`upload_init/bytes`、`import_preflight`、`execute/get/resume_import` | 统一 `FormatDescriptor` 目录（`GET /projects/{project_id}/formats`）；15 分钟有效回执 + `plan_digest` + 有损确认 |
 | `mask_qc` | `run`、`issues`、`compare/content`、修复计划/执行/恢复/回滚 | 审核权限 + 实际任务归属；版本/摘要/有效期与部分结果 |
 | `point_cloud_quality` | `runs`、`issues`、`evaluations`、`promote` | 冻结人工评审样本；晋升须匹配基线 revision/digest |
 

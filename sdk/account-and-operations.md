@@ -3,7 +3,7 @@ title: 账户、管理与运维
 audience: [dev]
 type: how-to
 status: beta
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-17
 ---
 
 # 账户、管理与运维
@@ -53,5 +53,5 @@ yoao audit-logs export --out audit.csv --yes --json
 ## 连接器与 ML 运维
 
 - **连接器**：密钥只写不回读；S3 endpoint 禁带 URL 凭据；SFTP 密码与私钥二选一匹配 `auth_type`；主机白名单**显式 `entries=[]` 拒绝所有目标**（不可省略）。`storage_connections.test` 真实连通并写审计，HTTP 200 仍须查 `ok`。
-- **ML 诊断与推理**：`probe`/`observe` 发起真实网络请求（须为合法 HTTP(S) base URL，无 userinfo/query/fragment）；`smoke_test` 的 `auto_unloaded` 不证明显存已释放，须再读 residency。项目 `warmup` 要求已启用且可能驱逐共享权重；`predict-test` 临时推理，`predict-frame` 落库 Prediction；`context.mask_prompt_source` 另需 `annotations:read`。
+- **ML 诊断与推理**：`probe`/`observe` 发起真实网络请求（须为合法 HTTP(S) base URL，无 userinfo/query/fragment）；`smoke_test` 的 `auto_unloaded` 不证明显存已释放，须再读 residency；超管可通过 `ml_diagnostics.inference_readiness()`（`yoao ml-diagnostics inference-readiness`）查活跃实例 5 项推理就绪清单，或用 `ml_diagnostics.reset_gpu_arbiter_ledger()`（`yoao ml-diagnostics reset-gpu-ledger`）重置 GPU 仲裁账本。项目 `warmup` 要求已启用且可能驱逐共享权重；`predict-test` 临时推理，`predict-frame` 落库 Prediction；`context.mask_prompt_source` 另需 `annotations:read`。
 - **预标清理与分析**：`bulk-clear` 须逐批核对 `succeeded/skipped/failed`（无幂等，勿重发重复 batch ID）；分析面板 `days` 为 1–365，DuckDB 未就绪返 `503`。

@@ -3,7 +3,7 @@ title: 生产部署（Docker Compose）
 audience: [ops]
 type: how-to
 status: stable
-last_reviewed: 2026-10-26
+last_reviewed: 2026-12-17
 ---
 
 # 生产部署（Docker Compose）
@@ -29,7 +29,7 @@ last_reviewed: 2026-10-26
 
 #### 自定义连接器的 Source 边界 {#source-registered-io}
 
-使用已登记自定义 S3/SFTP 时启用 `docker-compose.assets-source.yml` 的 `assets-source`（内建 MinIO / 受控目录 / 站点 Agent 不额外启服务）。先迁移并安装普通授权，再创建无成员、无私表权限的 Source LOGIN 并以迁移身份授权：
+使用已登记自定义 S3/SFTP 时启用 `infra/compose/docker-compose.assets-source.yml` 的 `assets-source`（内建 MinIO / 受控目录 / 站点 Agent 不额外启服务）。先迁移并安装普通授权，再创建无成员、无私表权限的 Source LOGIN 并以迁移身份授权：
 
 ```bash
 psql -X "$MIGRATION_PSQL_URL" -v expected_database="$DB_NAME" \
@@ -39,7 +39,7 @@ psql -X "$MIGRATION_PSQL_URL" -v expected_database="$DB_NAME" \
 
 - 普通调用方经私网 `ASSETS_SOURCE_URL` 访问，仅挂载所需作用域令牌（宿主 `ASSETS_SOURCE_CLIENT_{READ,WRITE,CLEANUP,CONNECTIONS}_TOKEN_FILE` → 容器 `ASSETS_SOURCE_SAVED_IO_*` / `ASSETS_SOURCE_CONNECTIONS_TOKEN_FILE`）；Source 独占 `ASSETS_SOURCE_SAVED_IO_DATABASE_URL[_FILE]`、连接器加密 key、主机白名单与 SFTP 公钥。`ASSETS_SOURCE_SAVED_IO_CUTOVER_TOKEN[_FILE]` 仅给 Source 与获准 CLI（明文与 `_FILE` 二选一，未选变量须移除）。
 - Source overlay 的 `ASSETS_SOURCE_NETWORK` 默认 `default`（LAN 叠加设 `shared`，不发布宿主 8767）。准备独用暂存目录 `install -d -o 10003 -g 10003 -m 0700 "$scratch"` 赋 `ASSETS_SOURCE_SAVED_IO_SPOOL_DIR`（勿用 tmpfs，可用空间须大于 `ASSETS_SOURCE_SAVED_IO_MAX_UPLOAD_BYTES`，默认 `68719476736` / 64 GiB）。
-- 启用 `docker-compose.assets-import.yml` 时，Importer 与 Source 加入同一 `ASSETS_SOURCE_NETWORK`，指向 `http://assets-source:8767`（见[持久连接器导入](../../api/guides/assets-source#持久连接器导入)）。
+- 启用 `infra/compose/docker-compose.assets-import.yml` 时，Importer 与 Source 加入同一 `ASSETS_SOURCE_NETWORK`，指向 `http://assets-source:8767`（见[持久连接器导入](../../api/guides/assets-source#持久连接器导入)）。
 
 #### 独立 Notifications 发布者 {#notification-publisher-split}
 
@@ -47,7 +47,7 @@ psql -X "$MIGRATION_PSQL_URL" -v expected_database="$DB_NAME" \
 
 ```bash
 docker compose --env-file .env.production \
-  -f docker-compose.lan-prod.yml -f docker-compose.notifications-publisher.yml \
+  -f docker-compose.lan-prod.yml -f infra/compose/docker-compose.notifications-publisher.yml \
   up -d --build --wait notifications-publisher api celery-worker celery-worker-export celery-beat
 ```
 
@@ -108,7 +108,7 @@ import 桶已移除应用自动创建的 7 天规则（已登记预标输入由�
 
 ```bash
 docker compose --env-file .env.production --env-file "$IDENTITY_OWNER_ENV" \
-  -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.identity.yml \
+  -f docker-compose.yml -f docker-compose.prod.yml -f infra/compose/docker-compose.identity.yml \
   up -d --build --wait identity-mail-v2
 ```
 
@@ -311,12 +311,12 @@ mc mirror anno/avatars     s3-backup/anno/avatars
 
 - **`MINIO_INPUTS_BUCKET`（`accepted-inputs`）**：必须使用能保留原始 `VersionId`、ETag 与元数据的备份方式（普通 `mc mirror` 重新 PUT 会生成新 VersionId，破坏冻结引用）。恢复顺序见[恢复顺序与物理映射](./storage-recovery#恢复顺序与物理映射)。
 - **Redis**：无业务真值，重启 / 丢失需对账 Celery 作业、重置锁 / 路由账本并评估 JWT 黑名单失效风险。
-- **宿主机统一卷路径**（`docker-compose.hostvols.yml` 重定向 `pgdata / miniodata / gsam2-* / sam3-* / prometheus / grafana`）：
+- **宿主机统一卷路径**（`infra/compose/docker-compose.hostvols.yml` 重定向 `pgdata / miniodata / gsam2-* / sam3-* / prometheus / grafana`）：
 
 ```bash
 export DATA_ROOT=/srv/annotation-data
 mkdir -p "$DATA_ROOT"/{pgdata,minio,gsam2-checkpoints,gsam2-hf-cache,sam3-checkpoints,sam3-hf-cache,prometheus,grafana}
-docker compose -f docker-compose.yml -f docker-compose.hostvols.yml up -d
+docker compose -f docker-compose.yml -f infra/compose/docker-compose.hostvols.yml up -d
 ```
 
 ## 6. 升级与健康检查
@@ -401,7 +401,9 @@ SigV4 将 Host 纳入签名，禁止改写已签链接主机名：
 
 ### 8.5 受控训练监督器与训练器插件 {#_8-5-受控训练执行器-training-executor}
 
-`apps/training-executor`（`docker-compose.training.yml`）无 ML 依赖，领取作业后按 `yoao-trainer/v1` 拉起一次性断网非 root 训练器容器。
+`apps/training-executor`（`infra/compose/docker-compose.training.yml`）无 ML 依赖，领取作业后按 `yoao-trainer/v1` 拉起一次性断网非 root 训练器容器。
+
+升级使用登记存储的远端训练节点时，先暂停新任务并等待在途训练和预览收尾。在同一维护窗口更新存储网关、API 和训练监督器。恢复接单前，确认试训能通过 `validate-config --spec` 校验，预览图和报告能按原对象版本回读。不要用上传进度或对象存在代替完成回执。
 
 ```bash
 # 1. 生成共享 Token（0600）与查物理 GPU UUID
@@ -429,7 +431,7 @@ yoao plugins trainer register --manifest /path/to/manifest.json --source-tier of
   --capabilities /path/to/capabilities.json
 yoao plugins trainer qualify yoao.trainer.ultralytics --expected-revision 1 --report /path/to/qualification.json
 yoao plugins trainer enable yoao.trainer.ultralytics --expected-revision 2
-docker compose -f docker-compose.training.yml --profile training up -d training-executor
+docker compose --project-directory . -f infra/compose/docker-compose.training.yml --profile training up -d training-executor
 ```
 
 平台 `.env` 配 `TRAINING_ENABLED=true`、`TRAINING_EXECUTOR_TOKEN`、`TRAINING_NODE_ID`、`TRAINING_GPU_UUID`（多卡用 `TRAINING_GPU_UUIDS` / `TRAINING_CPU_SLOTS`）；监督器另配 `TRAINING_EXECUTOR_TOKEN_PATH`、`TRAINING_MODELS_PATH`、`TRAINING_IMAGE`、`TRAINING_IMAGE_DIGEST`。

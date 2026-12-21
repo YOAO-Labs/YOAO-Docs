@@ -4,7 +4,7 @@ description: 使用 yoao plugins trainer CLI 与平台管理接口注册、核�
 audience: [super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-19
 ---
 
 # 注册与启用训练器插件
@@ -17,9 +17,21 @@ last_reviewed: 2026-12-15
 - 已导出 `yoao-extension-manifest/v1` 清单文件与插件 `describe` 生成的 `TrainerCapabilitiesV1` JSON。
 - 容器运行模式下，制品须为不可变 `@sha256:...` 镜像摘要；节点只读资产目录已准备好与 `manifest` / `architectures` 匹配的预训练基础权重（SHA-256 严格一致）。
 
-## 通过插件市场自动容器接入（可选）
+## 训练节点自动配置（`/api/v1/admin/training/nodes`）
 
-若目标宿主机已运行 `scripts/ops/plugin-deployer-runner.py`，超级管理员可在插件市场训练器详情页直接提交受管容器接入任务：Runner 自动拉取不可变镜像并在断网容器中依次执行 `describe → register → smoke-qualify`，同时流式上报进度日志。也支持在插件市场使用结构化表单手工登记清单，并由浏览器端按 `canonicalJsonSha256` 校验真实 `qualification-report.json` 后提交资格核验。
+在接入训练器前，超级管理员可在训练节点配置面板（支持本机、按需 SSH 与手动一次性安装命令）部署 `training-supervisor`（`yoao-training-executor@.service.in`）：
+
+- **规范资源标识**：统一使用 `<node>/<GPU-UUID>`、`<node>/cpu-N` 与 `<node>/augmentation-preview/cpu-0`（绝不用易变的槽位序号代替物理 GPU UUID）。每个训练槽位独占独立状态目录，每节点仅运行一个 CPU 预览进程。
+- **受限令牌与配对**：平台按节点、用途（`training` / `preview`）与物理设备槽位签发受限令牌（仅保存校验摘要，租约签发密钥不下发至节点）。页面明确区分已登记、已安装、已上线与可领取状态；旧登记重新配对前先核对并排空在途作业，不改写历史租约；撤权（`POST /api/v1/admin/training/nodes/{node_id}/revoke`）立即阻断旧凭据写入。
+- **远端训练受限 SSH 通道**：面向仅可出站 SSH 的控制节点，执行器经受限转发通道完成领单、续租、按冻结清单增量拉取样本及回传检查点与产物（缓存命中仍校验归属、摘要与实际加载成员）；控制短暂失联可在原租约有效期内继续，无法续租时停工并保留检查点与未决租约，重连核对原尝试与物理进程后决定补传或拒绝迟到结果。
+
+## 通过插件市场执行器试训接入（推荐）
+
+在插件市场训练器详情页选择官方容器或可信本地包后，平台直接将资格核验交给与正式训练完全一致的 `yoao-trainer/v1` 执行器链路，**无需用户手工填写资格 JSON 或维护第二套试训协议**：
+
+1. **配置校验与断网只读试训**：执行器依次调用 `describe`、`validate-config`，再以只读固定样本构造 `TrainSpecV1` 并运行 `train --spec … --output …`（容器模式强制 `--network=none`、输入只读；本地可信包核对入口摘要、资源、超时与进程树）。
+2. **正式协议验真**：平台依据 `TrainEventV1` 的 `seq`/`kind`、`TrainReceiptV1.artifacts`、实际加载成员、退出码以及权重/检查点文件大小与 SHA-256 核验结果，并统一按 `trainer_entrypoint_digest` 绑定入口身份。试训产物严格禁止发布或进入正式模型列表。
+3. **启用与版本升级**：LAN 档位试训通过后自动启用，严格档另需人工批准；无有效试训证据不能重新启用，失败可原地重试。同 `framework_id` 升级时候选失败保留旧版，存在在途或待恢复任务时阻断切版与退役。
 
 ## CLI 操作步骤
 

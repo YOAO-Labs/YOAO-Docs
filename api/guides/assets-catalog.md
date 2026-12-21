@@ -2,7 +2,7 @@
 audience: [dev, ops]
 type: reference
 status: stable
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-17
 ---
 
 # 素材目录与关联
@@ -16,6 +16,7 @@ last_reviewed: 2026-12-08
 | `GET /api/v1/datasets` / `/{id}` / `/{id}/items` | 活跃账号，`datasets:read` | 分页列表 / 详情（缺返 `404`）/ 文件与签名 URL |
 | `POST /api/v1/datasets` / `PUT /api/v1/datasets/{id}` | 素材库管理员，`datasets:write` | `201` / `200`；支持可选 UUID `Idempotency-Key` |
 | `POST /api/v1/datasets/{id}/backfill-dimensions` & `backfill-media` | 数据集写入权 + 生命周期锁 | `202` 持久回执（`job_id`/`operation_id`/`purpose`/`accepted_before`），支持 `Idempotency-Key`；旧 `batch` 参数已弃用 |
+| `GET /api/v1/datasets/{id}/backfill-media/{job_id}` | 提交人且保有数据集管理权 | 查询该次媒体元数据补生成任务状态（`pending`/`running`/`ready`/`failed`/`canceled`）与脱敏 `error_code` |
 
 - **幂等重放**：创建/更新回显实际 `Idempotency-Key`；同键同请求返回原快照与 UUID，换内容/目标/操作返 `409`；旧键不复建已删数据集。
 - **字段规则**：`name` ≤ 255、`data_type` ≤ 30；`PUT` 忽略 `name`/`description` 的 `null`，`axis_convention: null` 显式移除该键；点云 `lidar`/`point_cloud`/`pointcloud` 共享筛选族；重命名不移动对象。

@@ -2,7 +2,7 @@
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-17
 ---
 
 # 审计与通知
@@ -64,7 +64,7 @@ last_reviewed: 2026-12-15
 - **讨论事件（`discussion_notifications.py`）**：按当前项目/任务/批次与账号状态过滤收件人（状态变更递归收集全部有效后代作者），以 `defer_publish=True` 提交后推送；payload 不复制评论正文。
 - **即时发布与 Durable Delivery**：普通发布由 `NotificationPublicationManager` 编排（默认内嵌 Redis，隔离部署可切独立 publisher 私网接口 `aap-notifications-immediate-publication/v1`）。自助注销与白名单作业终态写入 `notification_delivery_outbox`，由 `yoao_notification_publish_client`（Beat 每 10 秒 relay 或单一 `notifications-publisher`）按 at-least-once 领取并确认（[ADR-0121](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0121-identity-self-deactivation-and-notification-delivery.md)）。
 - **外部通知渠道投递（组织托管与内置个人免部署，[ADR-0217](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0217-notification-channel-managed-deploy-and-personal-channels.md)）**：`mode = 'direct' | 'managed'` 经 `yoao-notification-channel/v1` HTTP 插件投递（Celery 投递任务 `run_notification_channel_deliveries` 实时读取「系统设置 > 插件出网白名单」数据库动态覆盖）；迁移 `bo0558` 引入 `mode = 'builtin_personal'` 与 `personal_drivers/*`（8 种内置零部署公网 HTTPS 通道），每用户凭据以 Fernet 加密存于 `yoao_notifications_v1.user_notification_channel_bindings.secret_ciphertext`，通过 `next_dispatch_at` 按 `(user_id, channel_id)` 独立限流，公网传输层强制 IP 绑定并永久阻断私网、回环、云元数据与重定向（自定义公网域名与自建 Bark 受 `PERSONAL_NOTIFICATION_EGRESS_HOST_ALLOWLIST` 约束）。
-- **`async_jobs` 终态通知与领域回填**：`completed`/`failed`/`cancelled` 对应 `job.{completed,failed,cancelled}`，白名单含 `batch_predict`、`prediction_retry`、`predictions_import`、`video_tracker`、`video_correction`、`dataset_import`、`audit_archive`、`mask_{qc,repair,repair_rollback,format_import}`、`dataset_scan` 与在线学习四类作业（`export` 独立发 `export.ready/failed`）。崩溃/撤销由 `workers/signals.py` → `application/job_terminal.py` 经 `reconcile_job_terminal` 同事务回填领域账本（保留 `partial`/`rollback_failed` 与评估/主动学习独立中断语义）。
+- **`async_jobs` 终态通知与收件箱可见性**：`completed`/`failed`/`cancelled` 对应 `job.{completed,failed,cancelled}`，白名单（`TERMINAL_NOTIFY_KINDS`）覆盖 33 类用户可见作业——包括预标/重试/导入/追踪（含视频逐帧预标成功/失败/跳过帧数摘要）、`create_tasks`、`media_backfill`、`training_preview`、`video_track_quality`、`point_cloud_quality`、`point_cloud_cross_frame`、`scene_cross_frame`、数据集扫描/登记/质量/导入、存储统计/核验/回收/迁移、Mask 质检修复与在线学习作业（`export` 独立发 `export.ready/failed`）。`NotificationDeliveryReadPolicy` 将无项目归属的个人后台任务纳入 `GLOBAL_ASYNC_JOB_KINDS`（严格保持账号与项目权限隔离），并在对应 `async_jobs` 行已被定期清理时回退读取通知 `payload.kind`/`project_id`，避免历史作业与导出通知消失。崩溃/撤销由 `workers/signals.py` → `application/job_terminal.py` 经 `reconcile_job_terminal` 同事务回填领域账本（保留 `partial`/`rollback_failed` 与评估/主动学习独立中断语义）。
 
 ## 反馈统一表(ADR-0027)
 
