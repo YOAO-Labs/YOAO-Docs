@@ -3,7 +3,7 @@ title: 存储位置与连接器
 audience: [project_admin, super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-21
 ---
 
 # 存储位置与连接器
@@ -24,10 +24,21 @@ last_reviewed: 2026-12-01
   caption="密钥加密落库后永不回显；测试连接会真实列取目标前缀并返回抽样数。"
 />
 
-## 权限、持久健康与已采纳规模
+## 角色分层导航与权限边界
 
-- **可见与管理权限**：所有活跃账号可使用 `global` 连接器，但配置仅 `project_admin`（全局 + 自建 `owner`）与 `super_admin`（全部）可读，凭据永不回显。`owner` 连接器仅创建者（即使后来降为 `employee`/`viewer`）与超管可编辑/删除；`global` 仅超管可改删。
-- **节点健康 ≠ 启用状态**：列表读取数据库持久探测结果，不自动向远端探测；「已启用」只是开关，不代表指定扫描 Worker 节点可达。
+`/storage` 按角色展示不同功能分区，且直访无权 URL 时会在发请求前阻断查询并提示权限边界：
+
+| 标签页 | 可见角色 | 主要职责 |
+| --- | --- | --- |
+| **存储位置（`locations`）** | `project_admin`、`super_admin` | 查看与探测受控位置、浏览目录、创建个人 S3/SFTP 连接；点击关联数据集筛选跳转到 `/datasets?location_id=...` 时展示真实位置名称 |
+| **视频资产失败（`video-failures`）** | `project_admin`、`super_admin` | 排查视频元数据与派生准备失败记录并触发重试 |
+| **站点与 Agent（`agents`）** | 仅 `super_admin` | 管理跨网络站点、配对凭据、带宽预算与受控根登记 |
+| **用途映射（`bindings`）** | 仅 `super_admin` | 管理九用途新分配目标与受控切换 |
+| **迁移准备（`migration`）** | 仅 `super_admin` | 维护窗口、源清单与初次复制计划 |
+| **平台对象占用（`usage`）** | 仅 `super_admin` | 平台托管桶占用快照、增量账目与对账 |
+
+- **可见与管理权限**：所有活跃账号可使用 `global` 连接器，但配置仅 `project_admin`（全局 + 自建 `owner`）与 `super_admin`（全部）可读，凭据永不回显。`owner` 连接器仅创建者（即使后来降为 `employee`/`viewer`）与超管可编辑/删除；`global` 仅超管可改删。通过新建数据集向导内联创建连接时，响应直接返回关联 `location_id` 供自动选中。
+- **节点健康 ≠ 启用状态**：列表读取数据库持久探测结果，不自动向远端探测；「已启用」只是开关，不代表指定扫描 Worker 节点可达。SFTP 未满足 `STORAGE_SFTP_ROOTS` 只读 jail 资格时，位置卡片直接标明 `sftp_root_not_qualified` 原因。
 - **去重已采纳规模**：单位置内同一文件被多数据集引用只计 1 次；不同位置规模不可直接相加，也不与平台对象存储字节相加。
 
 ## 已挂载服务器目录位置

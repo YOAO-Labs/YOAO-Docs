@@ -3,7 +3,7 @@ title: 存储位置、连接器与用途绑定
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-10-26
+last_reviewed: 2026-12-21
 ---
 
 # 存储位置、连接器与用途绑定
@@ -25,7 +25,7 @@ last_reviewed: 2026-10-26
 | 连接与安全 | `services/{storage_connection,connector_guard,storage_presigning}.py`、`core/crypto.py`、`services/assets_connections.py`、`apps/storage-gateway/src/yoao_storage_gateway/{connections_workflow.py,connectors/}`、`alembic/sql/0217_assets_connections.sql` |
 | 位置、维护与用途 | `services/{storage_location*,dataset_binding_change,storage_access,storage_maintenance*}.py` |
 | 来源、原件、迁移与 Agent | `services/{dataset*,original_*,managed_original_*,storage_migration_*,site_agents,agent_*,storage_usage*,storage_observation_rates}.py`、`packages/{filesystem-read,site-agent-contract}`、`apps/storage-agent` |
-| 数据库迁移 | `alembic/versions/0086`、`0087`、`0194`–`0267` |
+| 数据库迁移 | `alembic/versions/0086`、`0087`、`0194`–`0267`、`0572` |
 
 ## 访问端点与签名
 
@@ -83,8 +83,8 @@ flowchart TD
 ## 受控目录与节点探测
 
 - `STORAGE_FILESYSTEM_ROOTS` 映射句柄到绝对根（公开 API 不暴露根路径/指纹）；`services/filesystem_storage.py` 强制 Linux 5.6+ `openat2`（`BENEATH | NO_SYMLINKS | NO_XDEV`，无普通 `open` fallback），按节点固定路径摘要与 `dev/inode`。
-- API 与 Worker 各自加载映射，经 `worker_direct` 指定节点探测（本地等 `3s`、远端等 `5s`，证据有效 `5m`）。
-- `GET /storage-locations` 纯数据库批量组装状态、有效节点探测与 `storage_source_usage.read_usage_page` 索引规模（零物理 I/O）。连接编辑按 `connection → location` 加锁，实际配置变更或凭据轮换递增位置 `config_revision` 使旧探测失效；有引用时拒绝改向或删除（[ADR-0092](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0092-controlled-storage-registry.md)）。
+- API 与 Worker 各自加载映射，经 `worker_direct` 指定节点探测（本地等 `3s`、远端等 `5s`，证据有效 `5m`）；只读 `GET /storage-locations/{id}/scan-nodes` 仅筛选实际消费来源扫描队列的在线 Worker 并聚合探测与 Agent 在线状态，支持前端单节点静默绑定。
+- `GET /storage-locations` 纯数据库批量组装状态、有效节点探测、`reference_denial_code`（如 SFTP 未获资格时返回 `sftp_root_not_qualified`）与 `storage_source_usage.read_usage_page` 索引规模（零物理 I/O）。`StorageConnectionOut` 直接回传关联 `location_id`。连接编辑按 `connection → location` 加锁，实际配置变更或凭据轮换递增位置 `config_revision` 使旧探测失效；有引用时拒绝改向或删除（[ADR-0092](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0092-controlled-storage-registry.md)、[ADR-0219](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0219-multimodal-dataset-source-intake-and-execution-ownership.md)）。
 
 ## 九用途绑定与保存目标隔离
 
