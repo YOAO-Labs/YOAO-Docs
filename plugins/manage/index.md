@@ -4,7 +4,7 @@ description: YOAO 全角色插件市场、宿主机多节点容器部署器、�
 audience: [super_admin, project_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-19
+last_reviewed: 2026-12-21
 ---
 
 # 安装与运行管理
@@ -53,6 +53,8 @@ API 永不挂载 Docker Socket，部署器凭据 `PLUGIN_DEPLOYER_RUNNER_TOKEN_F
 - **本地队列与可移植宿主配置（`YOAO_RUNTIME_CONFIG`）**：与同机 API 共享 `PLUGIN_DEPLOY_OPERATIONS_DIR` 私有目录，并消费同一份 `YOAO_RUNTIME_CONFIG` 显式区分程序、持久数据、缓存与临时目录及端口，支持受监督子进程与 systemd 用户服务两种启动方式。
 - **远程多节点模式（`--transport http`）与按需 SSH 安装**：常驻远程 GPU 节点可通过 `--transport http` 汇报 `docker_available`、`uv_available`、`execution_modes`、目标机平台信息（`os`/`arch`/`python_version`）及已占用端口；无常驻 Runner 的远端主机可经按需 SSH 直接安装容器或 `uv_venv` 插件。
 - **目标机制品矩阵与引用计数权重缓存**：本机、SSH、离线导出与更新共用同一目标机解析器，按目标机的系统、架构、设备与 Python 版本匹配官方目录矩阵（不支持直接提示，不要求填写源码路径）；`PluginArtifactCache` 负责空间预检、断点续传、SHA-256 原子入缓存、跨兼容版本复用权重、许可/授权范围校验及按引用计数安全清理。
+- **按需下载**：安装带权重清单的独立 uv 服务后，在[实例详情中确认许可并选择模型](./inference-install#model-weights)。缓存命中不代表已获授权。
+- **启动中断**：若无法确认远端启动或清理结果，部署器保留原作业供核查。先核对目标实例，再选择[恢复启用或清理](./inference-install#instance-recovery)。查看日志不会解除核查。
 
 ## 安装工具环境准备
 
