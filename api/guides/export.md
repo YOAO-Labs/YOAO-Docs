@@ -9,6 +9,12 @@ last_reviewed: 2026-12-14
 
 除同步单选 `voc` 返回 ZIP blob 外，导出均为异步 `POST` 返 `202 {job_id}`，产物 ZIP 在固定保存期内通过预签名 URL 下载（多目标各落 `{target}/` 子目录，单目标落包根）。
 
+## 格式发现与家族管理
+
+项目通过 `GET /api/v1/projects/{project_id}/formats?direction=export` 获取目标，按 `group` 展示，提交每个选中的 `format_id`。例如同一次导出可以包含 `yolo-det` 与 `yolo-seg`。
+
+`GET /api/v1/plugins/catalog-status` 和 `GET /api/v1/admin/format-adapters` 每个内置家族返回一条记录。多变体家族的 `variants` 含 `format_id`、`label`、`media_types` 和 `capabilities`。启停针对整个家族，使用当前记录的 `revision`，旧子目标 ID 同样生效。训练依赖的 YOLO 家族停用请求返回 `409 builtin_format_required`。
+
 ## 触发端点、参数与权限
 
 ```http

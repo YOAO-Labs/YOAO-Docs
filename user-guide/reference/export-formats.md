@@ -7,6 +7,10 @@ last_reviewed: 2026-12-14
 
 # Mask 标注导入与数据导出格式
 
+插件市场展示 11 个内置格式家族。卡片上的图像、视频和 3D 点云徽章说明适用范围，详情列出每个变体能否导入或导出。停用家族会同时关闭所有模态下的变体。升级前只停用部分变体的家族默认停用，管理员可整组启用。训练依赖的 Ultralytics YOLO 始终启用。Pascal VOC 保留同步 API，不在市场或导出弹窗展示。
+
+在项目中展开 YOLO、PNG Mask 或 MOTChallenge，即可选择当前模态支持的变体。COCO 自动匹配图像、视频逐帧分割或多相机投影。视频项目的「YOAO 原生 JSON」下，选择「原生 JSON」保留项目配置，选择「视频轨迹 JSON」可指定关键帧或插值展开所有帧。
+
 导出目标可多选，一次导出产出**一个** ZIP 包：单选时落包根，多选时各目标落各自的 `{target}/` 子目录。
 
 通过 API 导出时，可用提交作业的同一把 API Key 查询 `GET /api/v1/async-jobs/{id}`，完成后从 `result.download_url`（预签名链接，勿发送 API Key 给对象存储）下载。排队或执行期间撤销/轮换 Key 或改授权范围，不会为原作业赋予新权限。
@@ -35,7 +39,7 @@ last_reviewed: 2026-12-14
 | 图像         | 逐实例 Binary PNG  | `binary-png`                  | 以独立 0/255 PNG 无损保留重叠实例                                         |
 | 图像         | Indexed PNG        | `indexed-png`                 | 每图用一张索引 PNG 区分实例；重叠时需选择处理方式                         |
 | 图像         | 原生 JSON          | `native_json`                 | 分别保存预测候选与正式标注，保留项目配置                                  |
-| **视频轨迹** | Video JSON         | `video_json`                  | 轨迹备份 / 质检 / 继续编辑                                                |
+| **视频轨迹** | 视频轨迹 JSON      | `video_json`                  | 轨迹备份 / 质检 / 继续编辑                                                |
 | 视频轨迹     | YOLO 逐帧检测      | `yolo-frames-det`             | 视频逐帧检测训练（polygon / polyline 降级为顶点外接框）                   |
 | 视频轨迹     | YOLO 逐帧分割      | `yolo-frames-seg`             | 视频逐帧分割训练；支持单帧与轨迹多边形，不支持 Mask、bbox 或 polyline     |
 | 视频轨迹     | COCO 逐帧分割      | `coco-frames-seg`             | 标准 COCO 分割；支持单帧／轨迹多边形与 Mask 轨迹，不支持 bbox 或 polyline |
@@ -59,9 +63,9 @@ last_reviewed: 2026-12-14
 
 ## 导入 Mask 标注
 
-项目卡片 `⋮` 菜单的「导入 Mask 标注」由后端格式 registry 驱动，只列出当前项目媒体类型下已验证且开放 UI 的 adapter。图片项目可导入 原生 JSON、COCO Instance、Label Studio BrushLabels、逐实例 Binary PNG、Indexed PNG 和 YOLO Segmentation；视频项目可导入 COCO Frames、DAVIS、YouTube-VOS 与 MOTS。
+项目卡片 `⋮` 菜单的「导入 Mask 标注」由后端格式 registry 驱动，只列出当前项目媒体类型下已验证且开放 UI 的 adapter。图片项目可导入 原生 JSON、COCO Instance、Label Studio BrushLabels、逐实例 Binary PNG、Indexed PNG 和 YOLO 检测、旋转框、分割；视频项目可导入 COCO Frames、DAVIS、YouTube-VOS 与 MOTS。
 
-1. 选择格式并上传 JSON 或 ZIP；浏览器会计算 SHA-256，上传后先生成短时预检收据。
+1. 选择格式，有多个变体时再选择「格式变体」。YOLO 检测导入矩形框，旋转框按四角点解析，分割导入光栅掩码。上传 JSON 或 ZIP；浏览器会计算 SHA-256，上传后先生成短时预检收据。
 2. 预检展示无损、有损或不支持，并列出尺寸冲突、任务未匹配和未知类别。未知类别必须映射到项目类别并重新预检。
 3. 有损计划需显式确认，不支持计划不可执行。提交后按 task 原子导入，可在任务铃查看进度。
 
