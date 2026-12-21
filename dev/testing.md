@@ -3,7 +3,7 @@ title: 测试指南
 audience: [dev]
 type: how-to
 status: stable
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-21
 ---
 
 # 测试指南
@@ -80,6 +80,7 @@ API fixture 见 `apps/api/tests/conftest.py`；受控 E2E 夹具按运行登记�
 - <span id="本地执行器交接与负载观测" aria-hidden="true"></span>[本地执行器交接](./how-to/run-specialized-tests#本地执行器交接与负载观测)
 - <span id="数据集、存储迁移与只读站点-agent-测试" aria-hidden="true"></span>[存储与站点 Agent](./how-to/run-specialized-tests#数据集、存储迁移与只读站点-agent-测试)
 - <span id="超大图金字塔与瓦片调度测试" aria-hidden="true"></span>[超大图金字塔与瓦片](./how-to/run-specialized-tests#超大图金字塔与瓦片调度测试)
+- <span id="统一-webgpu-视觉基线与性能基准" aria-hidden="true"></span>[统一 WebGPU 视觉基线与跨媒体基准](./how-to/video-workbench-performance-regression#3-统一-webgpu-视觉基线与跨媒体基准)：`pnpm --dir apps/web gpu:visual-oracle` 校验 6 组确定性黄金帧（支持 `--write-golden` 与 `--fault-inject <hole|dash|mask-bit|clip-3d>`），配合 `gpu:unified-bench` 与 `--workbench` 实机工作台采样区分合成基准与真实渲染证据；排障见[统一 WebGPU 渲染与回退排查](./troubleshooting/webgpu-unified-rendering)
 
 ## 3. 门禁与结果判读
 
