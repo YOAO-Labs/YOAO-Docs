@@ -38,7 +38,7 @@ YOAO 对所有扩展点强制执行「发现不等于资格」：管理员显式
 | `inference`（受管安装：本机 / SSH / 离线包） | 插件市场（经非 root `plugin-deployer-runner.py`）或 `yoao plugins` CLI | 支持本机 Docker 容器与无 Docker 的受管 `uv_venv` 独立环境、免预装远端 Runner 的一次性 SSH 安装（装完即断、后续管理再授权）、Runner 流式组装的容器/`uv_venv` 离线包，以及单路径样本门禁更新与自动回滚（`rollback_failed_halted`）。见[安装官方与自定义推理插件](./inference-install) |
 | `trainer` | 插件市场训练器详情页（执行器试训核验）或 `yoao plugins trainer` | 自动复用 `yoao-trainer/v1` 执行 `validate-config` 与断网只读固定样本 `train` 试训，无需手填资格 JSON；支持 `/api/v1/admin/training/nodes/provision` 配置 `<node>/<GPU-UUID>` 训练节点。见[注册与启用训练器插件](./trainer-install) |
 | `notification_channel` | 插件市场一键容器部署 / 端点接入 / 启用内置个人通道，或 `/api/v1/admin/notification-channels` | 组织级支持[飞书](../official/notification-channel/feishu-dm)、[钉钉](../official/notification-channel/dingtalk-dm)、[企业微信](../official/notification-channel/wecom-dm)；另内置 8 种零部署个人公网 HTTPS 通道（初始 `disabled`，由超管开启，需配置 `NOTIFICATION_CHANNEL_ENCRYPTION_KEY`） |
-| `format_adapter` | 插件市场内置格式启停、接入外部端点或 `/api/v1/admin/format-adapters` | 平台内置全部 22 种进程内数据格式（`source_tier=builtin`，默认启用，超管可停用未受核心依赖的格式；受在线学习 `training:ultralytics-yolo` 依赖的 YOLO 检测/分割不可停用），外部格式适配器登记解析与导出 HTTP 端点、Bearer 密钥与支持媒体类型，参考[LabelMe JSON 插件](../official/format-adapter/labelme-json) |
+| `format_adapter` | 插件市场内置格式启停、接入外部端点或 `/api/v1/admin/format-adapters` | 市场按 [11 个内置格式家族](/user-guide/reference/export-formats) 展示。超级管理员可整组启停，训练依赖的 Ultralytics YOLO 始终启用。外部格式适配器登记解析与导出 HTTP 端点、Bearer 密钥与支持媒体类型，参考[LabelMe JSON 插件](../official/format-adapter/labelme-json) |
 | `theme` | 插件市场自助启用或 URL 导入 | 纯声明式 `--sc-*` JSON，按账号持久化同步，参考[官方主题插件](../official/theme/) |
 
 ## 安全档位与权限边界（`lan` 与 `strict`）

@@ -54,7 +54,7 @@ YOAO 外部通知渠道分为两层边界（见 [ADR-0217](https://github.com/YO
 
 ### v2 描述符与分方向能力（`yoao-format-adapter/v2`）
 
-- **`GET /setup`**：以分方向 `import`（`accept` 扩展名/MIME 列表、导入 JSON Schema `options`）与 `export`（导出 JSON Schema `options`、可选 `includes_media`）取代 v1 共用的 `option_schema`；支持声明 `group`（禁止占用内置分组 `yolo`）、`group_label`、`group_description` 与 `description`。
+- **`GET /setup`**：以分方向 `import`（`accept` 扩展名/MIME 列表、导入 JSON Schema `options`）与 `export`（导出 JSON Schema `options`、可选 `includes_media`）取代 v1 共用的 `option_schema`；支持声明 `group`（外部插件不可使用内置分组 `yolo`、`coco`、`png-mask`、`mot`、`native-json`）、`group_label`、`group_description` 与 `description`。
 - **清单一置性**：托管模式或附带 `manifest.json` 注册时，清单声明的 `protocol_version`、`format_id`、`adapter_version`、`manifest_version`、`media_types`、`capabilities`、`group` 及分方向 `import`/`export` 规格须与 `/setup` 一致。
 - **向后兼容**：既有 `yoao-format-adapter/v1` 插件继续注册与运行，平台自动将其 `option_schema` 映射到导入与导出方向（`accept` 为空、`group` 为空、不接受 `media_layout`）。
 
