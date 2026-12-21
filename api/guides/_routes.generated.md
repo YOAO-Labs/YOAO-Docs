@@ -431,6 +431,7 @@
 
 | Method | Path |
 |---|---|
+| GET | `/dataset-sources/capabilities` |
 | POST | `/dataset-sources` |
 | GET | `/dataset-sources` |
 | GET | `/dataset-sources/{source_id}` |
@@ -960,6 +961,7 @@
 | GET | `/{location_id}/directories` |
 | POST | `/{location_id}/probe` |
 | GET | `/{location_id}/probes` |
+| GET | `/{location_id}/scan-nodes` |
 
 ## `storage_maintenance.py`
 
@@ -1405,4 +1407,4 @@
 
 ---
 
-_共 118 模块 / 858 路由_
+_共 118 模块 / 860 路由_

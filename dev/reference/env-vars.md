@@ -3,7 +3,7 @@ title: 环境变量参考
 audience: [dev, ops]
 type: reference
 status: stable
-last_reviewed: 2026-12-21
+last_reviewed: 2026-12-22
 ---
 
 # 环境变量参考
