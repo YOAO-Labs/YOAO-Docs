@@ -3,7 +3,7 @@ title: 受控存储位置与迁移
 audience: [dev, project_admin, super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-12-07
+last_reviewed: 2026-12-21
 ---
 
 # 受控存储位置
@@ -26,11 +26,13 @@ last_reviewed: 2026-12-07
 | GET | `/{id}/source-summary` | 可见管理员；当前可见来源、逻辑规模 `usage` 与后台任务（独立分页） |
 | POST / PATCH | `/{id}/change-preview` · `/{id}` | 超管；预览配置差异并签发 5 分钟 `impact_token` → 提交须带 `expected_revision` 与 `impact_token` |
 | GET | `/{id}/directories` | 可见管理员；单层子目录分页 |
-| POST / GET | `/{id}/probe` · `/{id}/probes` | 可见管理员；探测 API 或指定 Celery hostname / 读取节点证据 |
+| GET | `/{id}/scan-nodes` | 可见管理员；只读返回位置可用在线扫描节点（筛选真实消费来源队列的 Worker，结合最近探测与 Agent `access_endpoint` 在线态），零源 I/O |
+| POST / GET | `/{id}/probe` · `/{id}/probes` | 可见管理员；探测 API 或指定裸 Celery hostname / 读取节点证据（Agent 位置同样校验指定 Worker 探测状态） |
 
-`StorageLocationListItem` 附带两项数据库聚合摘要（无源 I/O）：
+`StorageLocationListItem` 附带两项数据库聚合摘要（无源 I/O）与引用资格字段：
 - `health`：`observed_node_count / current_success_count / current_failure_count / stale_node_count / latest / fresh_until / measured_at`（按节点最新记录 + 统一 DB 事务时间判定，无记录为未知）。
 - `source_usage`：当前可见已采纳 head 逻辑规模，按位置去重，不跨位置相加。
+- `reference_denial_code`：当该位置暂不满足原地引用前提时返回明确原因码（如 SFTP 未匹配 `STORAGE_SFTP_ROOTS` 返回 `sftp_root_not_qualified`），否则为 `null`。
 
 ## 用途映射与九用途新分配切换
 

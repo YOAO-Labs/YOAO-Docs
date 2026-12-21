@@ -3,7 +3,7 @@ title: 只读站点 Agent
 audience: [ops, dev]
 type: how-to
 status: stable
-last_reviewed: 2026-10-26
+last_reviewed: 2026-12-21
 ---
 
 # 只读站点 Agent
@@ -25,7 +25,7 @@ yoao-storage-agent --config /etc/aap-storage-agent/agent.json --check
 
 ## 恢复语义与资源边界
 
-- **读取与关闭**：先完整读取、算摘要并复核来源再分块上传，单文件上限 `64 MiB`、单块上限 `256 KiB`；中心最多 `4` 个并发中继预算，原图读取优先于探测/浏览/扫描。读超时不等于物理句柄已关闭——关闭未决期间停领新任务，本地保留关闭证据等待对账。
+- **读取与关闭**：先完整读取、算摘要并复核来源再分块上传，单块上限 `256 KiB`。默认单文件上限 `64 MiB`；当本地配置 `max_state_bytes > 256 MiB` 时，Agent 自动在心跳 `reported_limits.capabilities` 声明 `extended_reads`，有效单文件上限为 `min(5 GiB, max_state_bytes // 2)`（由命令创建、轮询接收、本地执行与结果验收四处全程协商，未声明该能力的旧 Agent 接入点云/视频等大文件时会明确返回 `agent_capability_unsupported`）。中心最多 `4` 个并发中继预算，原件读取优先于探测/浏览/扫描。读超时不等于物理句柄已关闭——关闭未决期间停领新任务，本地保留关闭证据等待对账。
 - **三态确认与限流**：本地完成、中心收到、业务已确认独立记录；仅当身份与摘要匹配的终态确认返回后才释放待确认 stage。授权过期不再发分块，中心接收时复验期限。带宽取中心签发值与本地上限的较小值（原图分块与目录/结果正文共用，控制消息不计；重启允许有界首片突发）。
 - Agent 的只读原语、协议与中心配对可分别运行[站点 Agent 专项测试](/dev/how-to/run-specialized-tests#数据集、存储迁移与只读站点-agent-测试)。部署后用配置的 HTTPS 与只读挂载验证一次根探测和读取。
 
@@ -47,7 +47,7 @@ yoao-storage-agent --config /etc/aap-storage-agent/agent.json --check
 - `POST /agents/{id}/drain`（`expected_revision`、`draining`）：暂停新派发，保留已领取命令收尾与中继释放。
 - `POST /agents/{id}/rotate`（`expected_revision`）：要求已 drain 且无 `leased`/`received`/`unsettled` 命令。
 - `POST /agents/{id}/revoke`（`expected_revision`）：立即拒绝新任务与分块上传；旧凭据摘要保留，仅允许向已有命令的结果端点上报物理关闭元数据。
-- 心跳超 `60s` 显示离线（不删除既有样本）；命令默认签发 `45s`、最长 `120s`，同一耐久 `session` 丢失轮询响应时可重领原命令且不延长授权（已过期命令仅重投以回报关闭，不重读来源）。
+- 心跳超 `60s` 显示离线（不删除既有样本）；标准命令默认签发 `45s`、最长 `120s`，协商通过 `extended_reads` 的大文件读取命令最长支持 `600s` 读时限与 `900s` 租约，同一耐久 `session` 丢失轮询响应时可重领原命令且不延长授权（已过期命令仅重投以回报关闭，不重读来源）。
 
 ## 兼容升级
 

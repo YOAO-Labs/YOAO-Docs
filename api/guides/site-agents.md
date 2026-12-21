@@ -3,7 +3,7 @@ title: 只读站点 Agent 与传输 API
 audience: [dev, ops, super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-21
 ---
 
 # 只读站点 Agent 与传输 API
@@ -24,7 +24,7 @@ last_reviewed: 2026-12-01
 | `POST /api/v1/site-agents/agents/{agent_id}/revoke` | 立即撤销身份（停领新命令与传块），保留旧凭据摘要用于接收关闭回执 |
 | `POST /api/v1/storage-locations/agent` | 登记 `kind="agent"` 位置；`root_handle` 与 `root_revision` 须匹配当前上报值 |
 
-- **预算与状态**：`limits` 与 `reported_limits` 取较小值生效（`max_concurrency` 1–4 默认 1；`bandwidth_bytes_per_second` 1 KiB/s–1 GiB/s 默认 8 MiB/s；`max_bytes` 1 B–64 MiB 默认 64 MiB）。`state` 依据 60s 心跳窗投影为 `pending`/`online`/`degraded`/`offline`/`revoked`（超时不删样本）。
+- **预算、扩展能力与状态**：`limits` 与 `reported_limits` 取较小值生效（`max_concurrency` 1–4 默认 1；`bandwidth_bytes_per_second` 1 KiB/s–1 GiB/s 默认 8 MiB/s）。默认单文件 `max_bytes` 上限 **64 MiB**；当 Agent 本地 `max_state_bytes > 256 MiB` 时，心跳自动在 `reported_limits.capabilities` 声明 `extended_reads` 并上报 `min(5 GiB, max_state_bytes // 2)`。能力协商贯穿命令创建、轮询接收、Runner 执行与结果验收四处；当任务需要读取超 64 MiB 或携带扩展预算而 Agent 未声明 `extended_reads` 时拒绝并返回 `agent_capability_unsupported`。`state` 依据 60s 心跳窗投影为 `pending`/`online`/`degraded`/`offline`/`revoked`（超时不删样本）。
 
 ## Agent 配对与出站传输端点
 
@@ -39,8 +39,8 @@ last_reviewed: 2026-12-01
 
 ## 命令租约、分块预算与三态确认
 
-- **租约与优先级**：命令最长 **120s**（默认 45–60s，不超凭据有效期）；中心全局 **4 个中继槽位**，优先级 `read(0) > probe/browse(1) > scan(2)`。同 `session_id` 断线重轮询重投原未结清命令，不延长 `expires_at`。
-- **分块预算**：Agent 通过 `openat2` 整文件读入本地 stage（上限 **64 MiB**）校验 SHA-256 与读中无变更，按严格递增偏移上传分块（单块 ≤ **256 KiB**，最多 **1024 块**）；同块重传幂等，不同内容返 `409 agent_chunk_replay_conflict`。
+- **租约与优先级**：标准命令最长 **120s**（默认 45–60s，不超凭据有效期），扩展大文件读取命令最长支持 **600s** 读取期限 / **900s** 租约；中心全局 **4 个中继槽位**，优先级 `read(0) > probe/browse(1) > scan(2)`。同 `session_id` 断线重轮询重投原未结清命令，不延长 `expires_at`。
+- **分块预算**：Agent 通过 `openat2` 整文件读入本地 stage 校验 SHA-256 与读中无变更，按严格递增偏移（64 位整型 `received_bytes`）上传分块（单块 ≤ **256 KiB**；标准模式最多 **1,024 块** / **64 MiB**，`extended_reads` 模式下按协商上限放宽至最高 **5 GiB**）；同块重传幂等，不同内容返 `409 agent_chunk_replay_conflict`。
 - **三态回执与 `closed` 证据**：中心返回 `received`（已持久化待业务消费）/ `applied`（已消费释缓存）/ `rejected`（权限/修订/校验拒绝）。Agent 仅在本地 `closed=true` 且收到匹配终态/拒绝回执后释放 stage；超时未关句柄报 `closed=false`，中心标 `unsettled` 并保留 `StorageOperation` 账本。
 
 相关：[Agent 位置](./storage-locations#agent-位置) · [备用来源](./datasets#引用样本备用来源) · [图片核验读取](./verified-content#图片任务)

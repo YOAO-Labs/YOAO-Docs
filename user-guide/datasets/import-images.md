@@ -3,12 +3,12 @@ title: 导入图像与托管数据
 audience: [project_admin, super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-16
+last_reviewed: 2026-12-21
 ---
 
 # 导入图像与托管数据
 
-本页涵盖将图像上传或复制进平台托管存储的四种方式、上限、去重与自动建任务规则。若需零原图复制原地引用，见[数据来源与增量同步](./sources)；点云/多模态见[导入点云 / 多模态](./import-formats)；外部模型预测见[外部预测导入 / 导出](./prediction-import-export)。
+本页涵盖通过统一「新建数据集」三步向导或接口将数据上传、复制进平台托管存储的四种方式、上限、去重与自动建任务规则。若需从受控目录、外部 S3、只读 SFTP 或站点 Agent 挂载并做原地引用/托管复制及周期增量同步，见[数据来源与增量同步](./sources)；点云/多模态目录规范见[导入点云 / 多模态](./import-formats)；外部模型预测见[外部预测导入 / 导出](./prediction-import-export)。
 
 > **数据导入 ≠ 预测导入**：数据导入入库原始文件并生成任务；预测导入往已有任务写入待审候选。
 
@@ -39,9 +39,9 @@ last_reviewed: 2026-12-16
 - **内容去重**：按实际字节校验（**不按文件名、路径或 ETag**）。跨子目录同名不同内容（如 `cat/001.jpg` 与 `dog/001.jpg`）都会入库；内容相同只保留首份，其余计入 `deduped`。
 - **响应核对要点**：以 `added` 作为实际入库数；`total_in_zip` 含隐藏条目但不含被安全规则拒绝的路径，因此 `added + deduped + skipped + errors` 不一定等于 `total_in_zip`。直接调 API 可传 UUID `Idempotency-Key`（绑定 ZIP SHA-256，换文件须换键）。
 
-## 方式 C：连接器导入（大批量） {#方式-c-连接器导入大批量}
+## 方式 C：连接器批量导入（API / SDK） {#方式-c-连接器导入大批量}
 
-适用于数万文件或几百 GB 的 S3 / OSS / SFTP 数据（见[存储位置与连接器](./storage-connections)）：
+界面上已统一通过「挂载外部存储源 → 托管复制（`managed_copy`）」完成外部 S3 / SFTP 数据入库与增量跟踪；对于已有自动化脚本或无需来源账本的大批量一次性复制，仍保留后端接口 `POST /api/v1/datasets/{id}/import-from-connection` 与 SDK 契约（见[存储位置与连接器](./storage-connections)）：
 
 - 后台异步执行，按 `source_path`、`recursive`（默认开）和逗号分隔 `include_globs`（如 `*.jpg,*.png`）枚举并复制，完整核验 SHA-256 与版本后入库或按内容去重。
 - **枚举预算**（默认 **50,000 文件 / 200 GiB**，超管可在「系统设置 → 数据导入」覆盖）：受理时固化预算，枚举超限会**整体失败、不产生部分导入**，改设置不影响已在途作业。
