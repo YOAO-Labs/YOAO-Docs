@@ -86,7 +86,7 @@ import 桶已移除应用自动创建的 7 天规则（已登记预标输入由�
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
 | `ENVIRONMENT` **必填** | `development` | `development / staging / production` |
-| `YOAO_MASTER_KEY` / `YOAO_MASTER_KEY_FILE` / `YOAO_DATA_DIR` | 自动生成 / `./data` | 仅挂载给 `api` 的根密钥（值/文件二选一）；新装未设置时 `api` 自动生成 `0600` `<YOAO_DATA_DIR>/master.key` 并在库中记录指纹，同时派生 `derived-capabilities/{schedule,channel,deployer-runner}.cap` 给各非 API 消费者（通过 `YOAO_DERIVED_CREDENTIAL_FILE` 注入）；务必随数据库一并备份 |
+| `YOAO_MASTER_KEY` / `YOAO_MASTER_KEY_FILE` / `YOAO_DATA_DIR` | 自动生成 / `./data` | 新装无需填密钥。保留宿主机 `<YOAO_DATA_DIR>/plugin-keys/master.key`，仅 API 可读。外管时只填密钥或文件路径之一，单独保管原件。参见[配套备份与恢复](/ops/upgrade-guide#master-key-cutover)。 |
 | `YOAO_EDITION` | `team` | 运行版本模式：`team`（默认）要求项目显式启用已就绪推理服务，新项目不自动继承；`personal` 下兼容且活跃的推理服务对新旧项目按需自动可用（不批量写入 `project_ml_backend_pool`，单项目显式停用仍生效） |
 | `PLUGIN_SECURITY_PROFILE` / `TRUSTED_INTERNAL_NETWORKS` | `default` / 空 | 插件安全档位：`default` 放行回环与 RFC1918 私网、阻断公网 HTTP/元数据/重定向；`strict` 要求内网目标命中 `TRUSTED_INTERNAL_NETWORKS` 且强制 Bearer 令牌 |
 | `SECRET_KEY` **必填** | — | 强随机密钥（API 媒体签名；未设 `IDENTITY_EMBEDDED_SIGNING_SECRET(_FILE)` 时兼作内嵌 JWT 派生源） |

@@ -17,18 +17,20 @@ last_reviewed: 2026-12-22
 
 新建连接与既有实例编辑统一归口至插件市场右侧抽屉的「配置」标签及统一连接/编辑弹窗。在插件市场点击「连接已有服务」或从项目设置、工作台缺省态带入来源项目进入，输入服务 `IP:端口` 后服务端自动探测 `/health` 与 `/setup` 能力：
 
+- **先确认服务由谁启动**：如果是平台安装的实例，直接在原实例中启用项目，不要再填一次地址。独立运行的服务从自己的安装包读取插件标识和版本，不需要填写平台注册 ID。连接失败后可以修正配置并重试。
 - **按结构化认证结果展开凭据框与会话保护**：仅当服务端探测结果表明对端要求认证或平台处于 `strict` 安全档位时展开 Bearer Token 输入框（不只依据 `/health` 的 `401`）；令牌错误时在当前表单原地纠正并重新探测，**保留当前平台登录会话**，不会触发平台退出或静默降级为匿名请求。
 - **直连凭据原地更新与暂停后调参**：已连接的外部直连服务在「编辑实例」弹窗中支持直接验证并更新访问凭据（`PUT /api/v1/admin/ml-integrations/plugins/installations/{installation_id}/credentials`），提交前实时探活，探测失败不覆盖已保存凭据。在弹窗中点击「暂停接流」后，可直接修改最大并发（`max_concurrency`）、GPU 显存预算（`vram_budget_mb`）与驱逐优先级（`eviction_priority`）并保存，保存后手动恢复接流。
 - **连接后按版本启用项目与局部重试**：在 `YOAO_EDITION=team`（默认）模式下，弹窗通过 `GET /api/v1/plugins/manageable-projects` 列出当前账号有管理权的兼容项目（从项目或工作台进入时预选来源项目），仅对勾选项目启用且不批量授权全部项目；若服务已保存但部分项目启用失败，点击「仅重试项目启用」即可补齐，无需重复注册，试跑直达 `/projects/:id/preannotate`（单张试跑无业务写入）。在 `YOAO_EDITION=personal` 模式下，兼容且活跃的服务按需自动对新旧项目可用，无需逐个绑定（单项目显式停用仍优先生效）。
 - **单次确认异步断开**：对外部直连服务点击「断开」只需确认一次（`POST /api/v1/admin/ml-integrations/plugins/installations/{installation_id}/remove` 返回 `202`），平台立即停止新派发并在后台等待在途任务排空后清理登记，绝不读取宿主日志或停止外部服务进程。
+- **服务重启后**：如果提示进程已变化，请先确认该地址仍指向原插件，再停用并重新启用连接。若换了插件或版本，断开原连接后再接入。健康检查过期时先刷新服务状态，无需重新下载权重。
 
 ## 2. 通过本机与多节点部署器安装（Docker 与 `uv_venv`）
 
-初始化器（`scripts/ops/yoao_host.py`、`infra/systemd/yoao-plugin-deployer.service.in` 与 `infra/compose/docker-compose.plugin-deployer.yml`）自动配置非 root `plugin-deployer` Runner，并由 API 从根密钥 `YOAO_MASTER_KEY` 派生作用域凭据文件经 `YOAO_DERIVED_CREDENTIAL_FILE`（默认 `<YOAO_DATA_DIR>/derived-capabilities/deployer-runner.cap`）只读授权给目标 Runner（普通 Celery Worker 隔离）。打开插件抽屉「配置」标签发起安装时，平台调用 `POST /api/v1/admin/plugin-deployments/resolve-target` 自动解析部署目标：
+平台自动为非 root 部署器分配凭据，用户无需创建令牌或配置私网名单。打开插件抽屉「配置」标签发起安装时，平台调用 `POST /api/v1/admin/plugin-deployments/resolve-target` 自动解析部署目标：
 
 - **单目标自动选中与端口推荐**：当只有一个在线部署节点时自动选中该节点（`single_target_auto=true`）、匹配目标设备与不可变制品并推荐空闲端口（`suggested_host_port`），仅在存在多个可用节点时要求手工选择目标。
 - **容器模式（`container`）**：Runner 将标签解析为固定 `@sha256` 摘要，核验启动回执、实际设备、权重与模型能力后开放试跑；失败自动清理未激活容器并释放端口。支持 `resolve-image`、`nodes/{deployment}/{check,onboard}` 与受控 `build_plugin_image`。
-- **无 Docker 的独立 `uv_venv` 模式**：从官方目录自动取包，或选择目标机受控目录下的官方插件包。部署器创建独立虚拟环境，记录进程身份和启动代次，依赖锁不变时复用环境。旧代回执不能停止新实例。
+- **无 Docker 的独立 `uv_venv` 模式**：从官方目录自动取包，或选择目标机受控目录下的官方插件包。部署器用预检通过的 Python 创建独立虚拟环境。安装目录和校验后的归档遵循同一规则，不用调整 `PATH`。依赖锁、解释器和环境一致时复用，重启时更新进程身份和启动代次。旧代回执不能停止新实例。
 - **安装后项目启用清单与失败局部重试**：`team` 模式下可在安装前或安装完成后勾选有管理权的兼容项目（来源项目默认预选），实例就绪后自动完成项目启用并展示真实可用状态；若实例已安装成功但部分项目启用失败，平台保留已安装实例并仅对失败项目提供重试，不重装容器或环境、不显示虚假成功。`personal` 模式下安装就绪后兼容项目按需自动可用，不批量写绑定表。
 - **端口回收与单实例池启用**：部署弹窗避开已占用端口，分开显示 GPU 资格校验和实例启动。部署失败后，只有确认实例已清理，才会释放对应预留。启动或清理结果未知时，请保留部署器状态目录，按原作业核查。激活后自动启用对应单实例服务池，退役时自动移除成员并清理空池。
 - **目标机制品解析与权重缓存**：按目标机的 `os`、`arch`、`device` 与 `python_version` 解析官方目录矩阵（不支持则明确列出已发布目标）；`PluginArtifactCache` 在下载前执行磁盘预检与 SHA-256 校验，支持断点续传、跨兼容版本共享权重、独立于缓存命中的许可/授权范围校验以及按引用计数清理（卸载时绝不误删仍在用权重）。

@@ -39,7 +39,7 @@ yoao-libreyolo prepare-assets --size t --asset-dir /var/lib/yoao-libreyolo/asset
 
 | 环境变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `YOAO_PLUGIN_TOKEN_FILE` | 非回环必填 | 私有 Bearer 令牌文件路径（不少于 32 个字符）；未设置时仅允许绑定回环地址本地调试 |
+| `YOAO_PLUGIN_TOKEN_FILE` | 平台注入 | 只有受平台监督、仅监听回环地址的本机插件可省略令牌。容器和远端实例由平台单独注入 `YOAO_PLUGIN_TOKEN_FILE`，显式指定的文件无效时拒绝启动。 |
 | `YOAO_PLUGIN_DEVICE` | `cpu` | 运行设备（`cpu` 或 `cuda:0`） |
 | `YOAO_PLUGIN_ASSET_DIR` | `/var/lib/yoao-libreyolo/assets` | 已校验预训练权重目录 |
 | `YOAO_PLUGIN_DATA_DIR` | `/var/lib/yoao-libreyolo` | 私有状态目录（受管模型位于 `managed/`） |

@@ -82,7 +82,7 @@ last_reviewed: 2026-12-22
 | `MINIO_TRAINING_BUCKET` | `training` | Immutable training datasets, model artifacts and SHA256 base-model assets; no automatic expiration. Bucket names are scoped to one endpoint/environment; node caches are prepared independently. |
 | `MINIO_INPUTS_BUCKET` | `accepted-inputs` | 已受理的不可变输入对象使用独立启用版本控制的桶，不配置自动过期。 |
 
-## 项目受控训练，默认关闭。训练租约签名与执行器凭据均由 API 从 YOAO_MASTER_KEY 派生，无需单独配置。
+## 项目受控训练默认关闭。API 分域签发训练与预览租约，监督器使用节点登记时发放的槽位凭据。
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
@@ -203,10 +203,9 @@ last_reviewed: 2026-12-22
 | `YOLO_MODEL_POOL_CAP` | `2` | — |
 | `ML_BACKEND_OPERATIONS_DIR` | `./data/backend-manager` | Restricted local operation queue; the separate host runner owns Docker access. |
 | `YOAO_RUNTIME_CONFIG` | `—` | Shared host runtime startup config JSON consumed by yoao-host.py, yoao-init.py, runtime_manifest, and local plugin-deployer-runner.py. |
-| `YOAO_MASTER_KEY` | `—` | Root master key (only mounted to trusted api service; never mounted to plugins, general workers, or remote nodes). Set at most one of YOAO_MASTER_KEY and YOAO_MASTER_KEY_FILE; when unset on first start, api auto-generates &lt;YOAO_DATA_DIR&gt;/master.key (0600). |
+| `YOAO_MASTER_KEY` | `—` | Root master key (only mounted to trusted api service; never mounted to plugins, general workers, or remote nodes). Leave both unset on new installations. For an external key, set exactly one and retain it separately. |
 | `YOAO_MASTER_KEY_FILE` | `—` | — |
-| `YOAO_DATA_DIR` | `./data` | Persistent data directory owning derived-capabilities/{schedule.cap,channel.cap,deployer-runner.cap}. |
-| `YOAO_DERIVED_CREDENTIAL_FILE` | `—` | Per-process derived credential file (set only on the specific consumer process, never in shared .env). |
+| `YOAO_DATA_DIR` | `./data` | Persistent data root. Host: master.key; production and LAN Compose: plugin-keys/master.key (0600). Only the API gets the root. Launchers supply each consumer with its own read-only files. |
 | `PLUGIN_DEPLOY_OPERATIONS_DIR` | `./data/plugin-deployer` | Restricted plugin deployment queue shared by API and host-side plugin-deployer-runner.py. |
 | `PLUGIN_CONTROL_API_URL` | `—` | Consumers only: internal API origin, without /api/v1. Leave empty on the API. |
 | `PLUGIN_DEPLOYER_DEPLOYMENT_NAME` | `local` | — |

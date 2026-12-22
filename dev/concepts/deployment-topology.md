@@ -53,7 +53,7 @@ Kubernetes 编排目前不是既定路线；如果 Compose 和服务池已无法
 除 Docker Compose 外，平台通过 `scripts/ops/yoao-host.py`、`scripts/ops/yoao_credentials.py` 与统一的 `YOAO_RUNTIME_CONFIG` 支持在无 Docker、非仓库目录、非 root 普通用户与自定义端口下运行（支持受监督子进程与 systemd 用户服务两种方式）：
 
 - **目录与端口分离**：`YOAO_RUNTIME_CONFIG` 显式分离程序目录、持久数据目录、缓存目录与临时目录，以及监听地址、已分配端口与解释器/工具路径；改端口重启后原数据与已登记插件实例保持连续，退出仅回收本次启动且身份吻合的子进程。
-- **非 root `plugin-deployer` 与根密钥派生隔离**：根密钥 `YOAO_MASTER_KEY` / `YOAO_MASTER_KEY_FILE` 仅挂载给可信 `api` 进程（严禁挂载给插件、普通 Worker 或远端节点）；API 启动时按 HKDF-SHA256 在 `<YOAO_DATA_DIR>/derived-capabilities/` 生成 `0600` 作用域凭据文件（`schedule.cap`、`channel.cap`、`deployer-runner.cap`），非 root `plugin-deployer` Runner（支持 `infra/systemd/yoao-plugin-deployer.service.in` 与 `infra/compose/docker-compose.plugin-deployer.yml`）与消费 `default`/`ml`/`ml.cpu` 的 Celery Worker 分别通过 `YOAO_DERIVED_CREDENTIAL_FILE` 只读读取自身作用域文件；API 与 Worker 均不挂载 Docker Socket。
+- **进程权限**：仅 API 持有根密钥。默认 Worker 只读调度凭据和通知解密密钥；GPU 与 CPU 推理 Worker 只读输入通道凭据；独立 Inference 只读推理解密密钥。Beat 不接收插件凭据。非 root 部署器只读自己的部署凭据。 Compose 只挂载各自目录，API 和 Worker 均不挂载 Docker Socket。Linux Host 用 bubblewrap 和命名空间隔离同账号进程；需要控制容器的部署器属于受信任进程，不要向插件授予相同权限。
 - **目标机制品矩阵与引用计数权重缓存**：本机、已配对远端节点、离线打包与更新统一按目标机 `os`/`arch`/`device`/`python_version` 解析官方目录矩阵；`PluginArtifactCache` 跨兼容版本复用权重并在卸载时按引用计数安全清理，不误删仍在用文件。
 - **远端节点一次性配对与自动受限反向隧道**：无常驻 Runner 的远端主机经 `/api/v1/admin/remote-nodes/*` 一次性确认主机指纹并安装受限 Ed25519 公钥（`restrict,port-forwarding,permitlisten="127.0.0.1:*"`），私钥由 `YOAO_MASTER_KEY` 派生的 `node_ssh_key_wrap` 子密钥加密存储，日常部署、运维与隧道均自动复用（指纹漂移立即触发 `fingerprint_mismatch` 暂停操作，解除配对立即作废本地密钥、断开会话与授权并核验远端 `authorized_keys` 清理）。输入传输按实际运行位置自动选择：同机走本地路径；远端先从模型/容器进程探测预签名 URL，可达时直连 `direct_url` 且不建隧道；仅当直连失败且节点已配对时才自动打开随机临时端口（`0`）的受限反向隧道（单对象短时只读授权，不转发完整 API、对象存储、数据库或宿主目录），未配对的外部直连服务绝不被自动接管。
 

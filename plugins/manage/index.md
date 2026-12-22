@@ -51,7 +51,7 @@ YOAO 对所有扩展点强制执行「发现不等于资格」：管理员显式
 
 ## 受控宿主机与多节点插件部署器
 
-API 永不挂载 Docker Socket。根密钥 `YOAO_MASTER_KEY` 仅挂载给 `api` 进程；API 启动时按 HKDF-SHA256 在 `<YOAO_DATA_DIR>/derived-capabilities/` 生成作用域凭据文件，部署器通过 `YOAO_DERIVED_CREDENTIAL_FILE`（默认 `<YOAO_DATA_DIR>/derived-capabilities/deployer-runner.cap`）只读获取自身凭据，普通 Celery Worker 不可读取。要在插件市场执行推理、训练器或第三方格式适配器隔离的本机/远程安装、离线包导出与更新回滚，须运行非 root 独立执行器 `scripts/ops/plugin-deployer-runner.py`（初始化器 `scripts/ops/yoao_host.py` 与 `infra/compose/docker-compose.plugin-deployer.yml` 统一完成配置）：
+插件市场不要求填写平台密钥。API 不挂载 Docker Socket，普通 Worker 不能领取部署任务。要在插件市场执行推理、训练器或第三方格式适配器隔离的本机/远程安装、离线包导出与更新回滚，须运行非 root 独立执行器 `scripts/ops/plugin-deployer-runner.py`（初始化器 `scripts/ops/yoao_host.py` 与 `infra/compose/docker-compose.plugin-deployer.yml` 统一完成配置）：
 
 - **本地队列与可移植宿主配置（`YOAO_RUNTIME_CONFIG`）**：与同机 API 共享 `PLUGIN_DEPLOY_OPERATIONS_DIR` 私有目录，并消费同一份 `YOAO_RUNTIME_CONFIG` 显式区分程序、持久数据、缓存与临时目录及端口，支持受监督子进程与 systemd 用户服务两种启动方式。
 - **远程多节点模式（`--transport http`）与一次性配对远端节点**：常驻远程 GPU 节点可通过 `--transport http` 汇报 `docker_available`、`uv_available`、`execution_modes`、目标机平台信息（`os`/`arch`/`python_version`）及已占用端口；无常驻 Runner 的远端主机经 `/api/v1/admin/remote-nodes/*` 完成一次性指纹核验与受限公钥配对后，即可复用该节点部署与管理容器或 `uv_venv` 插件，并在直连对象存储不可达时自动建立随机临时端口的受限反向隧道。

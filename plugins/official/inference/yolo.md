@@ -43,7 +43,7 @@ last_reviewed: 2026-11-27
 
 | 环境变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `YOAO_PLUGIN_TOKEN_FILE` | 空 | 私有 Bearer 令牌文件路径（不少于 32 个字符）；未设置时仅允许绑定回环地址本地调试，非回环地址拒绝启动 |
+| `YOAO_PLUGIN_TOKEN_FILE` | 平台注入 | 只有受平台监督、仅监听回环地址的本机插件可省略令牌。容器和远端实例由平台单独注入 `YOAO_PLUGIN_TOKEN_FILE`，显式指定的文件无效时拒绝启动。 |
 | `YOAO_PLUGIN_DEVICE` / `YOLO_DEVICE` | `cuda:0` | 运行设备（`cpu` 或 `cuda:0`）；插件模式读取 `YOAO_PLUGIN_DEVICE` |
 | `YOAO_PLUGIN_DATA_DIR` / `YOLO_CHECKPOINTS_DIR` | `/app/checkpoints` | 资产根目录；插件模式使用 `YOAO_PLUGIN_DATA_DIR` |
 | `YOLO_MODEL_POOL_CAP` | `2` | 模型池最大常驻模型数 |

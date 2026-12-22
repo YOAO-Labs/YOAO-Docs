@@ -126,33 +126,45 @@ PY
 
 ### 单根密钥切换、单一插件清单与网络策略升级 {#master-key-cutover}
 
-平台已将原先分散的 6+ 项手工密钥收口为单一根密钥 `YOAO_MASTER_KEY` / `YOAO_MASTER_KEY_FILE`（仅挂载给 `api`），所有插件统一使用 `manifest.json`（`yoao-extension-manifest/v1`）与单一令牌文件 `YOAO_PLUGIN_TOKEN_FILE`，并移除所有插件出网白名单（改由 `PLUGIN_SECURITY_PROFILE=default|strict` 与 `TRUSTED_INTERNAL_NETWORKS` 控制）：
+**新装不需要生成插件密钥。** 新装无需手配根密钥。Host 将 `master.key` 保存在 `<YOAO_DATA_DIR>/master.key`，生产和 LAN Compose 保存在宿主机的 `<YOAO_DATA_DIR>/plugin-keys/master.key`。文件权限为 `0600`。外管时只为 API 设置 `YOAO_MASTER_KEY` 或 `YOAO_MASTER_KEY_FILE` 其中一个。所有 API 副本共用同一来源。普通 Worker、Beat、部署器和插件都不应拿到根密钥。
 
-1. **停写并备份现状**：停止 API、全部 Worker、Beat 与 `plugin-deployer` Runner，备份 PostgreSQL、旧密钥文件与私有配置：
-   ```bash
-   python3 scripts/ops/yoao-init.py backup --env-file .env.production --secrets-dir data/secrets --backup-dir /backup/yoao-secrets-$(date +%F)
-   ```
-2. **准备根密钥并执行离线重加密切换（`w2-cutover`）**：已有加密推理令牌或通知渠道凭据的存量部署，须在启动新 API 前离线运行 `w2-cutover`（按 HKDF-SHA256 重加密 `ml_backend_registry`、`notification_channels` 与 `user_notification_channel_bindings`，执行读回校验，将无法解密的历史记录标记为 `needs_reauth`，并将 `master_key_fingerprint` 写入 PostgreSQL `public.system_settings`）：
-   ```bash
-   # 生成 32 字节根密钥文件（0600，已有则复用）
-   install -m 0600 /dev/null /secure/master.key
-   python3 -c 'import secrets; print(secrets.token_urlsafe(32))' > /secure/master.key
+#### 已有根密钥：备份和恢复
 
-   # 执行离线切换（按实际存量传入旧推理/通知密钥文件）
-   python3 scripts/ops/yoao-init.py w2-cutover \
-     --dsn "$DATABASE_URL" \
-     --master-key-file /secure/master.key \
-     --legacy-inference-key-file /secure/legacy-inference.key \
-     --legacy-notification-key-file /secure/legacy-notification.key \
-     --json
+1. 暂停新作业，等待在途作业结束，停止 Beat、Worker、部署器、独立 Inference 和 API。保留原数据目录、配置和所有卷。若发现密钥缺失、存在多个来源或指纹不一致，停止升级，找回原件。**不要用新钥覆盖原密钥，也不要改库内指纹。**
+2. 导出同一停写点的 PostgreSQL 与制品。使用默认 COPY 形式的 `pg_dump --format=plain`，保留 `public.system_settings`。制品归档须覆盖已安装包、权重、安装记录及恢复所需的运行数据，不要将密钥目录混入制品。将导出文件放在受限备份目录，另行保留对象存储的一致副本。
+3. 记录并校验配套关系。以下示例使用生产 Compose；LAN Compose 同样使用 `--mode compose`。Host 将 `--mode compose --env-file .env.production --secrets-dir data/secrets` 换为 `--config` 和实际运行配置文件路径。
+
+   ```bash
+   python3 scripts/ops/yoao-init.py backup --mode compose \
+     --env-file .env.production --secrets-dir data/secrets \
+     --backup-dir /safe/credentials \
+     --database-dump /safe/database.sql --artifacts-archive /safe/artifacts.tar
    ```
-   - 核对输出 `ok: true`、`fingerprint_persisted: true` 与三张表的 `verified_readback` / `marked_needs_reauth_ids`（被标记 `needs_reauth` 的实例或通知渠道须在上线后由超管重新保存凭据）。
-   - 新装环境无需运行 `w2-cutover`：若未显式设置 `YOAO_MASTER_KEY` / `YOAO_MASTER_KEY_FILE`，`api` 首次启动会原子创建 `0600` 的 `<YOAO_DATA_DIR>/master.key` 并写入数据库指纹；若数据库已存指纹与当前密钥不匹配，`api` 将拒绝启动。
-3. **清理废弃配置与更新消费者挂载**：
-   - 从 `.env` / Compose 移除已废弃变量（`INFERENCE_PLUGIN_ENCRYPTION_KEY*`、`NOTIFICATION_CHANNEL_ENCRYPTION_KEY*`、`TRAINING_EXECUTOR_TOKEN*`、`TRAINING_LEASE_SIGNING_KEY*`、`TRAINING_PREVIEW_LEASE_SIGNING_KEY*`、`PLUGIN_DEPLOYER_RUNNER_TOKEN*`、`PLUGIN_SCHEDULE_CAPABILITY_DIR`、`PLUGIN_CHANNEL_CAPABILITY_DIR`、`PLUGIN_LAN_POLICY_ENABLED`、`INFERENCE_PLUGIN_PRIVATE_HOST_ALLOWLIST`、`INFERENCE_PLUGIN_LOOPBACK_HOST_ALLOWLIST`、`PLUGIN_CATALOG_SOURCE_HOST_ALLOWLIST`、`PERSONAL_NOTIFICATION_EGRESS_HOST_ALLOWLIST`、`ML_MANAGED_BACKEND_URLS`、`ML_MANAGED_AUTH_DIR`、`YOAO_PLUGIN_AUTH_TOKEN_FILE`、`ROUTE_CONTROL_TOKEN*`、`BACKEND_AUTH_DIR`）。
-   - 仅向 `api` 挂载 `YOAO_MASTER_KEY_FILE`（或 `YOAO_DATA_DIR`）；各非 API 消费者通过 `YOAO_DERIVED_CREDENTIAL_FILE` 只读读取 `<YOAO_DATA_DIR>/derived-capabilities/` 下对应的作用域能力文件（`celery-worker` 用 `schedule.cap`、`celery-worker-{gpu,cpu}` 用 `channel.cap`、`plugin-deployer` Runner 用 `deployer-runner.cap`）。
-   - 推理插件镜像/进程同步更新为单清单 `manifest.json` 与 `YOAO_PLUGIN_TOKEN_FILE`（`YOAO_PLUGIN_*` / `ROUTE_REGISTRY_ID`）。
-4. **备份与恢复 `master.key`**：`<YOAO_DATA_DIR>/master.key`（或显式 `YOAO_MASTER_KEY_FILE`）必须与 PostgreSQL 备份同代次妥善保管（可使用 `yoao-init.py backup` 与 `yoao-init.py restore` 校验恢复）。丢失 `master.key` 会导致 `api` 启动指纹校验失败且无法解密既有插件与通知凭据。
+
+   备份工具用实际根密钥核对 SQL 导出中的指纹，并把两个导出文件的摘要绑定到凭据快照。**它不复制数据库或制品导出。** 必须同时保存三个路径，限制读取权限。外管根密钥不写入快照，须另外保管。
+4. 在空环境恢复，先配置原外管密钥（如有），再运行以下命令。不要让目标环境指向源环境的可写目录。
+
+   ```bash
+   python3 scripts/ops/yoao-init.py restore --mode compose \
+     --env-file .env.production --secrets-dir data/secrets \
+     --backup-dir /safe/credentials \
+     --database-dump /safe/database.sql --artifacts-archive /safe/artifacts.tar
+   ```
+
+   校验通过后工具只恢复凭据和配置。将同一份数据库导出导入空库，恢复同批制品和对象存储。先启动 API，确认指纹一致，再启动其余服务。实际试跑一个已保存的推理服务并测试通知投递。若回退，必须整套恢复，不能混搭数据或仅更换密钥。
+
+#### 首次迁入单根密钥体系
+
+此前仅用独立密钥加密的部署，先按原版本方式完整备份旧库、制品、配置和旧密钥，确认可恢复，再停机离线转换。仅当已确认从未使用过平台根密钥时，才由运维在密钥管理系统配置新的受控来源。已有根密钥必须复用原件。不要对缺钥或错钥的库执行转换来绕过指纹检查。
+
+```bash
+python3 scripts/ops/yoao-init.py w2-cutover --mode compose \
+  --env-file .env.production --secrets-dir data/secrets --dsn "$DATABASE_URL" \
+  --legacy-inference-key-file /secure/legacy-inference.key \
+  --legacy-notification-key-file /secure/legacy-notification.key --json
+```
+
+核对 `fingerprint_persisted`、`verified_readback` 和 `marked_needs_reauth_ids`。如有需要重新授权的记录，重新保存并验证对应凭据。清除旧环境变量及挂载，重建使用单一 `manifest.json` 的插件实例，按上面的步骤制作第一套配套备份。只有受平台监督、仅监听回环地址的本机插件可省略令牌。容器和远端实例由平台单独注入 `YOAO_PLUGIN_TOKEN_FILE`，显式指定的文件无效时拒绝启动。
 
 ### 视频媒体处理与标注类型
 

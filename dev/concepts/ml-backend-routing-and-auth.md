@@ -65,16 +65,17 @@ flowchart TD
 | :--- | :--- | :--- |
 | 平台登录凭据 / API Key | 浏览器或 SDK → 平台 API | 用户角色、项目与 scope 权限 |
 | 插件访问 Token（`YOAO_PLUGIN_TOKEN_FILE`） | 平台 API/worker → 推理插件 | 单一服务入口认证（保护 `/setup`、`/predict`、`/control/*`、`/v1/yoao-routing/*` 与模型回流，不授予平台权限） |
-| 平台根密钥（`YOAO_MASTER_KEY`）与派生能力文件 | 仅 `api` 持有根密钥；Worker/部署器持派生 `.cap` | `api` 加密存储插件/通知凭据与远端节点 Ed25519 私钥（`node_ssh_key_wrap`），并派生训练租约签名与 `schedule.cap`/`channel.cap`/`deployer-runner.cap` |
+| 平台根密钥 | 仅 `api` 持有 | 推理凭据、通知凭据、节点私钥、训练和预览租约使用不同子密钥。调度、输入授权与部署各有独立凭据。 |
 | GPU 准入与控制签名凭据 | 平台仲裁组件 → 受管 Backend | 带资源、代际、范围与有效期的执行/控制许可 |
 
 ## 统一推理连接与根密钥派生模型
 
 所有推理服务统一通过单一 `direct_plugin` 连接模型注册与管理（不再区分托管凭据与外部后端模式）：
 
-- **插件侧单令牌约束**：插件只读取 `YOAO_PLUGIN_TOKEN_FILE`。未设置时仅允许绑定回环地址（`127.0.0.1` / `::1` / `localhost`）用于本地开发调试，绑定非回环地址则 fail-closed 拒绝启动；设置后严格以单一 Bearer 令牌保护 `/setup`、`/predict`、`/control/*`、`/v1/yoao-routing/*` 与模型回流端点，仅 `/health` 公开。
+- **插件认证**：只有受平台监督、仅监听回环地址的本机插件可省略令牌。容器和远端实例由平台单独注入 `YOAO_PLUGIN_TOKEN_FILE`，显式指定的文件无效时拒绝启动。`/health` 公开不代表 `/setup` 或 `/predict` 可以匿名访问。
 - **平台侧认证与加密**：在 `PLUGIN_SECURITY_PROFILE=default` 档位下支持可选 Bearer 令牌（`auth_method=none` 或 `token`）；在 `strict` 档位下强制要求 Bearer 令牌。已保存的推理 Token 由 `api` 从根密钥 `YOAO_MASTER_KEY` 经 HKDF-SHA256 派生的 `inference_credentials` Fernet 子密钥静态加密存储。
-- **根密钥零配置初始化与指纹校验**：新装未显式提供 `YOAO_MASTER_KEY` / `YOAO_MASTER_KEY_FILE` 时，`api` 原子生成 `0600` 权限的 `<YOAO_DATA_DIR>/master.key` 并将指纹持久化到 PostgreSQL `public.system_settings`（`master_key_fingerprint`）；后续启动若密钥指纹与数据库不一致（或存在既有密文但未提供原密钥），`api` 拒绝启动以防静默丢密。
+- **访问和管理分开**：直连令牌只用于访问服务。平台先核实插件身份与启动标识，拒绝把已经绑定注册 ID 或受管 GPU 的实例再次登记。预测前核对当前进程，不为直连创建受管路由密钥。服务换进程后，停用并重新启用连接以确认新进程；断开仅停止派发，不终止对端进程。
+- **持久化与恢复**：新装无需手配根密钥。Host 将 `master.key` 保存在 `<YOAO_DATA_DIR>/master.key`，生产和 LAN Compose 保存在宿主机的 `<YOAO_DATA_DIR>/plugin-keys/master.key`。外管时在 API 端二选一设置 `YOAO_MASTER_KEY` 或 `YOAO_MASTER_KEY_FILE`。启动时校验数据库指纹，缺失或不匹配时先恢复同批备份。
 - **编辑与轮换**：外部直连实例可通过 `PUT /api/v1/admin/ml-integrations/plugins/installations/{id}/credentials` 原地更新访问凭据（先向目标服务实时探活验证，失败不覆盖现值）；留空编辑 `token` 保留原加密值（不关闭认证）；轮换插件令牌时须两端同步更新 `YOAO_PLUGIN_TOKEN_FILE` 与注册表 Token 后重验健康（见[本机 ML 服务维护](../../ops/deploy/ml-backend-maintenance)）。
 
 ## 常见状态排查
@@ -84,6 +85,7 @@ flowchart TD
 | 非回环插件启动失败 | 未配置 `YOAO_PLUGIN_TOKEN_FILE` 或文件不可读 | 检查令牌文件路径、权限（`0600`）与非空 ASCII 内容 |
 | `/health` 成功或 healthy | 进程可响应健康探针 | 受保护接口认证、模型与 GPU 准入 |
 | Backend 返回 `403` | 未通过入口认证 | 核对插件 `YOAO_PLUGIN_TOKEN_FILE` 与注册表 `token` 值一致 |
-| API 启动报指纹不匹配 | `YOAO_MASTER_KEY` 与库内 `master_key_fingerprint` 不一致 | 恢复原 `master.key` 备份，或存量升级运行离线 `yoao-init.py w2-cutover` |
+| `health_stale` | 健康检查超过有效期 | 刷新服务状态后重试；不需要重新批准权重 |
+| API 启动报指纹不匹配 | 根密钥与数据库不配套 | 停止写入，按[恢复步骤](/ops/upgrade-guide#master-key-cutover)找回原密钥和同批数据，不能用新钥覆盖 |
 
 实现入口：`apps/api/app/core/master_key.py`、`services/ml_client.py`、`services/ml_routing/`、`yoao_plugin_sdk.inference.runtime.plugin_service`；决策参考 [ADR-0050](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0050-ml-backend-service-pools-and-request-routing.md)。

@@ -15,7 +15,8 @@ last_reviewed: 2026-11-27
 ## 任务字段、端点总览与鉴权
 
 - **任务词表**（`packages/python-sdk/src/yoao_task_contract`）：规范 `task` 为 `detect / segment / classify / pose / obb / ocr / doc_layout / tracker / interactive_seg`。参考 backend 在 `/setup` 声明 `task_contract_revision=1`，预测经 `context.task` 接收任务，`context.type` 仅传提示模式（`text / point / interactive_box / exemplar / mask / scribble`）；未声明修订的旧 backend 由平台在传输层恢复旧视觉 `context.type`。`POST /reload` 用 `modality=image|video`（兼容旧 `task_type`）。
-- **鉴权**：插件统一只读取 `YOAO_PLUGIN_TOKEN_FILE` 单一令牌文件。未设置时，仅绑定回环地址（`127.0.0.1` / `::1` / `localhost`）允许本地无令牌开发调试，绑定非回环地址则 fail-closed 拒绝启动；设置后严格以单一 Bearer 令牌（`Authorization: Bearer <token>`）保护 `/setup`、`/predict`、模型回流、`/control/*` 与 `/v1/yoao-routing/*`，仅 `/health` 保持公开。平台在 `default` 安全档位支持可选 Bearer 令牌，`strict` 档位强制要求 Bearer 令牌。
+- **鉴权**：使用 SDK 提供的认证，不自行读取令牌或实现第二套鉴权。只有受平台监督、仅监听回环地址的本机插件可省略令牌。容器和远端实例由平台单独注入 `YOAO_PLUGIN_TOKEN_FILE`，显式指定的文件无效时拒绝启动。`/health` 保持公开；启用认证后，访问 `/setup`、`/predict`、控制、路由与模型回流端点都要提供同一实例的 Bearer 令牌。
+- **直连进程校验**：连接时平台要求 `/health` 在响应头原样回显本次健康挑战，读取 `residency.boot_id`，再核对 `/setup` 中的身份和能力。发送 `POST /predict` 时，平台用 `X-YOAO-Direct-Boot-ID` 指明已核验的进程。SDK 拒绝重复、与当前进程不符或发送给受管实例的启动标识（409）。此标识不能代替访问凭据。
 
 | 端点 | 方法 | 用途 | 条件 |
 | --- | --- | --- | --- |
@@ -138,7 +139,7 @@ last_reviewed: 2026-11-27
 
 `/setup` 是能力唯一真相源（架构决策见 [ADR-0020](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0020-ml-backend-capability-negotiation.md)、[ADR-0036](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0036-ml-backend-capability-protocol-v2-multi-model.md)）。
 
-- **顶层字段**：必填 `name`、`version`、`model_version`；推荐 `protocol_version`（`"2.1"` 或 `"2.2"`）、`compat_protocol_versions`、`task_contract_revision: 1`、`infra`（`pytorch|onnx|paddle|tensorrt|openvino|other`）、`warmup_endpoint`、`model_metadata_endpoint`、`managed_lifecycle`、`models[]`。缺少 `models[]` 时平台由顶层字段合成隐式单 model `id="default"`。
+- **直连服务**：使用 `protocol_version: "2.2"`，通过 `plugin_identity` 返回清单里的 `plugin_id` 和 `version`。声明实际运行设备、并发池和非空 `models[]`，不要填入受管实例的 `registry_id` 或 GPU 绑定。缺少身份或模型时无法登记。`infra`、`warmup_endpoint`、`model_metadata_endpoint` 和 `managed_lifecycle` 按实际支持的能力声明。
 - **`models[]` 条目关键字段**：`id`、`display_name`、`task`、`model_family`、`infra?`、`is_interactive`、`composition`（`atom` 默认 / `composite`，编排下游选择器仅收 `atom`）、`supported_prompts`、`supported_inputs`、`supported_geometric_outputs`、`output_attribute_types`、`output_attribute_schema`（`select/multiselect` 的 `options` 须为 `[{value,label}]`）、`supported_text_outputs`、`supported_trackers`、`text_driven_trackers`、`supported_variants`（多轴 `{key,title,variants:[{value,label,vram_gb?,tier?,recommended?}]}`）、`variant_combinations`（非笛卡尔积合法组合白名单）、`variants_shared_across_tasks`、`default_variants`（优先级：项目级 > backend > 启动 env）、`default_thresholds`、`resource_profile: {device, batchable}`、`params`（Draft-07 子集；`x-platform-role` 取 `confidence|iou|maxDet|textThreshold|simplifyTolerance|modelVariant`）。
 
 | `task` | 几何输出（`supported_geometric_outputs`） | result type |
