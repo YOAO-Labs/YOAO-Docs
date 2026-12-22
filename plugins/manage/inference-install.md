@@ -213,6 +213,8 @@ yoao plugins approve-assets --state-dir ./plugin-state --descriptor selections.j
 - 若本机 CPU 模式的独立 uv 进程异常退出，请保留部署器状态目录，在原节点选择重启、停止或卸载。部署器须确认系统没有重启、原进程和进程组都已消失且端口空闲。平台核对当前作业、启动身份和修订后才允许继续。端点超时本身不能证明进程已退出。此路径不适用于 GPU 或 SSH 实例。
 - 远端 SSH 实例启动后失联，先刷新插件市场，核对实例、修订、节点配对状态和主机指纹。「查看日志」只读，不会恢复流量或解除核查。要接收请求，选择「恢复并启用远程实例」（自动复用已配对节点密钥；若主机指纹漂移或已解绑，须先重新配对）。部署器核对原作业与远端进程，不会另起一个实例。只需清理时，选择停止或卸载。
 - 若启动身份不匹配，请保留状态目录并核查目标机。CUDA 设备、驱动或镜像变更后，须重新通过资格核验。若本机容器重启回包丢失，在原节点重启部署器，或使用原状态目录重试 `restart`。
+- **本机 GPU 容器跨宿主机重启无人值守恢复与三态治理**：通过独立节点配对（`/api/v1/admin/plugin-deployments/nodes/pair`）托管的本机容器插件会记录持久化期望状态（`desired_state`: `running` / `stopped`、`intent_revision`）与宿主机内核启动标识（`host_boot_id`）。宿主机整机重启后，部署节点自动识别已退出的 `desired_state = "running"` 实例，越过旧 GPU 令牌有效期围栏（`token_expiry_high_water`）提交 `host_reboot` 离线终止证明，原位重建候选容器并按恢复前快照精确还原服务池开关与成员接流状态；宿主机 NVIDIA 驱动版本变化时对同镜像自动重跑 `qualify`。管理员手动停止的实例保持 `desired_state = "stopped"`，重启后不会被自动拉起。单实例退避（5 秒起步、上限 5 分钟、15 分钟最多 5 次）或人工核查阻塞仅锁定该实例及其 GPU/端口，不阻塞同节点其他 GPU 实例及只读日志查看。
+- **存量缺少历史 `host_boot_id` 实例的一次性接管**：升级前已存在的离线容器因缺少历史 `host_boot_id`，默认阻塞无人值守自动恢复。在插件市场实例详情页点击「只读预检存量接管」（`GET /api/v1/admin/plugin-deployments/installations/{id}/legacy-takeover-preflight`）确认原容器非运行、启动与退出时间早于当前内核启动时刻、原容器 cgroup 零存活进程且目标端口空闲后，由超级管理员发起一次性受审计接管（`POST /api/v1/admin/plugin-deployments/installations/{id}/legacy-host-reboot-takeover`）并在新代次写入正式 `host_boot_id` 基线。
 - 保留同一安装身份并更换运行容器时，使用 `restart`；重启返回 `active` 后，须用原状态目录重新执行 `approve-assets`，并在服务池管理显式 `resume` 成员。
 
 ```bash

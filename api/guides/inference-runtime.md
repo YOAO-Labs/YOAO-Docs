@@ -73,3 +73,7 @@ yoao-video-restore --database-url-file /secure/restore-dsn --status "$RESTORE_ID
 ```
 
 退出码 `0` 仍可能为 `pending`，须核对 `controller epoch`/`incarnation` 与完成回执后才恢复普通 claim；操作前须先满足[恢复前提](/ops/deploy/docker-compose#_5-0-恢复前提与执行权)。完整边界见[唯一部署台账](/dev/concepts/module-deployment)。
+
+### 跨宿主机重启离线终止与路由收口
+
+当本机容器模式 GPU 推理插件因宿主机整机重启离线时，GPU 权威提供专用离线终止控制路径（`POST /internal/inference/gpu/v1/installations/{installation_id}/offline-terminate`），按 `termination_kind`（`host_reboot` 或 `legacy_host_reboot_takeover`）在数据库 `yoao_inference_gpu_v1.gpu_authority_step('installation_offline_terminal', ...)` 核验 `owner_node_id`、`host_boot_id` 变化及 `token_expiry_high_water` 围栏，随后在 Redis 账本定向结清目标后端旧代次租约并返回 `unloaded: false` 的离线终止证明。路由层凭已提交的离线终止证明调用 `yoao_inference_routing_v1.reconcile_offline_host_reboot_scopes` 收口旧 `boot_id` 下已消亡的 `uncertain` / 过期 `reserved` / SAM3 `tracker` 作用域（零业务重放，未关闭的非 tracker 活跃作用域继续 fail-closed），再由原位重建的新代次容器完成路由替换授权与激活。

@@ -123,6 +123,11 @@
 | POST | `/resolve-target` |
 | POST | `/nodes/{deployment}/check` |
 | POST | `/nodes/{deployment}/onboard` |
+| POST | `/nodes/pair` |
+| GET | `/nodes` |
+| POST | `/nodes/{node_id}/revoke` |
+| GET | `/installations/{installation_id}/legacy-takeover-preflight` |
+| POST | `/installations/{installation_id}/legacy-host-reboot-takeover` |
 | POST | `/runners/heartbeat` |
 | POST | `/runners/claim` |
 | POST | `/runners/jobs/{job_id}/progress` |
@@ -162,6 +167,7 @@
 | PUT | `/installations/{installation_id}/assets` |
 | POST | `/installations/{installation_id}/activate` |
 | POST | `/installations/{installation_id}/disable` |
+| POST | `/installations/{installation_id}/desired-state` |
 | POST | `/installations/{installation_id}/quiesce` |
 | POST | `/installations/{installation_id}/retire` |
 | POST | `/installations/{installation_id}/cancel-prepared` |
