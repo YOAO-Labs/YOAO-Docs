@@ -58,9 +58,6 @@
 | GET | `/` |
 | GET | `/{registry_id}` |
 | POST | `/{registry_id}/probe` |
-| PUT | `/{registry_id}/storage-host` |
-| POST | `/{registry_id}/authorize` |
-| POST | `/{registry_id}/disconnect` |
 | POST | `/{registry_id}/batch-route` |
 | POST | `/{registry_id}/batch-grant` |
 | GET | `/inputs/{grant_token}` |
@@ -142,9 +139,9 @@
 | POST | `/updates/check` |
 | PUT | `/updates/{installation_id}/policy` |
 | POST | `/updates/{installation_id}/apply` |
-| POST | `/ssh/fingerprint` |
 | POST | `/runners/channel-state` |
-| POST | `/runners/ephemeral-credentials/{credential_id}/consume` |
+| POST | `/runners/paired-node-credentials` |
+| POST | `/runners/paired-node-fingerprint-mismatch` |
 | POST | `/jobs` |
 | GET | `/jobs/{job_id}` |
 | POST | `/jobs/{job_id}/acknowledge` |
@@ -188,6 +185,20 @@
 | GET | `/admin/preannotate-queue` |
 | POST | `/admin/preannotate-queue/bulk-clear` |
 | GET | `/admin/preannotate-summary` |
+
+## `admin_remote_nodes.py`
+
+| Method | Path |
+|---|---|
+| POST | `/fingerprint` |
+| GET | `/` |
+| GET | `/{node_id}` |
+| POST | `/pair` |
+| POST | `/{node_id}/re-pair` |
+| POST | `/{node_id}/confirm-pair` |
+| POST | `/{node_id}/unpair` |
+| POST | `/{node_id}/mark-cleaned` |
+| GET | `/{node_id}/cleanup-command` |
 
 ## `admin_system_health.py`
 
@@ -1417,4 +1428,4 @@
 
 ---
 
-_共 119 模块 / 865 路由_
+_共 120 模块 / 871 路由_

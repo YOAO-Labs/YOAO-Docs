@@ -54,7 +54,7 @@ flowchart TD
 - **插件身份、多运行模式与异步移除**：受管推理插件同时支持容器（绑定不可变 OCI `@sha256` 摘要）与无 Docker 的 `uv_venv`（绑定类型化 OS 进程身份：`pid`、`pgid`、`start_ticks`、`host_boot_id`、`launch_generation`、`lockfile_sha256`），以及外部直连 HTTP 服务。统一异步移除入口（`POST /api/v1/admin/ml-integrations/plugins/installations/{id}/remove` → `202`）区分受管实例的 `uninstall` 与直连服务的 `disconnect`：一次确认后立即停止新派发（`disable` + `drain`），后台等待在途执行与 Tracker 范围精确退出并核对依赖后清理（外部直连断开不停止外部进程）；重复提交复用同一活动移除作业，超时或结果待确认时置 `uncertain` 并提供 `recheck` 复核。`disable` 在全部路由模式阻断新流，`quiesce` 须待全部在途执行与 Tracker 范围完成精确退出并返回 `safe_to_stop` 方可停机。
 - **样本门禁更新与自动回滚**：插件更新统一按新安装身份拉起候选制品，经独立探活与固定样本真实推理验证后执行单次路由与项目服务池切流（旧任务保持原版本）；候选失败自动恢复旧制品并复测，复测失败停流并告警 `rollback_failed_halted`。
 - **安全档位与认证错误隔离**：默认使用 `PLUGIN_SECURITY_PROFILE=default`，放行回环与 RFC1918 私网并支持可选 Bearer 令牌，硬阻断公网明文 HTTP、元数据、链路本地与重定向；设为 `PLUGIN_SECURITY_PROFILE=strict` 时要求内网目标命中 `TRUSTED_INTERNAL_NETWORKS` 且强制携带 Bearer 令牌（不再使用独立的插件出网白名单）。预检与实际请求均固定 DNS 解析目标，拦截元数据、链路本地、危险 IPv6 映射及重定向绕过。插件侧返回 `401/403` 时以独立服务认证错误呈现并保留平台登录会话，绝不静默降级为匿名调用。
-- **远端推理受限 SSH 数据通道**：分开检查「平台 → 模型」与「模型 → 输入」连通性。仅可出站 SSH 而无法直连对象存储回程时，按需建立绑定项目、作业、对象版本、内容摘要与有效期的受限转发通道（仅暴露指定输入，不转发完整 API、对象存储、数据库或宿主目录），禁止直接把 `127.0.0.1`、容器域名或本地路径交给远端节点。
+- **远端节点一次性配对与自动数据路由**：远端 SSH 主机经 `/api/v1/admin/remote-nodes/*` 一次性确认主机指纹并安装受限 Ed25519 公钥（`restrict,port-forwarding,permitlisten="127.0.0.1:*"`），私钥由 `YOAO_MASTER_KEY` 派生的 `node_ssh_key_wrap` 子密钥封装保存；日常部署、更新与隧道自动复用，指纹漂移立即触发 `fingerprint_mismatch` 暂停操作，解除配对立即作废本地私钥、切断会话与授权并核验远端 `authorized_keys` 清理（离线标记 `cleanup_pending`）。平台分开检查「平台 → 模型」与「模型 → 输入」并按实际运行位置自动路由：同机用本地路径；远端先从模型实际进程/容器探测预签名 URL，直连可达直接走 `direct_url` 且不建隧道；仅当直连失败且节点已配对时才自动建立随机临时端口（`0`）的受限反向隧道，签发绑定项目、作业、对象版本、内容摘要与短有效期的单对象只读授权（不转发完整 API、对象存储、数据库或宿主目录，绝不把 `127.0.0.1`、容器域名或本地路径交给远端节点）。未配对 SSH 的外部直连服务不会被自动接管。
 - **训练模型回流**：冻结训练数据 → 成功执行 → 添加候选模型 → 安装到认证实例 → 固定验证样本试用 → 负责人人工发布 → 新任务冻结模型、类别与实例。
 
 ## 平台凭据分工
@@ -65,7 +65,7 @@ flowchart TD
 | :--- | :--- | :--- |
 | 平台登录凭据 / API Key | 浏览器或 SDK → 平台 API | 用户角色、项目与 scope 权限 |
 | 插件访问 Token（`YOAO_PLUGIN_TOKEN_FILE`） | 平台 API/worker → 推理插件 | 单一服务入口认证（保护 `/setup`、`/predict`、`/control/*`、`/v1/yoao-routing/*` 与模型回流，不授予平台权限） |
-| 平台根密钥（`YOAO_MASTER_KEY`）与派生能力文件 | 仅 `api` 持有根密钥；Worker/部署器持派生 `.cap` | `api` 加密存储插件/通知凭据并派生训练租约签名与 `schedule.cap`/`channel.cap`/`deployer-runner.cap` |
+| 平台根密钥（`YOAO_MASTER_KEY`）与派生能力文件 | 仅 `api` 持有根密钥；Worker/部署器持派生 `.cap` | `api` 加密存储插件/通知凭据与远端节点 Ed25519 私钥（`node_ssh_key_wrap`），并派生训练租约签名与 `schedule.cap`/`channel.cap`/`deployer-runner.cap` |
 | GPU 准入与控制签名凭据 | 平台仲裁组件 → 受管 Backend | 带资源、代际、范围与有效期的执行/控制许可 |
 
 ## 统一推理连接与根密钥派生模型

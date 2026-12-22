@@ -2,7 +2,7 @@
 audience: [dev, ops]
 type: explanation
 status: stable
-last_reviewed: 2026-12-19
+last_reviewed: 2026-12-22
 ---
 
 # 部署拓扑
@@ -54,8 +54,8 @@ Kubernetes 编排目前不是既定路线；如果 Compose 和服务池已无法
 
 - **目录与端口分离**：`YOAO_RUNTIME_CONFIG` 显式分离程序目录、持久数据目录、缓存目录与临时目录，以及监听地址、已分配端口与解释器/工具路径；改端口重启后原数据与已登记插件实例保持连续，退出仅回收本次启动且身份吻合的子进程。
 - **非 root `plugin-deployer` 与根密钥派生隔离**：根密钥 `YOAO_MASTER_KEY` / `YOAO_MASTER_KEY_FILE` 仅挂载给可信 `api` 进程（严禁挂载给插件、普通 Worker 或远端节点）；API 启动时按 HKDF-SHA256 在 `<YOAO_DATA_DIR>/derived-capabilities/` 生成 `0600` 作用域凭据文件（`schedule.cap`、`channel.cap`、`deployer-runner.cap`），非 root `plugin-deployer` Runner（支持 `infra/systemd/yoao-plugin-deployer.service.in` 与 `infra/compose/docker-compose.plugin-deployer.yml`）与消费 `default`/`ml`/`ml.cpu` 的 Celery Worker 分别通过 `YOAO_DERIVED_CREDENTIAL_FILE` 只读读取自身作用域文件；API 与 Worker 均不挂载 Docker Socket。
-- **目标机制品矩阵与引用计数权重缓存**：本机、按需 SSH、离线打包与更新统一按目标机 `os`/`arch`/`device`/`python_version` 解析官方目录矩阵；`PluginArtifactCache` 跨兼容版本复用权重并在卸载时按引用计数安全清理，不误删仍在用文件。
-- **受限远端 SSH 数据通道**：当远端推理或训练节点无法直连平台对象存储回程且仅可出站 SSH 时，按需建立独立的受限转发通道（仅暴露指定输入与受限控制路径，不转发完整 API、对象存储、数据库或宿主目录），安装用 SSH 凭据用完即断。
+- **目标机制品矩阵与引用计数权重缓存**：本机、已配对远端节点、离线打包与更新统一按目标机 `os`/`arch`/`device`/`python_version` 解析官方目录矩阵；`PluginArtifactCache` 跨兼容版本复用权重并在卸载时按引用计数安全清理，不误删仍在用文件。
+- **远端节点一次性配对与自动受限反向隧道**：无常驻 Runner 的远端主机经 `/api/v1/admin/remote-nodes/*` 一次性确认主机指纹并安装受限 Ed25519 公钥（`restrict,port-forwarding,permitlisten="127.0.0.1:*"`），私钥由 `YOAO_MASTER_KEY` 派生的 `node_ssh_key_wrap` 子密钥加密存储，日常部署、运维与隧道均自动复用（指纹漂移立即触发 `fingerprint_mismatch` 暂停操作，解除配对立即作废本地密钥、断开会话与授权并核验远端 `authorized_keys` 清理）。输入传输按实际运行位置自动选择：同机走本地路径；远端先从模型/容器进程探测预签名 URL，可达时直连 `direct_url` 且不建隧道；仅当直连失败且节点已配对时才自动打开随机临时端口（`0`）的受限反向隧道（单对象短时只读授权，不转发完整 API、对象存储、数据库或宿主目录），未配对的外部直连服务绝不被自动接管。
 
 ### 受控训练计算节点（Training Executor）与在线学习协同
 
@@ -64,7 +64,7 @@ Kubernetes 编排目前不是既定路线；如果 Compose 和服务池已无法
 - **拉取式执行器与规范资源标识**：训练使用独立的 `training-executor` 监督器（支持 `infra/compose/docker-compose.training.yml` 容器与 `yoao-training-executor@.service.in` 宿主机服务），通过 `/api/v1/admin/training/nodes/provision` 统一分配规范资源 ID（`<node>/<GPU-UUID>`、`<node>/cpu-N`、`<node>/augmentation-preview/cpu-0`），绝不以易变的槽位序号替代物理卡。
 - **物理 GPU 独占锁与独立状态目录**：每个训练槽维护独立状态目录并利用 OS 文件锁（`flock`）保证物理 GPU 严格独占，每节点仅运行一个 CPU 预览进程，彻底杜绝多实验并发导致的 CUDA OOM。
 - **槽位受限凭据与 Worker 协同边界**：执行器令牌按节点、用途（`training`/`preview`）与物理设备槽位隔离签发（平台仅存校验摘要，租约签发密钥不下发），强制拦截跨槽领取与撤权令牌。同时，消费 `default`、`ml.cpu` 与 `export` 队列的 Celery Worker 需同步配置相同的训练功能开关与训练目录，驱动自动学习策略、超参搜索、逐样本评估与主动选样。
-- **存储拓扑与增量同步**：训练包与产物独立存储于 MinIO `training` 桶（不可变、不设置生命周期过期），双向可达时执行器使用短期预签名 URL，仅出站 SSH 节点经受限训练数据通道按冻结清单增量同步并校验归属、摘要与加载成员。
+- **存储拓扑与增量同步**：训练包与产物独立存储于 MinIO `training` 桶（不可变、不设置生命周期过期），双向可达时执行器使用短期预签名 URL（`direct_url`），直连不可达的已配对远端节点自动经随机临时端口的受限训练反向隧道按冻结清单增量同步并校验归属、摘要与加载成员。
 
 ## 生产入口与端口
 
