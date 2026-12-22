@@ -87,6 +87,7 @@ uv run python scripts/validate_gpu_arbitration.py run --manifest /tmp/aap-gpu-ac
 
 - **固定阈值**：稳定显存窗口 5 样本 × 0.5s 最大波动 ≤64 MiB；多卡 / 跨宿主并行重叠 ≥500ms（跨宿主扣除 PG 时钟 RTT）；90% 显存回收仅适用隔离 full-unload。
 - **deadline 与驱逐冻结**：`enforce` 下 `ml_predict_timeout` 必须 ≤150s（超限报 `gpu_config_invalid`），admission 将卡级 `reconcile_deadline_ms` 原子续至 hard deadline 后（≤5 分钟）。`draining → unloading` 原子冻结 `eviction_branch=unload` 并移除自动过期，仅同 owner / generation 可完成 `unloading → unloaded`。
+- **跨宿主机重启离线终止证明与定向结清**：仅允许在宿主机内核 `host_boot_id` 变化（`termination_kind = "host_reboot"`）或经 `super_admin` 预检签发的存量一次性接管（`legacy_host_reboot_takeover`）下触发离线终止。仲裁器须核验单调时间已越过旧代次 `token_expiry_high_water` 与租约 `hard_deadline_ms`，严禁伪造 `unloaded = True`；定向 Lua 结清仅释放目标 `backend_registry_id` 旧 `source_generation` 的残留租约（含 `reservation_lease_id`）并将该后端推进至 `unloaded`，不得影响同卡其他活跃后端，且兼容 Redis 清空冷启动重建。
 - **收尾**：核对 `runtime_ephemera_clean=true`、无残留 lease / ticket / queue / transition，归档后 `rm -rf /tmp/aap-gpu-acceptance`。任何 `blocked`/Unknown/物理身份不符均禁止提升至 `enforce`。
 
 相关：[生产部署](/ops/deploy/docker-compose) · [ML Backend 不可用](/ops/runbooks/ml-backend-down) · [Inference Protocol v2](/plugins/protocols/inference-v2) · [ADR-0049](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0049-cross-backend-gpu-memory-arbitration.md)
