@@ -3,7 +3,7 @@ title: 独立工作树开发环境
 audience: [dev]
 type: how-to
 status: stable
-last_reviewed: 2026-12-20
+last_reviewed: 2026-12-22
 ---
 
 # 独立工作树开发环境
@@ -37,6 +37,7 @@ pnpm dev:worktree -- up --with-worker
 
 - **身份与凭据**：`.worktree/identity.json` 保存稳定 ID；受限运行账号 `yoao_wt_<id>_<mode>_app` 及两个 Jobs 账号凭据存于 `0600` 文件（`runtime-credentials.json`、`jobs-{dispatch,publication}-credentials.json`）。**切勿复制、软链或删除 `.worktree/`**；损坏或归属不匹配时拒绝自动接管（旧 `aap` 命名环境须用匹配旧工具退役）。
 - **最小权限注入**：前端仅获公开配置；API/普通 worker 经匿名管道拿受限运行连接并清空迁移/Identity/Inference 专用连接变量。进程身份同时校验 Linux `boot_id`、`/proc/<pid>/stat` `start_ticks`、工作树范围与命令摘要（不以 `ps lstart` 判身份）。
+- **主检出存储保护隔离**：主开发环境的受管存储配置代次、部署清单与维护回执固定存放在仓库外的 `~/.local/state/ai-annotation-platform/development-runtime/storage-guard/`，不写入仓库根 `.env` 或 `.env.local`。`scripts/orca-worktree-setup.sh` 仅共享基础 `.env` / `.env.local`，`pnpm dev:worktree` 仅向工作树子进程注入独立库、桶、Redis 与端口；工作树的初始化、运行与销毁不会继承或改写主环境的存储配置代次、systemd drop-in 与服务，也禁止在工作树中调用主检出 `ai-annotation-platform-dev-restart` 操作主环境（见[主开发环境存储配置保护](/ops/deploy/development#development-restart)）。
 - **初始管理员**：新库无业务账号，在 `exec --mode dev` 下运行 `scripts.bootstrap_admin`（凭据配置见[开发部署说明](/ops/deploy/development#_2-5-首个-super-admin)）。
 
 ## 三种模式与常用命令

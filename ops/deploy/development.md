@@ -2,7 +2,7 @@
 audience: [dev, ops]
 type: how-to
 status: stable
-last_reviewed: 2026-12-17
+last_reviewed: 2026-12-22
 ---
 
 # 开发部署（本地）
@@ -107,24 +107,50 @@ uv run python -m scripts.bootstrap_admin
 | `pyproject.toml` / `uv.lock`         | `uv sync --locked` 并重启 API 父进程；worker 容器需重建                     |
 | `package.json` / `pnpm-lock.yaml`    | `pnpm install`                                                              |
 
-### 本机开发服务定时重启 {#development-restart}
+### 主开发环境存储配置保护与定时重启 {#development-restart}
 
-仅用于已完成[本地冷启动](#development-cold-start)的主 checkout（worktree / 拆分栈 / 生产不接入）：
+仅用于已完成[本地冷启动](#development-cold-start)的 Linux 用户级 systemd 主 checkout（worktree / 拆分栈 / 生产不接入）。日常维护通过受管入口保护已登记的存储位置身份（例如 `172.17.0.1:9000`），防止在网络波动或冷启动后误将 API、`aap-development-assets-source.service`、Web `/minio` 代理或 Celery Worker 改写为 `127.0.0.1:9000`、`localhost:9000` 或 `minio:9000`：
 
-1. 运行 `pnpm --filter web build:lan`，按 `infra/systemd/aap-development-{api,web}.service.in` 安装用户服务（替换 `@PROJECT_DIR@`、`@NODE_BIN_DIR@`）。
-2. 将 `scripts/ops/development-restart.py` 装到 `~/.local/lib/ai-annotation-platform/`，由 `~/.local/bin/ai-annotation-platform-dev-restart` 传入 `--project-dir` 与 `--state-dir ~/.local/state/ai-annotation-platform/development-restart`。
-3. 安装 `infra/systemd/aap-development-restart.{service,timer}` 到 `~/.config/systemd/user/`，启用 linger 后验证：
+1. 安装或升级宿主保护包装器、部署清单、带 `FreeBind=yes` 的网桥 socket 模板与基础容器自启覆盖层（`infra.yml` / `workers-restart.override.yml` 的 `restart: unless-stopped`，不触碰 GPU 推理插件容器）：
+
+```bash
+python3 scripts/ops/development-restart.py \
+  --project-dir "$(pwd)" \
+  --state-dir ~/.local/state/ai-annotation-platform/development-restart \
+  --install-host-guard
+loginctl enable-linger "$USER"
+```
+
+2. 运行只读诊断，核对数据库 `yoao_assets_storage_v1.location_metadata` / `purpose_bindings`（在 `SET TRANSACTION READ ONLY` 中通过主检出 `apps/api/.venv/bin/python` 探针读取，不加载根 `.env` 单例）、systemd drop-in、叶子进程 `/proc/<pid>/environ`、Compose 展开与容器实况，以及两步通道就绪状态（先核对本机网卡已分配目标 IP 与监听归属，再发真实 HTTP 健康检查）：
+
+```bash
+~/.local/bin/ai-annotation-platform-dev-restart --check
+~/.local/bin/ai-annotation-platform-dev-restart --ensure-channels
+```
+
+3. **日常更新与显式配置修复的边界**：
+   - **普通更新 / 定时重启**（`~/.local/bin/ai-annotation-platform-dev-restart`）：对存储配置严格只读。遇到 `scope_mismatch`、`identity_drift` 或 `dependency_unavailable` 时直接报错退出并保留健康运行中的服务，绝不自动改址或写入环境文件。
+   - **显式存储配置修复**（`--repair-storage-config`）：仅在确认数据库权威位置后手动触发。在 `~/.local/state/ai-annotation-platform/development-runtime/storage-guard/generations/` 下备份并原子发布非密钥配置代次，通过 `zz-storage-guard.conf`（含 `ExecStartPre` 完整性校验）固化 API、`assets-source`、Web 与 Worker 的存储身份变量，清理受管 drop-in 与本地环境文件中的重复存储赋值（保留凭据文件，不改仓库 `.env` / `.env.local`），按 `assets-source -> api -> web` 顺序重启宿主机服务并仅按登记的 Compose 分组重建受影响 Worker（禁止重建共享 `minio`/`postgres`/`redis`）。如需回退且目标代次仍匹配当前数据库身份，可执行 `--rollback-storage-config <generation_id>`（绝不自动回滚数据库）。
+   - **正式存储迁移**：本保护工具仅固化既有已登记位置与冷启动恢复；跨存储迁出、新环境首次登记与生产变更仍走正式存储迁移流程。
+
+4. **存量数据读回验收**：在 `~/.local/state/ai-annotation-platform/development-runtime/deployment-manifest.json` 登记人工核验过的非敏感存量任务样本（`verification_samples`）及权限为 `0600` 的受限 `tasks:read` 只读 API Key 路径（`read_only_api_key_file`），执行端到端读回校验并落盘无密钥维护回执：
+
+```bash
+~/.local/bin/ai-annotation-platform-dev-restart --verify-stock-data
+```
+
+验收依次核对 `aap-development-assets-source.service` 健康、经 `original-identity` 与 `original` 流式读回存量原图并比对字节数与 SHA-256、经真实 Web `http://127.0.0.1:3000/minio/...` 校验浏览器预签名 `Host` 匹配，以及 6 个存储 Worker 的 `StartedAt` 与容器内只读 S3 探针；缺少样本或只读 Key 失效时报告 `unverified`，绝不退化为仅凭健康探活放行。
+
+5. 启用每日定时重启并检查：
 
 ```bash
 systemctl --user daemon-reload
-~/.local/bin/ai-annotation-platform-dev-restart --check
-systemctl --user start aap-development-restart.service
 systemctl --user enable --now aap-development-restart.timer
 systemctl --user list-timers aap-development-restart.timer
 journalctl --user -u aap-development-restart.service -n 30 --no-pager
 ```
 
-每日北京时间 04:00 仅重启开发 API、Web、Celery worker 与 Beat（不重建、不迁移、不重启基础设施）。部署维护前在状态目录创建 `maintenance` 文件并执行 `flock ~/.local/state/ai-annotation-platform/development-restart/restart.lock true` 等待在途重启结束，结束后删除标记；停用执行 `systemctl --user disable --now aap-development-restart.timer`。
+每日北京时间 04:00 仅在存储诊断通过的前提下重启开发 `assets-source`、API、Web、Celery worker 与 Beat（不重建镜像、不迁移、不重启基础设施）。部署维护前在状态目录创建 `maintenance` 文件并执行 `flock ~/.local/state/ai-annotation-platform/development-restart/restart.lock true` 等待在途重启结束，结束后删除标记；停用执行 `systemctl --user disable --now aap-development-restart.timer`。
 
 ## 4. 本地使用 SDK / CLI
 
