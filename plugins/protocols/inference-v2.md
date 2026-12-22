@@ -15,7 +15,7 @@ last_reviewed: 2026-11-27
 ## 任务字段、端点总览与鉴权
 
 - **任务词表**（`packages/python-sdk/src/yoao_task_contract`）：规范 `task` 为 `detect / segment / classify / pose / obb / ocr / doc_layout / tracker / interactive_seg`。参考 backend 在 `/setup` 声明 `task_contract_revision=1`，预测经 `context.task` 接收任务，`context.type` 仅传提示模式（`text / point / interactive_box / exemplar / mask / scribble`）；未声明修订的旧 backend 由平台在传输层恢复旧视觉 `context.type`。`POST /reload` 用 `modality=image|video`（兼容旧 `task_type`）。
-- **鉴权**：匿名实例不发认证头；手动 / 系统托管实例携带 `Authorization: Bearer <token>`（校验 `/setup`、`/predict`、模型与控制端点；`/health` 与 `/metrics` 公开）。托管握手 `GET /managed-auth` 返回 `200 {"provider":"<provider>","mode":"managed"}`。
+- **鉴权**：插件统一只读取 `YOAO_PLUGIN_TOKEN_FILE` 单一令牌文件。未设置时，仅绑定回环地址（`127.0.0.1` / `::1` / `localhost`）允许本地无令牌开发调试，绑定非回环地址则 fail-closed 拒绝启动；设置后严格以单一 Bearer 令牌（`Authorization: Bearer <token>`）保护 `/setup`、`/predict`、模型回流、`/control/*` 与 `/v1/yoao-routing/*`，仅 `/health` 保持公开。平台在 `default` 安全档位支持可选 Bearer 令牌，`strict` 档位强制要求 Bearer 令牌。
 
 | 端点 | 方法 | 用途 | 条件 |
 | --- | --- | --- | --- |
@@ -195,7 +195,7 @@ last_reviewed: 2026-11-27
 
 ## 12. 受控自训模型部署协议 (/managed-models)
 
-覆盖平台训练产物的受控回流：Ultralytics 原生图片检测、受控 `yolo11n-seg` 实例分割，以及合格 LibreYOLO YOLO9 `t/s/m/c` 原生检测（独立插件）。认证用 `Authorization: Bearer <token>`（`YOLO_MANAGED_MODELS_TOKEN` 优先于 `AAP_BACKEND_AUTH_TOKEN` 与凭据文件；缺失 / 不匹配 `403`）。模型身份由 `(model_version_id, sha256, classes_digest)` 固定。
+覆盖平台训练产物的受控回流：Ultralytics 原生图片检测、受控 `yolo11n-seg` 实例分割，以及合格 LibreYOLO YOLO9 `t/s/m/c` 原生检测（独立插件）。认证统一使用 `Authorization: Bearer <token>`，匹配插件启动时通过 `YOAO_PLUGIN_TOKEN_FILE` 加载的单一令牌（缺失或不匹配返回 `403`）。模型身份由 `(model_version_id, sha256, classes_digest)` 固定。
 
 ### 内置模型类别观测：`GET /models/metadata`
 

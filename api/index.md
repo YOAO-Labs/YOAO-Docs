@@ -28,7 +28,7 @@ last_reviewed: 2026-12-07
 
 ### 超管模型服务运维与插件资产契约要点
 
-- **托管凭据初始化**：`GET /api/v1/admin/ml-integrations/managed-auth` 与 `POST .../managed-auth/initialize`（`providers` 可选 `gsam2`/`sam3`/`yolo`/`onnxtools`/`rapidocr`，省略表示全量）。响应不返回密钥或路径，`credential_state=ready` 仅表示本地已保存（认证仍须握手确认）；保留既有手动 Token，不自动注册或启用项目。
+- **单一插件清单与统一推理认证**：所有插件统一使用 `manifest.json`（`yoao-extension-manifest/v1`），推理服务统一通过单一 `direct_plugin` 路径接入（`auth_method` 为 `none` 或 `token`；插件仅读取 `YOAO_PLUGIN_TOKEN_FILE`）。`YOAO_MASTER_KEY` 仅挂载给 `api` 并按 HKDF 派生凭据，系统设置不再维护插件出网白名单（由 `PLUGIN_SECURITY_PROFILE` 控制 `default` / `strict` 策略）。
 - **本机维护作业**：先 `GET /api/v1/admin/ml-backend-operations/status` 取 `can_maintain` 与目标身份，再 `POST .../jobs` 传 `provider`/`expected_deployment`/`expected_runner_id`，查 `GET .../jobs/{id}`（SAM 为 `building`，独立插件为 `pulling`）。目标变化返 `409`（禁自动重试）；需先装[宿主机维护程序](/ops/deploy/ml-backend-maintenance)，API 不接任意命令或返回原始构建日志。
 - **推理插件资产与格式**：`managed_model_compatibility[].format` 为必填可空字段（`null` 表示原生无独立导出格式 checkpoint，缺字段 ≠ `null`）。`GET`/`PUT /api/v1/admin/ml-integrations/plugins/installations/{installation_id}/assets` 用预期修订提交完整替换决策（并发返 `409`），详见[安装推理插件](/plugins/manage/inference-install#可安装推理插件)。
 

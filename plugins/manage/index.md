@@ -1,6 +1,6 @@
 ---
 title: 安装与运行管理
-description: YOAO 全角色插件市场、宿主机多节点容器部署器、出网白名单、yoao plugins CLI 与收据迁移指南
+description: YOAO 全角色插件市场、宿主机多节点容器部署器、安全档位、yoao plugins CLI 与收据迁移指南
 audience: [super_admin, project_admin]
 type: how-to
 status: stable
@@ -25,10 +25,10 @@ YOAO 对所有扩展点强制执行「发现不等于资格」：管理员显式
 | --- | --- | --- |
 | 所有登录角色 | 浏览官方与已导入第三方目录、阅读双语 `README` / `INSTALL`、启用个人声明式主题、在「我的接收与订阅」绑定与验证内置通知渠道 | `GET /api/v1/plugins/catalog`、`GET /api/v1/plugins/catalog-status`、`POST /api/v1/plugins/inspect-url` |
 | `project_admin` | 查看脱敏的「已部署实例」视图，仅可启动超级管理员已部署并核验通过的插件实例（无停用、退役或安全配置权） | `GET /api/v1/plugins/instances`、`POST /api/v1/plugins/instances/{extension_point}/{instance_id}/start` |
-| `super_admin` | 远端同步官方目录（默认 `YOAO-Labs/YOAO-Plugins`）、插件与内置通知渠道治理、受控镜像构建、宿主机多节点容器部署与 4 组出网白名单管理 | `POST /api/v1/plugins/catalog/sync`、`/api/v1/admin/plugin-deployments/*`、`GET/PUT/DELETE /api/v1/settings/plugins` |
+| `super_admin` | 远端同步官方目录（默认 `YOAO-Labs/YOAO-Plugins`）、插件与内置通知渠道治理、受控镜像构建、宿主机多节点容器部署与运行就绪态核对 | `POST /api/v1/plugins/catalog/sync`、`/api/v1/admin/plugin-deployments/*`、`GET /api/v1/settings/plugins` |
 
-- **远端目录同步与第三方预检**：`POST /api/v1/plugins/catalog/sync` 按 `PLUGIN_OFFICIAL_CATALOG_REPO` / `PLUGIN_OFFICIAL_CATALOG_REF` 动态发现四类扩展插件，离线校验清单、主题对比度与图标安全边界，锁定精确提交 SHA 与整包 SHA-256 并原子写入 `PLUGIN_CATALOG_CACHE_DIR`。第三方 Git 或清单 URL 经 `POST /api/v1/plugins/inspect-url` 预检后加入目录，仅入目录不直接启动服务。
-- **插件出网白名单**：在「系统设置 → 高级设置」或 `GET/PUT/DELETE /api/v1/settings/plugins` 集中覆写 4 组出网白名单（直连推理私网/回环、个人自定义 Webhook 公网域名 `PERSONAL_NOTIFICATION_EGRESS_HOST_ALLOWLIST` 及第三方目录源 `PLUGIN_CATALOG_SOURCE_HOST_ALLOWLIST`），数据库覆写优先、环境变量回退，保留链路本地与保留网段 SSRF 硬拦截。个人内置通知渠道直接校验并放行公网 HTTPS，不要求预先录入域名白名单；格式适配器采用宿主无网 stdio 子进程（`yoao-format-adapter/stdio-v1`），无需出网白名单或 Bearer 加密密钥。
+- **远端目录同步与第三方预检**：`POST /api/v1/plugins/catalog/sync` 按 `PLUGIN_OFFICIAL_CATALOG_REPO` / `PLUGIN_OFFICIAL_CATALOG_REF` 动态发现四类扩展插件，离线校验 `manifest.json`（`yoao-extension-manifest/v1`）、主题对比度与图标安全边界，锁定精确提交 SHA 与整包 SHA-256 并原子写入 `PLUGIN_CATALOG_CACHE_DIR`。第三方 Git 或清单 URL 经 `POST /api/v1/plugins/inspect-url` 预检后加入目录，仅入目录不直接启动服务。
+- **零插件出网白名单与统一安全档位**：平台已移除所有插件出网白名单，无需手工维护推理、通知或目录源白名单（系统设置仅保留存储连接器白名单 `CONNECTOR_HOST_ALLOWLIST`）。`GET /api/v1/settings/plugins` 仅返回当前 `PLUGIN_SECURITY_PROFILE`（`default` / `strict`）、`TRUSTED_INTERNAL_NETWORKS`（仅 `strict` 生效）与训练器/通知运行就绪态；个人内置通知渠道强制公网 HTTPS 并硬阻断私网、回环与云元数据，格式适配器采用宿主无网 stdio 子进程（`yoao-format-adapter/stdio-v1`）。
 
 ## 按扩展点选择管理路径
 
@@ -40,16 +40,16 @@ YOAO 对所有扩展点强制执行「发现不等于资格」：管理员显式
 | `format_adapter` | 插件市场内置格式启停、官方一键启用、本地/URL 包暂存安装或 `/api/v1/admin/format-adapters` | 市场按 [11 个内置格式家族](/user-guide/reference/export-formats) 展示，超级管理员可整组启停（训练依赖的 Ultralytics YOLO 始终启用）。官方格式插件（如 [LabelMe JSON](../official/format-adapter/labelme-json)）在市场一键启用（`POST /api/v1/admin/format-adapters/official/{plugin_id}/enable`），自动固化为不可变只读制品；第三方格式插件经本地上传（`POST /api/v1/admin/format-adapters/bundles/upload`）或 URL 暂存（`POST /api/v1/admin/format-adapters/bundles/stage-url`）核对权限与确认摘要后提交不可变安装（`POST /api/v1/admin/format-adapters/bundles/install`），全程由宿主以无网 `yoao-format-adapter/stdio-v1` 隔离运行（`GET /api/v1/admin/format-adapters/environment` 可查询隔离后端；第三方要求 Runner 容器或 `bwrap` 沙箱，不降级为裸进程） |
 | `theme` | 插件市场自助启用或 URL 导入 | 纯声明式 `--sc-*` JSON，按账号持久化同步，参考[官方主题插件](../official/theme/) |
 
-> **内置通知渠道**：飞书私信（`feishu_dm`）、钉钉企业通知（`dingtalk_dm`）、企业微信应用通知（`wecom_dm`）三类组织内置通道（`mode = builtin_org`）与 8 种个人公网 HTTPS 通道（`mode = builtin_personal`）均内置于 YOAO 核心，无需部署容器或运行外部插件。超级管理员在插件市场通知管理页（对应 `/api/v1/admin/notification-channels`）保存厂商应用凭据、探测连通性并启用通道（须配置 `NOTIFICATION_CHANNEL_ENCRYPTION_KEY`）；成员在同一页面完成接收地址绑定与订阅，详见[通知中心](/user-guide/reference/notifications#外部通知渠道)。
+> **内置通知渠道**：飞书私信（`feishu_dm`）、钉钉企业通知（`dingtalk_dm`）、企业微信应用通知（`wecom_dm`）三类组织内置通道（`mode = builtin_org`）与 8 种个人公网 HTTPS 通道（`mode = builtin_personal`）均内置于 YOAO 核心，无需部署容器或运行外部插件。超级管理员在插件市场通知管理页（对应 `/api/v1/admin/notification-channels`）保存厂商应用凭据、探测连通性并启用通道（凭据由 API 从 `YOAO_MASTER_KEY` 派生子密钥加密存储，新装零配置自动初始化）；成员在同一页面完成接收地址绑定与订阅，详见[通知中心](/user-guide/reference/notifications#外部通知渠道)。
 
-## 安全档位与权限边界（`lan` 与 `strict`）
+## 安全档位与权限边界（`default` 与 `strict`）
 
-- **安全档位**：新装自托管环境可由初始化器启用 `PLUGIN_SECURITY_PROFILE=lan` 与 `PLUGIN_LAN_POLICY_ENABLED`，允许超管直连私网与本机 HTTP 推理服务；已有部署升级默认保持原有效限制，不会因配置标有 `lan` 自动放宽。`strict` 保留出网白名单、强制认证、不可变制品固定与人工审批。两档共用同一套执行与恢复路径。
+- **安全档位**：默认使用 `PLUGIN_SECURITY_PROFILE=default`，允许连接回环与 RFC1918 私网地址，同时硬拦截公网明文 HTTP、云元数据、链路本地地址与重定向绕过，直连服务可选 Bearer 令牌。仅在多租户或高隔离环境显式设置 `PLUGIN_SECURITY_PROFILE=strict`，此时内网目标必须命中 `TRUSTED_INTERNAL_NETWORKS`（CIDR/主机列表）且强制要求 Bearer 令牌。两档共用同一套执行与恢复路径。
 - **管理权限区分**：用户自行启动的直连实例仅支持试跑、查看版本与解除连接，不读宿主日志、不停止外部进程、不代为升级；平台本机或经 SSH 安装的受管实例在核对安装身份后支持日志查看、重启、更新、回滚与卸载（一次性 SSH 凭据不留存，后续管理按需重新授权）。
 
 ## 受控宿主机与多节点插件部署器
 
-API 永不挂载 Docker Socket，部署器凭据 `PLUGIN_DEPLOYER_RUNNER_TOKEN_FILE` 仅授权给 API 与目标 Runner（普通 Celery Worker 不可读取）。要在插件市场执行推理、训练器或第三方格式适配器隔离的本机/远程安装、离线包导出与更新回滚，须运行非 root 独立执行器 `scripts/ops/plugin-deployer-runner.py`（初始化器 `scripts/ops/yoao_host.py` 与 `infra/compose/docker-compose.plugin-deployer.yml` 统一完成配置）：
+API 永不挂载 Docker Socket。根密钥 `YOAO_MASTER_KEY` 仅挂载给 `api` 进程；API 启动时按 HKDF-SHA256 在 `<YOAO_DATA_DIR>/derived-capabilities/` 生成作用域凭据文件，部署器通过 `YOAO_DERIVED_CREDENTIAL_FILE`（默认 `<YOAO_DATA_DIR>/derived-capabilities/deployer-runner.cap`）只读获取自身凭据，普通 Celery Worker 不可读取。要在插件市场执行推理、训练器或第三方格式适配器隔离的本机/远程安装、离线包导出与更新回滚，须运行非 root 独立执行器 `scripts/ops/plugin-deployer-runner.py`（初始化器 `scripts/ops/yoao_host.py` 与 `infra/compose/docker-compose.plugin-deployer.yml` 统一完成配置）：
 
 - **本地队列与可移植宿主配置（`YOAO_RUNTIME_CONFIG`）**：与同机 API 共享 `PLUGIN_DEPLOY_OPERATIONS_DIR` 私有目录，并消费同一份 `YOAO_RUNTIME_CONFIG` 显式区分程序、持久数据、缓存与临时目录及端口，支持受监督子进程与 systemd 用户服务两种启动方式。
 - **远程多节点模式（`--transport http`）与按需 SSH 安装**：常驻远程 GPU 节点可通过 `--transport http` 汇报 `docker_available`、`uv_available`、`execution_modes`、目标机平台信息（`os`/`arch`/`python_version`）及已占用端口；无常驻 Runner 的远端主机可经按需 SSH 直接安装容器或 `uv_venv` 插件。

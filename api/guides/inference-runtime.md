@@ -58,7 +58,7 @@ Workspace 仅传 `registry_id`、`probe_subject`、timeout 与 `CapabilityLimits
 
 `ML_BACKEND_ROUTER_MODE=enforce` 下，未绑定直连实例首次预测返 `503 continuity_unverified`：
 
-1. 确认目标实例无在途工作且实现 `/v1/yoao-routing/control`（仅实现旧 `/v1/aap-routing/control` 不兼容；后端配 `AAP_ROUTE_REGISTRY_ID` 与 `ROUTE_CONTROL_TOKEN_FILE`）。
+1. 确认目标实例无在途工作且实现 `/v1/yoao-routing/control`（仅实现旧 `/v1/aap-routing/control` 不兼容；后端配 `ROUTE_REGISTRY_ID` 与单一插件令牌文件 `YOAO_PLUGIN_TOKEN_FILE`）。
 2. 平台运维方保存固定 `ROUTING_CONTROL_ID`（UUID），使用 `yoao-inference-contract` 调 `RoutingHttpClient` 对 `INFERENCE_ROUTING_URL` 发送 `make_routing_command("reconcile", {"registry_id": ..., "control_id": ...}, request_id=...)`（不确定时改查 `status`，勿换新 UUID 重发）。
 3. 回执为 `committed` + `phase=completed` 且 `runtime` 读数 `continuity=ready` 后才恢复接流。
 

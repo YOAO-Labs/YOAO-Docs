@@ -15,15 +15,15 @@ last_reviewed: 2026-12-19
 
 | 字段 | 关键约束 |
 | --- | --- |
-| **URL** | **在未退役实例内全局唯一**（已退役插件记录不占唯一约束，便于自动回收端口）；须为有效 HTTP(S) base URL（无内嵌凭据、query 或 fragment）；**拒绝 loopback**（见下） |
-| **认证方式** | `系统托管` / `手动 Token` / `None`；编辑时可直接切换或换 Token（含已纳管 GPU 实例），无需先退役 |
+| **URL** | **在未退役实例内全局唯一**（已退役插件记录不占唯一约束，便于自动回收端口）；须为有效 HTTP(S) base URL（无内嵌凭据、query 或 fragment）；网络范围由安全档位控制（见下） |
+| **认证方式** | `Bearer Token`（`token`）或 `无认证`（`none`，仅 `default` 档位可选）；编辑时可直接切换或换 Token（含已纳管 GPU 实例），无需先退役 |
 | **GPU 物理资源 & 显存预算** | 必须成对填写；选运维声明的稳定 `gpu_resource_id`，`vram_budget_mb` 不超过该卡 `allocatable_mb`；**留空不等于已确认 CPU** |
 | **驱逐优先级** | `eviction_priority` 越大越难被驱逐（可为负），**不是请求队列优先级** |
 | **最大并发** | `max_concurrency`（1–32）写入 `extra_params`；始终作为单进程本地背压，`ML_BACKEND_ROUTER_MODE=enforce` 时同步作为跨进程实例上限（与 GPU 显存仲裁相互独立） |
 
 ### URL 校验、安全档位与会话保护
 
-- **安全档位（`lan` 与 `strict`）**：新装自托管可启用 `PLUGIN_SECURITY_PROFILE=lan` 与 `PLUGIN_LAN_POLICY_ENABLED`，允许超管直连私网和本机 HTTP 推理服务；升级默认保留原有严格策略。`strict` 模式继续要求出网白名单并拦截回环地址（`localhost`、`127.0.0.1`、`0.0.0.0`、`::1`）。两档均在预检与实际请求时核验解析结果并固定连接目标，拒绝元数据地址、链路本地地址、危险 IPv6 映射与重定向绕过。
+- **安全档位（`default` 与 `strict`）**：默认档位 `PLUGIN_SECURITY_PROFILE=default` 放行回环与 RFC1918 私网地址，并支持可选 Bearer 令牌；高隔离环境显式设置 `PLUGIN_SECURITY_PROFILE=strict` 时，内网目标必须命中 `TRUSTED_INTERNAL_NETWORKS`（CIDR/主机列表）且强制要求 Bearer 令牌。两档均在预检与实际请求时核验解析结果并固定连接目标，硬阻断公网明文 HTTP、云元数据地址、链路本地地址、危险 IPv6 映射与重定向绕过。
 - **插件认证错误不登出平台**：输入错误插件 Bearer 令牌或目标服务返回 `401/403` 时，仅提示可识别的服务认证错误并**保留平台登录会话**，不会降级为匿名调用；解除连接仅停止新派发且不停止外部进程。
 
 | 部署位置 | 正确 URL 示例 |
@@ -36,10 +36,10 @@ last_reviewed: 2026-12-19
 
 ## 认证模式与健康检查语义
 
-- **系统托管**：按部署配置的可信地址识别（默认含 YOLO、ONNXTools、RapidOCR；Grounded SAM 2 与 SAM 3 须显式加入），不按插件名或是否本机判断。保存时额外校验 `/managed-auth` 握手（不经代理、不跟随重定向），**握手失败阻断保存**；普通 `/health` 成功不等于认证就绪。旧部署首次启用须升级支持共享凭据的固定镜像并重建容器挂载，后续同步凭据无需重建；再次初始化仅复用同步、不轮换。也可在[系统设置](../reference/settings#ml-服务认证与维护)统一初始化同步（不覆盖手动 Token）。
-- **手动 Token / None**：服务端要求 Bearer 且未用系统托管时选手动 Token（编辑留空保留原值；从系统托管切回必填；YOLO 优先 `YOLO_MANAGED_MODELS_TOKEN`，模型回流要求 ≥32 字符）。`None` 始终不发凭据且不会回退读取本地托管凭据。
-- **凭据修改与并发冲突**：认证属于全局实例，修改后所有引用项目共用新凭据并清空原健康缓存，须重新健康检查后使用。握手期间发生并发修改返 `409`，保留后提交配置。
-- **健康检查与预热边界**：普通 `/health` 失败不阻断创建（状态标 `connected` / `error` / `disconnected`）；「测试连接」仅探 `/health`、不落库，系统托管模式禁用测试连接。声明支持预热不等于模型已加载；项目预热要求服务已启用于该项目，全局 reload/unload 仅超管可用。
+- **统一插件单令牌（`token` / `none`）**：所有推理服务统一通过单一 `direct_plugin` 路径接入。插件侧仅读取 `YOAO_PLUGIN_TOKEN_FILE`（未设置时仅允许回环本地调试，非回环地址拒绝启动；设置后严格保护 `/setup`、`/predict`、`/control/*`、`/v1/yoao-routing/*` 与模型回流，仅 `/health` 公开）。
+- **Token 保存与留空语义**：服务端启用认证或平台处于 `strict` 档位时选择 `token`（编辑留空保留原加密值，不关闭认证；受控模型回流要求 ≥32 字符，由 `api` 使用 `YOAO_MASTER_KEY` 派生的子密钥加密存储）。仅在 `default` 档位且确认目标为本地无令牌开发服务时选 `none`（始终不发认证头）。
+- **凭据修改与并发冲突**：认证属于全局实例，修改后所有引用项目共用新凭据并清空原健康缓存，须重新健康检查后使用。保存期间发生并发修改返 `409`，保留后提交配置。
+- **健康检查与预热边界**：普通 `/health` 失败不阻断创建（状态标 `connected` / `error` / `disconnected`）；「测试连接」仅探 `/health`、不落库。声明支持预热不等于模型已加载；项目预热要求服务已启用于该项目，全局 reload/unload 仅超管可用。
 
 <span id="可安装推理插件" aria-hidden="true"></span>
 

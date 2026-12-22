@@ -9,7 +9,7 @@ last_reviewed: 2026-12-22
 
 # Extension Manifest v1
 
-`yoao-extension-manifest/v1` 是 YOAO 所有扩展点插件统一声明元信息、能力范围、入口命令、资源配额与安全边界的清单规范。在本地可用 `yoao-plugin validate <path>` 或 `yoao-plugin-js validate <path>` 校验。
+`yoao-extension-manifest/v1` 是 YOAO 所有扩展点插件（推理、训练器、格式适配器、主题）统一使用的单清单规范（文件名固定为 `manifest.json`；旧 `yoao-plugin.json` 与扁平清单均已移除并被严格拒绝），用于声明元信息、能力范围、入口命令、资源配额与安全边界。在本地可用 `yoao-plugin validate <path>` 或 `yoao-plugin-js validate <path>` 校验。
 
 ## 顶层结构与严格解析约束
 
@@ -52,7 +52,7 @@ last_reviewed: 2026-12-22
 - `pools`（非空对象，最多 128 项）：每项为 `{"cap": <正整数>}`。
 - `compute`：`{"device": "cpu" | "cuda", "gpu_memory_mb": <int>}`。CPU 模式要求 `gpu_memory_mb == 0`；`container` 与 `uv_venv` 的 CUDA 模式均要求 `gpu_memory_mb > 0`。
 - `managed_model_compatibility`：必须与 `"managed_models"` 能力声明严格一致（存在该能力时列表非空且 `runtime_device` 匹配 `compute.device`）。
-- **目标机制品矩阵与权重声明（`target_artifacts` / `weights`）**：可在 `extension` 或同目录 `catalog-artifacts.json` / `yoao-plugin.json` 中发布 `python_version`、`lockfile`、`lockfile_sha256`、`target_artifacts`（按 `os`、`arch`、`device`、`execution_mode`、`python_version`、`artifact`、`lockfile`、`lockfile_sha256`、`entrypoint` 声明目标机器安装包）与 `weights`（含 `id`、`path`、`size_bytes`、`sha256`、`license`、`redistributable`、`auth_scope`、`license_terms`、`source_url`、`acquisition_instructions`；`unverified` / `restricted` / `proprietary` 许可必须声明 `redistributable: false`）。SDK 提供 `CatalogArtifactsManifestV1` / `validateCatalogArtifacts` 校验。
+- **目标机制品矩阵与权重声明（`target_artifacts` / `weights`）**：可在 `extension` 或同目录 `catalog-artifacts.json`（只声明制品矩阵与权重，不再重复 `plugin_id` / `version`）中发布 `python_version`、`lockfile`、`lockfile_sha256`、`target_artifacts`（按 `os`、`arch`、`device`、`execution_mode`、`python_version`、`artifact`、`lockfile`、`lockfile_sha256`、`entrypoint` 声明目标机器安装包）与 `weights`（含 `id`、`path`、`size_bytes`、`sha256`、`license`、`redistributable`、`auth_scope`、`license_terms`、`source_url`、`acquisition_instructions`；`unverified` / `restricted` / `proprietary` 许可必须声明 `redistributable: false`）。SDK 提供 `CatalogArtifactsManifestV1` / `validateCatalogArtifacts` 校验。
 
 ### 2. `trainer` / `format_adapter` / `theme`
 

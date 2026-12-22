@@ -11,7 +11,7 @@ last_reviewed: 2026-12-22
 
 ## 注册表与有效值
 
-`apps/api/app/services/system_settings_service.py` 的 `SETTING_SPECS` 统一定义键名、严格值类型、单位、作用说明和校验范围，包含 **37 项**常规运行时参数、**1 项**存储连接器白名单与 **4 项**插件出网白名单，并由 `GET /api/v1/settings/system` 附带 **48 项**只读脱敏 `runtime_baseline` 供核对环境变量锁定值。
+`apps/api/app/services/system_settings_service.py` 的 `SETTING_SPECS` 统一定义键名、严格值类型、单位、作用说明和校验范围，包含 **37 项**常规运行时参数与 **1 项**存储连接器白名单，并由 `GET /api/v1/settings/system` 附带 **47 项**只读脱敏 `runtime_baseline` 供核对环境变量锁定值。
 
 - **常规运行时参数（37 项，经 `/api/v1/settings/system` 读写）**：涵盖注册/邀请/会话/Turnstile/登录失败窗口、SMTP 与通知地址验证限流、导入与建题阈值、超大图金字塔生成/冷却/签名/回收、视频缓存/分段锁/跟踪软超时、逐帧预标预算、模型探活超时、训练心跳超时、审计保留月数与任务工时事件异步开关。部分高频容量与阈值参数如下：
 
@@ -24,7 +24,7 @@ last_reviewed: 2026-12-22
 | `task_create_sync_threshold`     |         2000 | 0–`max(code default, deployment default)`       | 数据集关联请求决定同步/异步 |
 | `video_chunk_warmup_lookahead`   |            1 | 0–`max(code default, deployment default)` 块    | 视频邻块预热决策            |
 
-- **插件出网白名单（4 项，经 `/api/v1/settings/plugins` 读写，`services/plugin_egress_settings.py`）**：覆盖 `inference_plugin_{private,loopback}_host_allowlist`、`personal_notification_egress_host_allowlist`（仅放行公网域名或单个公网 IP，拒绝私网与 CIDR；当前内置个人通知通道直接放行任意公网 HTTPS，不要求预先录入白名单）与 `plugin_catalog_source_host_allowlist`。组织与个人通知通道均已内置于核心并强制走公网 HTTPS，不再保留旧组织通知私网/明文 HTTP 出网白名单；格式适配器插件采用宿主无网 `yoao-format-adapter/stdio-v1` 子进程执行，不使用出网白名单或专用加密密钥。
+- **零插件出网白名单与运行就绪态（`GET /api/v1/settings/plugins`，`services/plugin_egress_settings.py`）**：系统设置已移除全部 4 组插件出网白名单（仅保留存储连接器白名单 `connector_host_allowlist`）。插件网络策略统一由部署级 `PLUGIN_SECURITY_PROFILE` 控制：`default` 放行回环与 RFC1918 私网并硬拦截公网明文 HTTP、云元数据、链路本地与重定向；`strict` 要求内网目标命中 `TRUSTED_INTERNAL_NETWORKS` 且强制携带 Bearer 令牌。组织与个人通知通道均已内置于核心并强制走公网 HTTPS；格式适配器插件采用宿主无网 `yoao-format-adapter/stdio-v1` 子进程执行。`GET /api/v1/settings/plugins` 仅返回当前安全档位、受信任内网列表及训练器/通知运行就绪态。
 - **超范围部署值兼容**：部署若已使用超出新增范围的数值，读取会保留该有效值并在 GET 的 `metadata[key].in_range=false` 中标记，管理员可以显式 reset。
 - **空值与严格类型校验**：历史 `system_settings.value_json IS NULL` 行继续继承环境默认；严格类型校验拒绝字符串布尔值、浮点计数和未知字段。
 

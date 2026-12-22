@@ -50,8 +50,8 @@ last_reviewed: 2026-12-22
 
 平台内置组织与个人两类零部署出站通知通道，无需额外运行独立插件容器。成员可在单页完成地址绑定、发送验证消息与常用 6 项业务提醒开启（外部渠道推送默认关闭，需用户显式提交开启）：
 
-- **组织内置渠道（`mode = builtin_org`）**：内置**飞书私信（`feishu_dm`）**、**钉钉企业通知（`dingtalk_dm`）**与**企业微信应用通知（`wecom_dm`）**（开启企业微信「微信插件」后可在个人微信直接接收）。超级管理员仅需在平台保存对应厂商应用凭据（飞书：App ID + App Secret；钉钉：AppKey + AppSecret + RobotCode；企业微信：CorpID + AgentId + Secret；须已配置 `NOTIFICATION_CHANNEL_ENCRYPTION_KEY`）、探测凭据连通性并启用渠道；成员随后在同一页面自助绑定个人 `open_id` / `user_id` / `userid`、验证接收地址并订阅事件。
-- **内置个人免部署渠道（`mode = builtin_personal`）**：内置 8 种公网 HTTPS 通道（飞书/钉钉/企业微信群机器人、WxPusher、Server酱、Bark iOS、Slack Incoming Webhook 与自定义 HTTPS Webhook）。默认处于停用态，由超级管理员启用（须已配置 `NOTIFICATION_CHANNEL_ENCRYPTION_KEY`）；成员凭据按账号加密存储并独立限流。用户填写的个人通道地址由平台直接校验并强制走公网 HTTPS（永久阻断私网、回环、云元数据与明文 HTTP），无需预先手工维护域名白名单。
+- **组织内置渠道（`mode = builtin_org`）**：内置**飞书私信（`feishu_dm`）**、**钉钉企业通知（`dingtalk_dm`）**与**企业微信应用通知（`wecom_dm`）**（开启企业微信「微信插件」后可在个人微信直接接收）。超级管理员仅需在平台保存对应厂商应用凭据（飞书：App ID + App Secret；钉钉：AppKey + AppSecret + RobotCode；企业微信：CorpID + AgentId + Secret；凭据由平台 `YOAO_MASTER_KEY` 派生子密钥加密存储，新装零配置自动初始化）、探测凭据连通性并启用渠道；成员随后在同一页面自助绑定个人 `open_id` / `user_id` / `userid`、验证接收地址并订阅事件。
+- **内置个人免部署渠道（`mode = builtin_personal`）**：内置 8 种公网 HTTPS 通道（飞书/钉钉/企业微信群机器人、WxPusher、Server酱、Bark iOS、Slack Incoming Webhook 与自定义 HTTPS Webhook）。默认处于停用态，由超级管理员启用（凭据同样由 `YOAO_MASTER_KEY` 派生子密钥按账号加密存储并独立限流）。用户填写的个人通道地址由平台直接校验并强制走公网 HTTPS（永久阻断私网、回环、云元数据与明文 HTTP），无需预先手工维护域名白名单。
 
 ## 进行中任务与作业详情规则
 

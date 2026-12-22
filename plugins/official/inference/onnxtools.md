@@ -27,7 +27,7 @@ last_reviewed: 2026-11-27
 
 仓库与构建镜像均不包含权重文件。`pretrained-model-assets.json` 记录两个 ONNX 文件的预期大小与 SHA-256 摘要：`rtdetr-2024080100.onnx`（车辆检测）与 `va_260612.onnx`（属性分类）。
 
-- 插件模式下，须将已审核权重只读挂载至 `AAP_PLUGIN_DATA_DIR/models`。
+- 插件模式下，须将已审核权重只读挂载至 `YOAO_PLUGIN_DATA_DIR/models`。
 - 独立模式下，从 `ONNXTOOLS_MODEL_DIR`（默认 `/app/models`）读取权重。
 
 ## 关键配置
@@ -36,7 +36,7 @@ last_reviewed: 2026-11-27
 
 | 环境变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `ONNXTOOLS_MODEL_DIR` | `/app/models` | 独立模式模型目录（插件模式使用 `AAP_PLUGIN_DATA_DIR/models`） |
+| `ONNXTOOLS_MODEL_DIR` | `/app/models` | 独立模式模型目录（插件模式使用 `YOAO_PLUGIN_DATA_DIR/models`） |
 | `ONNXTOOLS_DET_MODEL` | `rtdetr-2024080100.onnx` | 车辆检测 ONNX 文件名 |
 | `ONNXTOOLS_VA_MODEL` | `va_260612.onnx` | 车辆属性分类 ONNX 文件名 |
 | `ONNXTOOLS_CONF_THRES` | `0.5` | 检测置信度阈值 |
@@ -45,7 +45,7 @@ last_reviewed: 2026-11-27
 | `ONNXTOOLS_IDLE_CHECK_INTERVAL` | `60` | 空闲检查周期（秒） |
 | `LOG_LEVEL` | `INFO` | Python 日志级别 |
 
-受管插件模式同时读取 `AAP_PLUGIN_TOKEN_FILE`、`AAP_PLUGIN_DATA_DIR`、`AAP_PLUGIN_DEVICE`、`AAP_PLUGIN_REGISTRY_ID`、`AAP_ROUTE_REGISTRY_ID`、`AAP_PLUGIN_GPU_RESOURCE_ID`、`AAP_PLUGIN_GPU_UUID`、`AAP_PLUGIN_GPU_KEYRING_FILE` 以及经审批的 CUDA 生命周期验收报告。
+受管插件模式同时读取 `YOAO_PLUGIN_TOKEN_FILE`、`YOAO_PLUGIN_DATA_DIR`、`YOAO_PLUGIN_DEVICE`、`YOAO_PLUGIN_REGISTRY_ID`、`ROUTE_REGISTRY_ID`、`YOAO_PLUGIN_GPU_RESOURCE_ID`、`YOAO_PLUGIN_GPU_UUID`、`YOAO_PLUGIN_GPU_KEYRING_FILE` 以及经审批的 CUDA 生命周期验收报告。
 
 ## 运行环境与依赖
 

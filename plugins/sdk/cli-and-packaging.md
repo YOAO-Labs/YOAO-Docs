@@ -28,7 +28,7 @@ Plugin-SDK 提供两个互补的 CLI 工具：`yoao-plugin`（来自 Python 包 
 | 命令 | 说明与主要参数 |
 | --- | --- |
 | `yoao-plugin dev` | 在 `127.0.0.1` 启动隔离开发服务并预热默认模型：`--entrypoint`、`--device`、`--token-file`、`--port`（默认 8000），透传 serve 参数置于 `--` 之后 |
-| `yoao-plugin check` | 在线契约检查：`--url` + `--fixtures`，令牌读取 `YOAO_PLUGIN_TOKEN` 或兼容变量 `AAP_PLUGIN_TOKEN`；或使用 `--qualify-local --entrypoint --device --gpu-uuid --asset-dir --exclusive-gpu --report` 运行本地独占 GPU 验收 |
+| `yoao-plugin check` | 在线契约检查：`--url` + `--fixtures`，令牌读取 `YOAO_PLUGIN_TOKEN`；或使用 `--qualify-local --entrypoint --device --gpu-uuid --asset-dir --exclusive-gpu --report` 运行本地独占 GPU 验收 |
 | `yoao-plugin build` | 不传镜像参数时构建 wheel（`python -m build --wheel --no-isolation`）并打印 SHA-256；传入 `--base-image`、`--wheelhouse`、`--requirements-lock`、`--entrypoint`、`--tag`（可选 `--push`）时构建离线锁定 OCI 镜像 |
 
 ## `yoao-plugin-js` 命令参考
@@ -48,5 +48,5 @@ yoao-plugin-js validate-theme ./tokens.json
 
 1. **不可变基础镜像与离线安装**：在 `--base-image` 中固定 `@sha256:...` 摘要；pip 安装阶段使用完整 `--wheelhouse` 与包含 `--require-hashes` 的 `--requirements-lock`，禁止构建期联网拉包或 editable 安装。
 2. **清单内嵌标签**：Dockerfile 必须声明与文件字节一致的 `LABEL io.yoao.plugin.manifest='<单行紧凑 JSON>'`，方便 `yoao plugins inspect-image` 读取和审计。
-3. **非 root 与只读安全运行**：声明非 root `USER`（如 `USER 10001:10001` 或 `USER node`）；推理插件写入目录统一指向 `AAP_PLUGIN_DATA_DIR`（默认 `/var/lib/aap-inference`），训练器遵循 `--network=none` 只读数据挂载。
+3. **非 root 与只读安全运行**：声明非 root `USER`（如 `USER 10001:10001` 或 `USER node`）；推理插件写入目录统一指向 `YOAO_PLUGIN_DATA_DIR`（默认 `/var/lib/yoao-inference`），令牌统一经 `YOAO_PLUGIN_TOKEN_FILE` 注入，训练器遵循 `--network=none` 只读数据挂载。
 4. **平台准入**：构建完成后记录不可变 RepoDigest（`@sha256:...`），再按[安装推理插件](../manage/inference-install)或[注册训练器插件](../manage/trainer-install)完成管理员上线。

@@ -53,7 +53,7 @@ Kubernetes 编排目前不是既定路线；如果 Compose 和服务池已无法
 除 Docker Compose 外，平台通过 `scripts/ops/yoao-host.py`、`scripts/ops/yoao_credentials.py` 与统一的 `YOAO_RUNTIME_CONFIG` 支持在无 Docker、非仓库目录、非 root 普通用户与自定义端口下运行（支持受监督子进程与 systemd 用户服务两种方式）：
 
 - **目录与端口分离**：`YOAO_RUNTIME_CONFIG` 显式分离程序目录、持久数据目录、缓存目录与临时目录，以及监听地址、已分配端口与解释器/工具路径；改端口重启后原数据与已登记插件实例保持连续，退出仅回收本次启动且身份吻合的子进程。
-- **非 root `plugin-deployer` 凭据隔离**：部署器令牌文件 `PLUGIN_DEPLOYER_RUNNER_TOKEN_FILE` 仅授权给 API 与目标 `plugin-deployer` Runner（支持 `infra/systemd/yoao-plugin-deployer.service.in` 与 `infra/compose/docker-compose.plugin-deployer.yml`），普通 Celery Worker 启动时显式清除部署器令牌与文件选择器；API 与 Worker 均不挂载 Docker Socket。
+- **非 root `plugin-deployer` 与根密钥派生隔离**：根密钥 `YOAO_MASTER_KEY` / `YOAO_MASTER_KEY_FILE` 仅挂载给可信 `api` 进程（严禁挂载给插件、普通 Worker 或远端节点）；API 启动时按 HKDF-SHA256 在 `<YOAO_DATA_DIR>/derived-capabilities/` 生成 `0600` 作用域凭据文件（`schedule.cap`、`channel.cap`、`deployer-runner.cap`），非 root `plugin-deployer` Runner（支持 `infra/systemd/yoao-plugin-deployer.service.in` 与 `infra/compose/docker-compose.plugin-deployer.yml`）与消费 `default`/`ml`/`ml.cpu` 的 Celery Worker 分别通过 `YOAO_DERIVED_CREDENTIAL_FILE` 只读读取自身作用域文件；API 与 Worker 均不挂载 Docker Socket。
 - **目标机制品矩阵与引用计数权重缓存**：本机、按需 SSH、离线打包与更新统一按目标机 `os`/`arch`/`device`/`python_version` 解析官方目录矩阵；`PluginArtifactCache` 跨兼容版本复用权重并在卸载时按引用计数安全清理，不误删仍在用文件。
 - **受限远端 SSH 数据通道**：当远端推理或训练节点无法直连平台对象存储回程且仅可出站 SSH 时，按需建立独立的受限转发通道（仅暴露指定输入与受限控制路径，不转发完整 API、对象存储、数据库或宿主目录），安装用 SSH 凭据用完即断。
 

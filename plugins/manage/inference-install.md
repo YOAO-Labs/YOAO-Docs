@@ -23,7 +23,7 @@ last_reviewed: 2026-12-21
 
 ## 2. 通过本机与多节点部署器安装（Docker 与 `uv_venv`）
 
-初始化器（`scripts/ops/yoao_host.py`、`infra/systemd/yoao-plugin-deployer.service.in` 与 `infra/compose/docker-compose.plugin-deployer.yml`）自动配置非 root `plugin-deployer` Runner 与独立令牌文件 `PLUGIN_DEPLOYER_RUNNER_TOKEN_FILE`（仅 API 与目标 Runner 可读，普通 Celery Worker 隔离）。在插件详情页选择安装位置后，设备和端口默认自动分配：
+初始化器（`scripts/ops/yoao_host.py`、`infra/systemd/yoao-plugin-deployer.service.in` 与 `infra/compose/docker-compose.plugin-deployer.yml`）自动配置非 root `plugin-deployer` Runner，并由 API 从根密钥 `YOAO_MASTER_KEY` 派生作用域凭据文件经 `YOAO_DERIVED_CREDENTIAL_FILE`（默认 `<YOAO_DATA_DIR>/derived-capabilities/deployer-runner.cap`）只读授权给目标 Runner（普通 Celery Worker 隔离）。在插件详情页选择安装位置后，设备和端口默认自动分配：
 
 - **容器模式（`container`）**：Runner 将标签解析为固定 `@sha256` 摘要，核验启动回执、实际设备、权重与模型能力后开放试跑；失败自动清理未激活容器并释放端口。支持 `resolve-image`、`nodes/{deployment}/{check,onboard}` 与受控 `build_plugin_image`。
 - **无 Docker 的独立 `uv_venv` 模式**：从官方目录自动取包，或选择目标机受控目录下的官方插件包。部署器创建独立虚拟环境，记录进程身份和启动代次，依赖锁不变时复用环境。旧代回执不能停止新实例。
@@ -96,35 +96,42 @@ export YOAO_API_KEY="<超级管理员 API 密钥>"
   "name": "LibreYOLO detection",
   "url": "http://172.17.0.1:18000",
   "manifest": {
+    "manifest_schema": "yoao-extension-manifest/v1",
+    "extension_point": "inference",
     "plugin_id": "libreyolo",
     "version": "0.1.0",
     "publisher": "实际发布者",
     "license": "实际制品许可证",
+    "protocol_version": "yoao-inference/v2",
     "artifact": "registry.example/libreyolo@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-    "sdk_compatibility": "0.1.0",
     "entrypoint": ["my-libreyolo-plugin", "serve", "--host", "0.0.0.0", "--port", "8000"],
     "capabilities": ["inference", "detection", "managed_models"],
-    "models": [
-      {
-        "id": "detect",
-        "task": "detect",
-        "is_interactive": false,
-        "supported_prompts": ["none"],
-        "supported_inputs": ["full_image", "crop"],
-        "supported_geometric_outputs": ["bbox"]
-      }
-    ],
-    "pools": { "models": { "cap": 1 } },
-    "resource": { "device": "cuda", "memory_mb": 16384, "gpu_memory_mb": 8192 },
-    "asset_manifest_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    "managed_model_compatibility": [
-      {
-        "framework": "libreyolo",
-        "format": "libreyolo-native-state-dict-1.0",
-        "runtime_device": "cuda"
-      }
-    ],
-    "allowed_asset_sources": ["https://assets.example"]
+    "resource": { "memory_mb": 16384 },
+    "extension": {
+      "execution_mode": "container",
+      "sdk_compatibility": "0.1.0",
+      "models": [
+        {
+          "id": "detect",
+          "task": "detect",
+          "is_interactive": false,
+          "supported_prompts": ["none"],
+          "supported_inputs": ["full_image", "crop"],
+          "supported_geometric_outputs": ["bbox"]
+        }
+      ],
+      "pools": { "models": { "cap": 1 } },
+      "compute": { "device": "cuda", "gpu_memory_mb": 8192 },
+      "asset_manifest_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "managed_model_compatibility": [
+        {
+          "framework": "libreyolo",
+          "format": "libreyolo-native-state-dict-1.0",
+          "runtime_device": "cuda"
+        }
+      ],
+      "allowed_asset_sources": ["https://assets.example"]
+    }
   },
   "gpu_resource_id": "gpu-worker-1",
   "physical_gpu_uuid": "GPU-12345678-1234-1234-1234-123456789abc",
@@ -166,7 +173,8 @@ yoao plugins status --state-dir ./plugin-state --json
 
 - **RapidOCR CPU 说明**：使用 `Dockerfile.cpu` 镜像，保持默认 `RAPIDOCR_POOL_CAP=3`，将 `container_port` 设为 `8005`，准备权重后直接执行 `yoao plugins install --state-dir ./rapidocr-state --yes --json`（不传 `--qualification`）。
 - **重试与故障恢复**：若请求超时或中断，先用原状态目录执行 `yoao plugins status --state-dir ./plugin-state --json`，切勿另造状态目录或直接手删容器。
-- **安装 API 与幂等性**：底层集合为 `/api/v1/admin/ml-integrations/plugins/installations`，生命周期变更需携带 `expected_revision`（安装 UUID 兼作重试幂等键）。
+- `extension.compute` 在 CPU 模式下固定 `"device": "cpu"` 且 `"gpu_memory_mb": 0`；CUDA 模式下显式绑定物理卡 UUID、显存预算与验签公钥。
+- **安装 API 与幂等性**：底层集合为 `/api/v1/admin/ml-integrations/plugins/installations`，生命周期变更需携带 `expected_revision`（安装 UUID 兼作重试幂等键）；停用或暂停态下可通过 `PUT /api/v1/admin/ml-integrations/plugins/installations/{installation_id}/scheduling` 更新调度配额配置。
 
 ## 预训练资产测量与批准
 

@@ -28,7 +28,7 @@ last_reviewed: 2026-11-27
 - 管理员可在安装前执行 `yoao plugins prepare-assets --state-dir <dir> --json`，或在获准环境直接运行：
 
 ```sh
-yoao-libreyolo prepare-assets --size t --asset-dir /var/lib/aap-libreyolo/assets
+yoao-libreyolo prepare-assets --size t --asset-dir /var/lib/yoao-libreyolo/assets
 ```
 
 需要暴露其余规格时分别传入 `--size s`、`m` 或 `c`。完成后还须通过 `yoao plugins approve-assets` 完成本地资产测量与批准。
@@ -39,14 +39,14 @@ yoao-libreyolo prepare-assets --size t --asset-dir /var/lib/aap-libreyolo/assets
 
 | 环境变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `AAP_PLUGIN_TOKEN_FILE` | 必填 | 私有 Bearer 令牌文件路径（不少于 32 个字符） |
-| `AAP_PLUGIN_DEVICE` | `cpu` | 运行设备（`cpu` 或 `cuda:0`） |
-| `AAP_PLUGIN_ASSET_DIR` | `/var/lib/aap-libreyolo/assets` | 已校验预训练权重目录 |
-| `AAP_PLUGIN_DATA_DIR` | `/var/lib/aap-libreyolo` | 私有状态目录（受管模型位于 `managed/`） |
-| `AAP_PLUGIN_ASSET_ORIGINS` | 空 | 允许拉取受管模型的来源列表（逗号分隔） |
-| `AAP_PLUGIN_IMAGE_HOSTS` | 空 | 允许拉取远程图像的主机列表（逗号分隔） |
+| `YOAO_PLUGIN_TOKEN_FILE` | 非回环必填 | 私有 Bearer 令牌文件路径（不少于 32 个字符）；未设置时仅允许绑定回环地址本地调试 |
+| `YOAO_PLUGIN_DEVICE` | `cpu` | 运行设备（`cpu` 或 `cuda:0`） |
+| `YOAO_PLUGIN_ASSET_DIR` | `/var/lib/yoao-libreyolo/assets` | 已校验预训练权重目录 |
+| `YOAO_PLUGIN_DATA_DIR` | `/var/lib/yoao-libreyolo` | 私有状态目录（受管模型位于 `managed/`） |
+| `YOAO_PLUGIN_ASSET_ORIGINS` | 空 | 允许拉取受管模型的来源列表（逗号分隔） |
+| `YOAO_PLUGIN_IMAGE_HOSTS` | 空 | 允许拉取远程图像的主机列表（逗号分隔） |
 
-受管 CUDA 部署还需 `AAP_PLUGIN_REGISTRY_ID`、`AAP_PLUGIN_GPU_RESOURCE_ID`、`AAP_PLUGIN_GPU_UUID`、`AAP_PLUGIN_GPU_KEYRING_FILE` 以及经审批的验收报告（`AAP_PLUGIN_QUALIFICATION_FILE` / `AAP_PLUGIN_QUALIFICATION_SHA256`、`AAP_PLUGIN_OCI_ARTIFACT`、`AAP_PLUGIN_IMAGE_ID`）。本地 CPU 调试可使用 `yoao-libreyolo serve --local --device cpu --host 127.0.0.1 --port 8000`。
+受管 CUDA 部署还需 `YOAO_PLUGIN_REGISTRY_ID`、`ROUTE_REGISTRY_ID`、`YOAO_PLUGIN_GPU_RESOURCE_ID`、`YOAO_PLUGIN_GPU_UUID`、`YOAO_PLUGIN_GPU_KEYRING_FILE` 以及经审批的验收报告（`YOAO_PLUGIN_QUALIFICATION_FILE` / `YOAO_PLUGIN_QUALIFICATION_SHA256`、`YOAO_PLUGIN_OCI_ARTIFACT`、`YOAO_PLUGIN_IMAGE_ID`）。本地 CPU 调试可使用 `yoao-libreyolo serve --local --device cpu --host 127.0.0.1 --port 8000`。
 
 ## 运行环境与依赖
 

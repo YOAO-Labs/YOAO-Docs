@@ -117,9 +117,39 @@ PY
 
 ### 插件市场、高级系统设置与通知渠道迁移（`bo0553`–`bo0576`）
 
-- **`bo0553`–`bo0554`（插件出网白名单与 37 项运行时系统设置）**：扩展 `yoao_settings_v1` 覆盖范围；无停机迁移，升级后刷新 API 与全部 Worker。
+- **`bo0553`–`bo0554`（运行时系统设置）**：扩展 `yoao_settings_v1` 覆盖范围至 37 项运行时动态参数；无停机迁移，升级后刷新 API 与全部 Worker（后续已移除插件出网白名单，统一改由 `PLUGIN_SECURITY_PROFILE` 控制）。
 - **`bo0555`–`bo0557`（推理插件端口回收、性能统计过滤与服务池清理）**：`bo0555` 将 `ml_backend_registry (url)` 唯一索引改为排除 `retired` 插件的部分唯一索引；`bo0556` 将已退役/未启用插件移出性能统计；`bo0557` 清理历史遗留孤立插件服务池并启用活跃单实例池。
-- **`bo0558` 与 `bo0576`（全内置组织与个人通知通道）**：`bo0558` 引入 `mode = 'builtin_personal'`（8 种内置个人公网 HTTPS 通道）与每用户加密凭据；`bo0576` 将组织级通知渠道（`feishu_dm`、`dingtalk_dm`、`wecom_dm`）切换为核心内置出站驱动（`mode = 'builtin_org'`），移除旧外部 HTTP/容器部署模式及旧组织通知私网/明文 HTTP 白名单键。升级后须同步清理旧环境变量（如旧通知主机白名单）与遗留外部通知插件容器；采用受限运行角色的部署在执行 `alembic upgrade head` 后，须同步重放更新后的 `infra/docker/m2b-runtime-grants.sql` 与 `infra/docker/module-data-grants.sql`；启用内置组织或个人通道前，确保 API 与 Celery Worker 配置一致的 `NOTIFICATION_CHANNEL_ENCRYPTION_KEY`，并由超级管理员为组织通道重新填入并验证厂商应用凭据。
+- **`bo0558` 与 `bo0576`（全内置组织与个人通知通道）**：`bo0558` 引入 `mode = 'builtin_personal'`（8 种内置个人公网 HTTPS 通道）与每用户加密凭据；`bo0576` 将组织级通知渠道（`feishu_dm`、`dingtalk_dm`、`wecom_dm`）切换为核心内置出站驱动（`mode = 'builtin_org'`），移除旧外部 HTTP/容器部署模式及旧组织通知私网/明文 HTTP 白名单键。升级后须同步清理旧环境变量（如旧通知主机白名单）与遗留外部通知插件容器；采用受限运行角色的部署在执行 `alembic upgrade head` 后，须同步重放更新后的 `infra/docker/m2b-runtime-grants.sql` 与 `infra/docker/module-data-grants.sql`。
+
+### 单根密钥切换、单一插件清单与网络策略升级 {#master-key-cutover}
+
+平台已将原先分散的 6+ 项手工密钥收口为单一根密钥 `YOAO_MASTER_KEY` / `YOAO_MASTER_KEY_FILE`（仅挂载给 `api`），所有插件统一使用 `manifest.json`（`yoao-extension-manifest/v1`）与单一令牌文件 `YOAO_PLUGIN_TOKEN_FILE`，并移除所有插件出网白名单（改由 `PLUGIN_SECURITY_PROFILE=default|strict` 与 `TRUSTED_INTERNAL_NETWORKS` 控制）：
+
+1. **停写并备份现状**：停止 API、全部 Worker、Beat 与 `plugin-deployer` Runner，备份 PostgreSQL、旧密钥文件与私有配置：
+   ```bash
+   python3 scripts/ops/yoao-init.py backup --env-file .env.production --secrets-dir data/secrets --backup-dir /backup/yoao-secrets-$(date +%F)
+   ```
+2. **准备根密钥并执行离线重加密切换（`w2-cutover`）**：已有加密推理令牌或通知渠道凭据的存量部署，须在启动新 API 前离线运行 `w2-cutover`（按 HKDF-SHA256 重加密 `ml_backend_registry`、`notification_channels` 与 `user_notification_channel_bindings`，执行读回校验，将无法解密的历史记录标记为 `needs_reauth`，并将 `master_key_fingerprint` 写入 PostgreSQL `public.system_settings`）：
+   ```bash
+   # 生成 32 字节根密钥文件（0600，已有则复用）
+   install -m 0600 /dev/null /secure/master.key
+   python3 -c 'import secrets; print(secrets.token_urlsafe(32))' > /secure/master.key
+
+   # 执行离线切换（按实际存量传入旧推理/通知密钥文件）
+   python3 scripts/ops/yoao-init.py w2-cutover \
+     --dsn "$DATABASE_URL" \
+     --master-key-file /secure/master.key \
+     --legacy-inference-key-file /secure/legacy-inference.key \
+     --legacy-notification-key-file /secure/legacy-notification.key \
+     --json
+   ```
+   - 核对输出 `ok: true`、`fingerprint_persisted: true` 与三张表的 `verified_readback` / `marked_needs_reauth_ids`（被标记 `needs_reauth` 的实例或通知渠道须在上线后由超管重新保存凭据）。
+   - 新装环境无需运行 `w2-cutover`：若未显式设置 `YOAO_MASTER_KEY` / `YOAO_MASTER_KEY_FILE`，`api` 首次启动会原子创建 `0600` 的 `<YOAO_DATA_DIR>/master.key` 并写入数据库指纹；若数据库已存指纹与当前密钥不匹配，`api` 将拒绝启动。
+3. **清理废弃配置与更新消费者挂载**：
+   - 从 `.env` / Compose 移除已废弃变量（`INFERENCE_PLUGIN_ENCRYPTION_KEY*`、`NOTIFICATION_CHANNEL_ENCRYPTION_KEY*`、`TRAINING_EXECUTOR_TOKEN*`、`TRAINING_LEASE_SIGNING_KEY*`、`TRAINING_PREVIEW_LEASE_SIGNING_KEY*`、`PLUGIN_DEPLOYER_RUNNER_TOKEN*`、`PLUGIN_SCHEDULE_CAPABILITY_DIR`、`PLUGIN_CHANNEL_CAPABILITY_DIR`、`PLUGIN_LAN_POLICY_ENABLED`、`INFERENCE_PLUGIN_PRIVATE_HOST_ALLOWLIST`、`INFERENCE_PLUGIN_LOOPBACK_HOST_ALLOWLIST`、`PLUGIN_CATALOG_SOURCE_HOST_ALLOWLIST`、`PERSONAL_NOTIFICATION_EGRESS_HOST_ALLOWLIST`、`ML_MANAGED_BACKEND_URLS`、`ML_MANAGED_AUTH_DIR`、`YOAO_PLUGIN_AUTH_TOKEN_FILE`、`ROUTE_CONTROL_TOKEN*`、`BACKEND_AUTH_DIR`）。
+   - 仅向 `api` 挂载 `YOAO_MASTER_KEY_FILE`（或 `YOAO_DATA_DIR`）；各非 API 消费者通过 `YOAO_DERIVED_CREDENTIAL_FILE` 只读读取 `<YOAO_DATA_DIR>/derived-capabilities/` 下对应的作用域能力文件（`celery-worker` 用 `schedule.cap`、`celery-worker-{gpu,cpu}` 用 `channel.cap`、`plugin-deployer` Runner 用 `deployer-runner.cap`）。
+   - 推理插件镜像/进程同步更新为单清单 `manifest.json` 与 `YOAO_PLUGIN_TOKEN_FILE`（`YOAO_PLUGIN_*` / `ROUTE_REGISTRY_ID`）。
+4. **备份与恢复 `master.key`**：`<YOAO_DATA_DIR>/master.key`（或显式 `YOAO_MASTER_KEY_FILE`）必须与 PostgreSQL 备份同代次妥善保管（可使用 `yoao-init.py backup` 与 `yoao-init.py restore` 校验恢复）。丢失 `master.key` 会导致 `api` 启动指纹校验失败且无法解密既有插件与通知凭据。
 
 ### 视频媒体处理与标注类型
 

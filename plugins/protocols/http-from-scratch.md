@@ -23,7 +23,7 @@ last_reviewed: 2026-11-27
    ```
 
 3. **超管注册并启用全局池**：在「模型市场 → 注册管理 → 实例」填入可达 URL 与**手动 Token**（服务端 token 文件值，非平台 API Key），保存后执行健康检查确认 `/setup` 模型目录正常，再于「服务池」确认启用（池未启用时项目绑定返回 `409 ml_backend_pool_not_enabled`）。
-   - 若服务池使用 `enforce` 路由：服务须采用同代 `yoao-protocol-v2` wheel，启动时注入 `AAP_ROUTE_REGISTRY_ID` 与 `ROUTE_CONTROL_TOKEN_FILE`，并由运维完成[路由连续性绑定](/api/guides/inference-runtime#route-continuity)。
+   - 若服务池使用 `enforce` 路由：服务须采用同代 `yoao-protocol-v2` wheel，启动时注入 `ROUTE_REGISTRY_ID` 与 `YOAO_PLUGIN_TOKEN_FILE`（路由控制端点复用同一单一插件令牌），并由运维完成[路由连续性绑定](/api/guides/inference-runtime#route-continuity)。
 4. **项目负责人启用并验证**：在「项目设置 → 模型服务」启用该服务池，调用 `POST /api/v1/projects/{project_id}/ml-backends/{backend_id}/predict-test?task_id={task_id}`（传**实例 ID** 非池 ID）核对返回框，再执行[项目预标注](/user-guide/projects/ai-preannotate)。
 
 > **直连边界**：手动 Token 不授予平台启停外部进程权力，也不产生镜像来源、GPU 驻留或签名准入证明。详见[模型服务接入、路由与认证](/dev/concepts/ml-backend-routing-and-auth)。

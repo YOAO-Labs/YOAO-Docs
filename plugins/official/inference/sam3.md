@@ -28,7 +28,7 @@ last_reviewed: 2026-11-27
 
 仓库与构建镜像均不包含模型权重，服务启动时不自动联网下载。`sam3_plugin/pretrained-assets.json` 记录 `checkpoints/sam3.pt`（`facebook/sam3`）与 `checkpoints/sam3.1_multiplex.pt`（`facebook/sam3.1`）的路径、大小与 SHA-256 摘要。
 
-- 插件模式下，权重挂载至 `AAP_PLUGIN_DATA_DIR/checkpoints`；独立模式下默认读取 `CHECKPOINT_DIR`（`/app/checkpoints`）。
+- 插件模式下，权重挂载至 `YOAO_PLUGIN_DATA_DIR/checkpoints`；独立模式下默认读取 `CHECKPOINT_DIR`（`/app/checkpoints`）。
 - 两个 Hugging Face 仓库均为门控（gated）仓库；管理员须单独申请访问权限，在离线或隔离准备环境中运行 `scripts/download_checkpoints.py`，切勿将访问凭据写入容器镜像。
 
 ## 关键配置
@@ -37,7 +37,7 @@ last_reviewed: 2026-11-27
 
 | 环境变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `CHECKPOINT_DIR` | `/app/checkpoints` | 独立模式权重目录（插件模式使用 `AAP_PLUGIN_DATA_DIR/checkpoints`） |
+| `CHECKPOINT_DIR` | `/app/checkpoints` | 独立模式权重目录（插件模式使用 `YOAO_PLUGIN_DATA_DIR/checkpoints`） |
 | `SAM3_SCORE_THRESHOLD` | `0.5` | 默认置信度阈值 |
 | `SAM3_EMBEDDING_CACHE_SIZE` | `32` | 交互式分割图像特征缓存容量 |
 | `SAM3_MODEL_POOL_BUILD_TIMEOUT` | `120` | 模型池冷启动等待超时（秒） |
@@ -49,7 +49,7 @@ last_reviewed: 2026-11-27
 | `SAM3_VIDEO_USE_FA3` | `0` | 设为 `1` 时在视频推理中启用 FlashAttention-3 |
 | `LOG_LEVEL` | `INFO` | Python 日志级别 |
 
-受管插件模式同时读取 `AAP_PLUGIN_TOKEN_FILE`、`AAP_PLUGIN_DATA_DIR`、`AAP_PLUGIN_DEVICE`、`AAP_PLUGIN_ASSET_MANIFEST_SHA256`、`AAP_PLUGIN_REGISTRY_ID`、`AAP_ROUTE_REGISTRY_ID`、`AAP_PLUGIN_GPU_RESOURCE_ID`、`AAP_PLUGIN_GPU_UUID`、`AAP_PLUGIN_GPU_KEYRING_FILE` 及经审批的验收报告。
+受管插件模式同时读取 `YOAO_PLUGIN_TOKEN_FILE`、`YOAO_PLUGIN_DATA_DIR`、`YOAO_PLUGIN_DEVICE`、`YOAO_PLUGIN_ASSET_MANIFEST_SHA256`、`YOAO_PLUGIN_REGISTRY_ID`、`ROUTE_REGISTRY_ID`、`YOAO_PLUGIN_GPU_RESOURCE_ID`、`YOAO_PLUGIN_GPU_UUID`、`YOAO_PLUGIN_GPU_KEYRING_FILE` 及经审批的验收报告（`YOAO_PLUGIN_QUALIFICATION_FILE` / `YOAO_PLUGIN_QUALIFICATION_SHA256`）。
 
 ## 运行环境与依赖
 

@@ -15,7 +15,7 @@ YOAO 将核心平台、官方插件实现与插件开发 SDK 拆分为三个独�
 
 <div class="doc-card-grid">
   <DocLinkCard title="官方插件目录" desc="6 个推理后端、2 个训练器、LabelMe 格式适配器与 4 款双模主题" href="/plugins/official/" />
-  <DocLinkCard title="安装与运行管理" desc="插件市场分级治理、宿主机多节点部署器、yoao plugins CLI 与出网白名单" href="/plugins/manage/" />
+  <DocLinkCard title="安装与运行管理" desc="插件市场分级治理、宿主机多节点部署器、yoao plugins CLI 与安全档位" href="/plugins/manage/" />
   <DocLinkCard title="Plugin-SDK（开发套件）" desc="Python 与 JS/TS 双端 SDK、脚手架、检查工具与 OCI 打包" href="/plugins/sdk/" />
   <DocLinkCard title="扩展协议规范" desc="清单 Schema、Inference v2、Trainer v1 与格式/主题协议规范" href="/plugins/protocols/" />
 </div>

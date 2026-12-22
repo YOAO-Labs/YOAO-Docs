@@ -17,12 +17,11 @@ last_reviewed: 2026-12-22
 2. API、Worker、协议 wheel、Plugin-SDK、全部受影响镜像与 Compose 注入须成组升级。迁移 `bo0469` 拒绝未结清的路由范围、尝试与控制操作，仅变更新回执 admission header，不改旧回执、签名密钥、audience 或代际。
 3. 以匹配制品实测准入、请求、排空与旧头拒绝后再重开接流；无设备/实例实证的候选不得标为已采用。
 
-## 首次接入与认证同步
+## 首次接入与单一令牌配置
 
-- 升级 API、启用中的 Backend 镜像与 Compose 凭据挂载。API 启动先创建/复用 `ML_MANAGED_AUTH_DIR` 下各服务私有文件再同步环境注册项（旧镜像握手失败时本地文件保留且 API 仍可启动，但旧镜像不可视作已接入认证）。
-- 权限与目录隔离：API 对凭据父目录可写，各 Backend 仅只读挂载自身子目录并设 `BACKEND_AUTH_DIR`（旧名 `AAP_BACKEND_AUTH_DIR` 已弃用，须随 Compose 同代升级）；worker 无需读取。非 root API 需与目录同属主；严禁将目录或 Token 烘焙进镜像或提交 Git。
-- 升级后由超管在「设置 → 系统设置 → ML 服务认证与维护」初始化并同步认证，再做健康检查。已有手动 Token 保留；YOLO 的 `YOLO_MANAGED_MODELS_TOKEN` 优先于通用手动值与文件默认值。
-- 同步按实例事务提交（认证变更 + 审计记录同事务），后续实例失败不回滚已成功实例；再次初始化或容器重建不会轮换持久目录中的 Token；改 `.env` 手动 Token 或挂载需重建目标容器。
+- 所有官方与第三方推理插件统一使用 `manifest.json`（`yoao-extension-manifest/v1`）与单一令牌文件 `YOAO_PLUGIN_TOKEN_FILE`。
+- 权限与目录隔离：每个推理服务仅只读挂载自身 `0600` 令牌文件并设置 `YOAO_PLUGIN_TOKEN_FILE`（未设置时仅允许绑定回环地址本地开发调试，非回环地址启动即失败）；严禁将令牌目录或 Token 烘焙进镜像或提交 Git。
+- 接入或更新令牌后，由超管在「模型市场 → 注册管理」或插件市场「连接已有服务」填入对应 Bearer 令牌并执行健康检查（`/health` 公开，`/setup`、`/predict`、`/control/*` 与 `/v1/yoao-routing/*` 统一校验该单一令牌）。修改容器令牌挂载须重建目标容器。
 
 ## 部署宿主机维护程序
 
@@ -61,10 +60,10 @@ Compose 只把部署队列挂载给 API。Runner 通过 HTTP 领取作业。使�
 升级已有部署：
 
 1. 先停 Beat，再等旧 Worker 结束当前任务并停止。暂停提交部署作业。保留原 Compose 项目名、`plugin_control_state` 卷和 Runner 的状态目录。不要复制出另一份可写队列，也不要执行 `down -v`。
-2. 启动新 API。核对未决作业 ID、安装 ID、更新策略和数据通道代次。API 在两个独立卷内生成授权文件，重启时继续使用原文件。
+2. 启动新 API。核对未决作业 ID、安装 ID、更新策略和数据通道代次。API 使用根密钥 `YOAO_MASTER_KEY`（未配置时新装自动在 `<YOAO_DATA_DIR>/master.key` 原子创建 `0600` 文件）在 `<YOAO_DATA_DIR>/derived-capabilities/` 下生成作用域能力文件（`schedule.cap`、`channel.cap`、`deployer-runner.cap`），重启时继续复用原派生结果。
 3. 重建 Worker 并最后启动 Beat。检查 `default` 队列的更新任务能返回检查数量，批量推理能读取已授权样本。回退时也要先停止消费者。
 
-手工部署时，API 需要两个独立的绝对目录。只给 `default` Worker 只读挂载 `PLUGIN_SCHEDULE_CAPABILITY_DIR`，只给 `ml` 和 `ml.cpu` Worker 只读挂载 `PLUGIN_CHANNEL_CAPABILITY_DIR`。这些消费者还需要 `PLUGIN_CONTROL_API_URL`，例如 `http://api:8000`。不要给 API 或 Beat 配置这个地址。Beat 只投递定时任务。若授权缺失，请检查挂载和运行账号，不要放宽文件权限。环境变量过滤不能隔离同一系统账号下的进程。
+手工部署时，仅向 `api` 注入 `YOAO_MASTER_KEY` / `YOAO_MASTER_KEY_FILE` 与 `YOAO_DATA_DIR`（严禁挂载给插件、普通 Worker 或远端节点）。为非 API 消费者按角色只读提供对应派生文件与 `YOAO_DERIVED_CREDENTIAL_FILE`：`default` Worker 指向 `schedule.cap`，`ml` 和 `ml.cpu` Worker 指向 `channel.cap`，宿主机部署器指向 `deployer-runner.cap`。这些消费者还需要 `PLUGIN_CONTROL_API_URL`（例如 `http://api:8000`，不带 `/api/v1`）。不要给 API 或 Beat 配置 `PLUGIN_CONTROL_API_URL`，Beat 不挂载任何派生能力文件或部署目录，也不要把 `YOAO_DERIVED_CREDENTIAL_FILE` 写入共享 `.env`。若授权缺失，请检查挂载和运行账号，不要放宽文件权限。环境变量过滤不能隔离同一系统账号下的进程。
 
 ## 与多节点插件部署器的边界
 

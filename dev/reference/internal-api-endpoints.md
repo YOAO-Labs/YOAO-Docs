@@ -33,7 +33,7 @@ last_reviewed: 2026-10-26
 
 路由在 `apps/api/app/api/v1/{training_runs,training_previews,training_observability}.py`，共享契约在 `packages/python-sdk/src/training_contract/`。
 
-- **鉴权**：`X-Training-Executor-Token: <token>`，匹配 `TRAINING_EXECUTOR_TOKEN`（执行器读 `/run/secrets/training_executor_token`，长度 ≥ 32，独立于 Backend Token；未启用/过短/不匹配均返回 403）。
+- **鉴权**：`X-Training-Executor-Token: <token>`，携带由训练节点登记签发的槽位受限凭据（区分 `training` / `preview` 用途，独立于推理插件 Token；训练与预览租约签名密钥由 API 从 `YOAO_MASTER_KEY` 经 HKDF-SHA256 派生，无需手工配置静态环境变量；未启用、已撤权或用途不符均返回 403）。
 - **围栏（Lease Fencing）**：所有上报同时校验 `executor_id`、`boot_id`、有效 `TrainingResourceLease` 与活跃 `TrainingAttempt`，防旧进程覆盖状态。
 
 | 方法   | 路径                                                           | 职责                                                                                  |

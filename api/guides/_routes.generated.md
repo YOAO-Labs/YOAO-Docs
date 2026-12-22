@@ -75,8 +75,6 @@
 | POST | `/connect` |
 | POST | `/registry/{registry_id}/disconnect` |
 | GET | `/runtime-hints` |
-| GET | `/managed-auth` |
-| POST | `/managed-auth/initialize` |
 | GET | `/all` |
 | GET | `/gpu-resources` |
 | POST | `/registry` |
@@ -161,6 +159,7 @@
 | POST | `/installations` |
 | GET | `/installations` |
 | GET | `/installations/{installation_id}` |
+| PUT | `/installations/{installation_id}/scheduling` |
 | POST | `/installations/{installation_id}/probe` |
 | GET | `/installations/{installation_id}/assets` |
 | PUT | `/installations/{installation_id}/assets` |
@@ -1049,8 +1048,6 @@
 | POST | `/system/reset` |
 | POST | `/system/test-smtp` |
 | GET | `/plugins` |
-| PUT | `/plugins/allowlists` |
-| DELETE | `/plugins/allowlists/{key}` |
 
 ## `task_views.py`
 
@@ -1416,4 +1413,4 @@
 
 ---
 
-_共 119 模块 / 864 路由_
+_共 119 模块 / 861 路由_
