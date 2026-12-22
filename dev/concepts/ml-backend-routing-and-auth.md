@@ -2,7 +2,7 @@
 audience: [dev, ops, super_admin]
 type: explanation
 status: stable
-last_reviewed: 2026-12-19
+last_reviewed: 2026-12-22
 ---
 
 # 模型服务接入、路由与认证
@@ -50,7 +50,8 @@ flowchart TD
 
 ## 可安装插件、安全档位与受限远端通道
 
-- **插件身份与多运行模式**：受管推理插件同时支持容器（绑定不可变 OCI `@sha256` 摘要）与无 Docker 的 `uv_venv`（绑定类型化 OS 进程身份：`pid`、`pgid`、`start_ticks`、`host_boot_id`、`launch_generation`、`lockfile_sha256`），以及外部直连 HTTP 服务。`disable` 在全部路由模式阻断新流，`quiesce` 须待全部在途执行与 Tracker 范围完成精确退出并返回 `safe_to_stop` 方可停机。
+- **项目可用性与版本契约（`YOAO_EDITION`）**：在默认 `YOAO_EDITION=team` 模式下，项目必须显式启用服务池（`project_ml_backend_pool.enabled=true`）才能使用该推理服务，新项目不自动继承；在 `YOAO_EDITION=personal` 模式下，项目列表、工作台、单图试跑、批量预标与模型回流统一按需计算可用性——已获准、活跃且未处于移除中的兼容服务直接对新旧项目可用，不再批量写入 `project_ml_backend_pool`，但显式项目停用（`enabled=false`）始终优先覆盖。
+- **插件身份、多运行模式与异步移除**：受管推理插件同时支持容器（绑定不可变 OCI `@sha256` 摘要）与无 Docker 的 `uv_venv`（绑定类型化 OS 进程身份：`pid`、`pgid`、`start_ticks`、`host_boot_id`、`launch_generation`、`lockfile_sha256`），以及外部直连 HTTP 服务。统一异步移除入口（`POST /api/v1/admin/ml-integrations/plugins/installations/{id}/remove` → `202`）区分受管实例的 `uninstall` 与直连服务的 `disconnect`：一次确认后立即停止新派发（`disable` + `drain`），后台等待在途执行与 Tracker 范围精确退出并核对依赖后清理（外部直连断开不停止外部进程）；重复提交复用同一活动移除作业，超时或结果待确认时置 `uncertain` 并提供 `recheck` 复核。`disable` 在全部路由模式阻断新流，`quiesce` 须待全部在途执行与 Tracker 范围完成精确退出并返回 `safe_to_stop` 方可停机。
 - **样本门禁更新与自动回滚**：插件更新统一按新安装身份拉起候选制品，经独立探活与固定样本真实推理验证后执行单次路由与项目服务池切流（旧任务保持原版本）；候选失败自动恢复旧制品并复测，复测失败停流并告警 `rollback_failed_halted`。
 - **安全档位与认证错误隔离**：默认使用 `PLUGIN_SECURITY_PROFILE=default`，放行回环与 RFC1918 私网并支持可选 Bearer 令牌，硬阻断公网明文 HTTP、元数据、链路本地与重定向；设为 `PLUGIN_SECURITY_PROFILE=strict` 时要求内网目标命中 `TRUSTED_INTERNAL_NETWORKS` 且强制携带 Bearer 令牌（不再使用独立的插件出网白名单）。预检与实际请求均固定 DNS 解析目标，拦截元数据、链路本地、危险 IPv6 映射及重定向绕过。插件侧返回 `401/403` 时以独立服务认证错误呈现并保留平台登录会话，绝不静默降级为匿名调用。
 - **远端推理受限 SSH 数据通道**：分开检查「平台 → 模型」与「模型 → 输入」连通性。仅可出站 SSH 而无法直连对象存储回程时，按需建立绑定项目、作业、对象版本、内容摘要与有效期的受限转发通道（仅暴露指定输入，不转发完整 API、对象存储、数据库或宿主目录），禁止直接把 `127.0.0.1`、容器域名或本地路径交给远端节点。
@@ -74,7 +75,7 @@ flowchart TD
 - **插件侧单令牌约束**：插件只读取 `YOAO_PLUGIN_TOKEN_FILE`。未设置时仅允许绑定回环地址（`127.0.0.1` / `::1` / `localhost`）用于本地开发调试，绑定非回环地址则 fail-closed 拒绝启动；设置后严格以单一 Bearer 令牌保护 `/setup`、`/predict`、`/control/*`、`/v1/yoao-routing/*` 与模型回流端点，仅 `/health` 公开。
 - **平台侧认证与加密**：在 `PLUGIN_SECURITY_PROFILE=default` 档位下支持可选 Bearer 令牌（`auth_method=none` 或 `token`）；在 `strict` 档位下强制要求 Bearer 令牌。已保存的推理 Token 由 `api` 从根密钥 `YOAO_MASTER_KEY` 经 HKDF-SHA256 派生的 `inference_credentials` Fernet 子密钥静态加密存储。
 - **根密钥零配置初始化与指纹校验**：新装未显式提供 `YOAO_MASTER_KEY` / `YOAO_MASTER_KEY_FILE` 时，`api` 原子生成 `0600` 权限的 `<YOAO_DATA_DIR>/master.key` 并将指纹持久化到 PostgreSQL `public.system_settings`（`master_key_fingerprint`）；后续启动若密钥指纹与数据库不一致（或存在既有密文但未提供原密钥），`api` 拒绝启动以防静默丢密。
-- **编辑与轮换**：留空编辑 `token` 保留原加密值（不关闭认证）；轮换插件令牌时须两端同步更新 `YOAO_PLUGIN_TOKEN_FILE` 与注册表 Token 后重验健康（见[本机 ML 服务维护](../../ops/deploy/ml-backend-maintenance)）。
+- **编辑与轮换**：外部直连实例可通过 `PUT /api/v1/admin/ml-integrations/plugins/installations/{id}/credentials` 原地更新访问凭据（先向目标服务实时探活验证，失败不覆盖现值）；留空编辑 `token` 保留原加密值（不关闭认证）；轮换插件令牌时须两端同步更新 `YOAO_PLUGIN_TOKEN_FILE` 与注册表 Token 后重验健康（见[本机 ML 服务维护](../../ops/deploy/ml-backend-maintenance)）。
 
 ## 常见状态排查
 

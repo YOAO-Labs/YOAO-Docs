@@ -619,6 +619,7 @@ last_reviewed: 2026-12-22
 | `NOTIFICATION_CHANNEL_DELIVERY_DATABASE_URL_FILE` | `—` | — |
 | `NOTIFICATION_CHANNEL_VERIFY_RATE_LIMIT_PER_MINUTE` | `5` | 每用户每通道 verify-address 限流上限（次/分钟，1..60）与 Beat 扫描间隔（秒，2..300）。 |
 | `NOTIFICATION_CHANNEL_SWEEP_INTERVAL_SECONDS` | `10` | — |
+| `YOAO_EDITION` | `team` | 运行版本模式（team | personal）；默认 team。team 下项目显式启用已就绪推理服务；personal 下兼容且活跃的服务按需自动对项目可用（显式停用仍生效）。 |
 | `PLUGIN_SECURITY_PROFILE` | `default` | 部署级插件安全档位（default | strict）；默认 default，仅需多租户或公网高隔离时显式设为 strict。 |
 | `TRUSTED_INTERNAL_NETWORKS` | `—` | 仅在 PLUGIN_SECURITY_PROFILE=strict 时生效：受信任内网 CIDR/主机列表（逗号分隔或 JSON 数组）。 |
 | `PLUGIN_OFFICIAL_CATALOG_REPO` | `YOAO-Labs/YOAO-Plugins` | 官方插件目录远端同步源（owner/repo 或 https://github.com/owner/repo）与默认引用（分支/标签/提交）。 |

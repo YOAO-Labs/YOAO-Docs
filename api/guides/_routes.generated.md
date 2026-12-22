@@ -168,6 +168,11 @@
 | POST | `/installations/{installation_id}/quiesce` |
 | POST | `/installations/{installation_id}/retire` |
 | POST | `/installations/{installation_id}/cancel-prepared` |
+| PUT | `/installations/{installation_id}/credentials` |
+| POST | `/installations/{installation_id}/remove` |
+| GET | `/remove-jobs` |
+| GET | `/remove-jobs/{job_id}` |
+| POST | `/remove-jobs/{job_id}/recheck` |
 
 ## `admin_plugins.py`
 
@@ -759,6 +764,7 @@
 | GET | `/catalog` |
 | GET | `/custom-catalog` |
 | POST | `/catalog/sync` |
+| GET | `/manageable-projects` |
 
 ## `point_cloud_quality.py`
 
@@ -1413,4 +1419,4 @@
 
 ---
 
-_共 119 模块 / 861 路由_
+_共 119 模块 / 867 路由_

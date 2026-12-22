@@ -23,19 +23,21 @@ YOAO 对所有扩展点强制执行「发现不等于资格」：管理员显式
 
 | 角色 | 允许操作 | 关键接口 |
 | --- | --- | --- |
-| 所有登录角色 | 浏览官方与已导入第三方目录、阅读双语 `README` / `INSTALL`、启用个人声明式主题、在「我的接收与订阅」绑定与验证内置通知渠道 | `GET /api/v1/plugins/catalog`、`GET /api/v1/plugins/catalog-status`、`POST /api/v1/plugins/inspect-url` |
-| `project_admin` | 查看脱敏的「已部署实例」视图，仅可启动超级管理员已部署并核验通过的插件实例（无停用、退役或安全配置权） | `GET /api/v1/plugins/instances`、`POST /api/v1/plugins/instances/{extension_point}/{instance_id}/start` |
-| `super_admin` | 远端同步官方目录（默认 `YOAO-Labs/YOAO-Plugins`）、插件与内置通知渠道治理、受控镜像构建、宿主机多节点容器部署与运行就绪态核对 | `POST /api/v1/plugins/catalog/sync`、`/api/v1/admin/plugin-deployments/*`、`GET /api/v1/settings/plugins` |
+| 所有登录角色 | 浏览官方与已导入自定义目录、打开右侧两标签抽屉（「概览」/「配置」）阅读双语 `README` / `INSTALL`、启用个人声明式主题、在「我的接收与订阅」绑定与验证内置通知渠道 | `GET /api/v1/plugins/catalog`、`GET /api/v1/plugins/catalog-status`、`POST /api/v1/plugins/inspect-url` |
+| `project_admin` | 查看脱敏的「已部署实例」视图、查询本人可管理的兼容项目以启用已就绪推理服务，并启动超级管理员已部署且核验通过的插件实例（无停用、移除或安全配置权） | `GET /api/v1/plugins/instances`、`GET /api/v1/plugins/manageable-projects`、`POST /api/v1/plugins/instances/{extension_point}/{instance_id}/start` |
+| `super_admin` | 远端同步官方目录（默认 `YOAO-Labs/YOAO-Plugins`）、维护平台持久化自定义目录、插件与内置通知渠道治理、单步连接与原地更新直连凭据、受控宿主机部署与单次确认异步移除 | `POST /api/v1/plugins/catalog/sync`、`/api/v1/plugins/custom-catalog`、`/api/v1/admin/plugin-deployments/*`、`POST /api/v1/admin/ml-integrations/plugins/installations/{id}/remove`、`GET /api/v1/settings/plugins` |
 
-- **远端目录同步与第三方预检**：`POST /api/v1/plugins/catalog/sync` 按 `PLUGIN_OFFICIAL_CATALOG_REPO` / `PLUGIN_OFFICIAL_CATALOG_REF` 动态发现四类扩展插件，离线校验 `manifest.json`（`yoao-extension-manifest/v1`）、主题对比度与图标安全边界，锁定精确提交 SHA 与整包 SHA-256 并原子写入 `PLUGIN_CATALOG_CACHE_DIR`。第三方 Git 或清单 URL 经 `POST /api/v1/plugins/inspect-url` 预检后加入目录，仅入目录不直接启动服务。
+- **右侧两标签详情抽屉与精简目录头部**：点击任意插件卡片在当前目录打开右侧抽屉，仅保留「概览」（`pTab=overview`）与「配置」（`pTab=configure`，历史 `pTab=setup` / `readme` / `subscribe` 链接自动归一）两个标签；抽屉顶部突出下一步主操作，技术摘要、修订与文件清单默认折叠，按 `Escape` 关闭并恢复触发卡片焦点。目录头部已移除角色徽章与门禁计数干扰，保留搜索、分类筛选、深链与来源项目返回导航（`project_id` / `return_to`）。
+- **平台持久化自定义目录与远端同步**：`POST /api/v1/plugins/catalog/sync` 按 `PLUGIN_OFFICIAL_CATALOG_REPO` / `PLUGIN_OFFICIAL_CATALOG_REF` 动态发现四类扩展插件，离线校验 `manifest.json`（`yoao-extension-manifest/v1`）、主题对比度与图标安全边界，锁定精确提交 SHA 与整包 SHA-256 并原子写入 `PLUGIN_CATALOG_CACHE_DIR`。第三方 Git 或清单 URL 经 `POST /api/v1/plugins/inspect-url` 预检后写入平台自定义目录（跨浏览器共享，仅入目录不直接启动服务）；旧版浏览器本地目录迁移横幅与迁移入口已移除（不会自动上传或清除用户浏览器本地数据）。
+- **版本可用性契约（`YOAO_EDITION`）**：`YOAO_EDITION` 默认为 `team`，推理服务安装或连接就绪后须为指定兼容项目显式启用，新项目不自动继承；设为 `personal` 时，已获准且活跃的兼容推理服务按需自动对新旧项目可用，不再批量写入 `project_ml_backend_pool`，单个项目内显式停用仍优先生效。
 - **零插件出网白名单与统一安全档位**：平台已移除所有插件出网白名单，无需手工维护推理、通知或目录源白名单（系统设置仅保留存储连接器白名单 `CONNECTOR_HOST_ALLOWLIST`）。`GET /api/v1/settings/plugins` 仅返回当前 `PLUGIN_SECURITY_PROFILE`（`default` / `strict`）、`TRUSTED_INTERNAL_NETWORKS`（仅 `strict` 生效）与训练器/通知运行就绪态；个人内置通知渠道强制公网 HTTPS 并硬阻断私网、回环与云元数据，格式适配器采用宿主无网 stdio 子进程（`yoao-format-adapter/stdio-v1`）。
 
 ## 按扩展点选择管理路径
 
 | 扩展点 | 安装与生命周期入口 | 说明 |
 | --- | --- | --- |
-| `inference`（地址直连） | 插件市场「连接已有服务」或 `POST /api/v1/admin/ml-integrations/connect` | 仅填 `IP:端口` 即可自动探测能力并在原项目试跑；插件 `401/403` 保留平台会话不登出；解除连接不停止外部进程。详见[模型服务注册](/user-guide/superadmin/ml-backend-registry) |
-| `inference`（受管安装：本机 / SSH / 离线包） | 插件市场（经非 root `plugin-deployer-runner.py`）或 `yoao plugins` CLI | 支持本机 Docker 容器与无 Docker 的受管 `uv_venv` 独立环境、免预装远端 Runner 的一次性 SSH 安装（装完即断、后续管理再授权）、Runner 流式组装的容器/`uv_venv` 离线包，以及单路径样本门禁更新与自动回滚（`rollback_failed_halted`）。见[安装官方与自定义推理插件](./inference-install) |
+| `inference`（地址直连与统一编辑） | 插件市场「连接已有服务」/ 统一编辑弹窗（`POST /api/v1/admin/ml-integrations/connect`、`PUT /api/v1/admin/ml-integrations/plugins/installations/{id}/credentials`） | 仅填 `IP:端口` 自动探测 `/health` 与 `/setup`，按结构化认证结果按需展开凭据输入；直连实例支持原地验证并更新 Bearer 凭据，暂停接流后可调整并发、显存预算与驱逐优先级；单次确认发起异步「断开」，立即停止平台派发而不停止外部进程。详见[模型服务注册](/user-guide/superadmin/ml-backend-registry) |
+| `inference`（受管安装与异步卸载） | 插件市场（经非 root `plugin-deployer-runner.py`）或 `yoao plugins` CLI | `POST /api/v1/admin/plugin-deployments/resolve-target` 在单节点在线时自动选中部署目标并推荐空闲端口；支持本机 Docker 容器与无 Docker 的受管 `uv_venv`、按需 SSH 安装、Runner 离线包、安装后勾选兼容项目启用（部分失败仅重试项目启用不重装）、单路径样本门禁更新与自动回滚（`rollback_failed_halted`），以及单次确认异步「卸载」（超时或状态待确认时提供「继续核对」）。见[安装官方与自定义推理插件](./inference-install) |
 | `trainer` | 插件市场训练器详情页（执行器试训核验）或 `yoao plugins trainer` | 自动复用 `yoao-trainer/v1` 执行 `validate-config` 与断网只读固定样本 `train` 试训，无需手填资格 JSON；支持 `/api/v1/admin/training/nodes/provision` 配置 `<node>/<GPU-UUID>` 训练节点。见[注册与启用训练器插件](./trainer-install) |
 | `format_adapter` | 插件市场内置格式启停、官方一键启用、本地/URL 包暂存安装或 `/api/v1/admin/format-adapters` | 市场按 [11 个内置格式家族](/user-guide/reference/export-formats) 展示，超级管理员可整组启停（训练依赖的 Ultralytics YOLO 始终启用）。官方格式插件（如 [LabelMe JSON](../official/format-adapter/labelme-json)）在市场一键启用（`POST /api/v1/admin/format-adapters/official/{plugin_id}/enable`），自动固化为不可变只读制品；第三方格式插件经本地上传（`POST /api/v1/admin/format-adapters/bundles/upload`）或 URL 暂存（`POST /api/v1/admin/format-adapters/bundles/stage-url`）核对权限与确认摘要后提交不可变安装（`POST /api/v1/admin/format-adapters/bundles/install`），全程由宿主以无网 `yoao-format-adapter/stdio-v1` 隔离运行（`GET /api/v1/admin/format-adapters/environment` 可查询隔离后端；第三方要求 Runner 容器或 `bwrap` 沙箱，不降级为裸进程） |
 | `theme` | 插件市场自助启用或 URL 导入 | 纯声明式 `--sc-*` JSON，按账号持久化同步，参考[官方主题插件](../official/theme/) |

@@ -4,7 +4,7 @@ description: 超级管理员通过插件市场多节点部署器或 yoao plugins
 audience: [super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-21
+last_reviewed: 2026-12-22
 ---
 
 <span id="可安装推理插件" aria-hidden="true"></span>
@@ -13,22 +13,26 @@ last_reviewed: 2026-12-21
 
 超级管理员可按目标环境选择四种受控接入方式：已有服务只填 `IP:端口` 地址直连、本机一键部署（Docker 容器或无 Docker 的独立 `uv_venv` 环境）、免预装远端 Runner 的按需 SSH 安装，以及无 SSH / 离线主机的手动命令与完整离线包。平台 API 永不挂载 Docker Socket，也不会自动发现外部进程。
 
-## 1. 地址直连已有推理服务
+## 1. 地址直连与统一编辑推理服务
 
-在插件市场点击「连接已有服务」或在项目内发起连接，输入服务 `IP:端口` 即可自动探测 `/health` 与 `/setup` 能力：
+新建连接与既有实例编辑统一归口至插件市场右侧抽屉的「配置」标签及统一连接/编辑弹窗。在插件市场点击「连接已有服务」或从项目设置、工作台缺省态带入来源项目进入，输入服务 `IP:端口` 后服务端自动探测 `/health` 与 `/setup` 能力：
 
-- **保留平台会话**：服务要求 Bearer 令牌或令牌输错时，返回可识别的服务认证错误并**保留当前平台登录会话**，不会触发平台退出或静默降级为匿名请求。
-- **断点续办与直达试跑**：网络中断重试先核对目标身份不重复注册；已登记但未绑定项目服务池时可直接续办启用，试跑直接进入 `/projects/:id/preannotate`（单张试跑无业务写入）。
-- **无侵入解除连接**：解除连接仅停止平台派发并移除登记，不读取宿主日志、不停止外部服务进程。
+- **按结构化认证结果展开凭据框与会话保护**：仅当服务端探测结果表明对端要求认证或平台处于 `strict` 安全档位时展开 Bearer Token 输入框（不只依据 `/health` 的 `401`）；令牌错误时在当前表单原地纠正并重新探测，**保留当前平台登录会话**，不会触发平台退出或静默降级为匿名请求。
+- **直连凭据原地更新与暂停后调参**：已连接的外部直连服务在「编辑实例」弹窗中支持直接验证并更新访问凭据（`PUT /api/v1/admin/ml-integrations/plugins/installations/{installation_id}/credentials`），提交前实时探活，探测失败不覆盖已保存凭据。在弹窗中点击「暂停接流」后，可直接修改最大并发（`max_concurrency`）、GPU 显存预算（`vram_budget_mb`）与驱逐优先级（`eviction_priority`）并保存，保存后手动恢复接流。
+- **连接后按版本启用项目与局部重试**：在 `YOAO_EDITION=team`（默认）模式下，弹窗通过 `GET /api/v1/plugins/manageable-projects` 列出当前账号有管理权的兼容项目（从项目或工作台进入时预选来源项目），仅对勾选项目启用且不批量授权全部项目；若服务已保存但部分项目启用失败，点击「仅重试项目启用」即可补齐，无需重复注册，试跑直达 `/projects/:id/preannotate`（单张试跑无业务写入）。在 `YOAO_EDITION=personal` 模式下，兼容且活跃的服务按需自动对新旧项目可用，无需逐个绑定（单项目显式停用仍优先生效）。
+- **单次确认异步断开**：对外部直连服务点击「断开」只需确认一次（`POST /api/v1/admin/ml-integrations/plugins/installations/{installation_id}/remove` 返回 `202`），平台立即停止新派发并在后台等待在途任务排空后清理登记，绝不读取宿主日志或停止外部服务进程。
 
 ## 2. 通过本机与多节点部署器安装（Docker 与 `uv_venv`）
 
-初始化器（`scripts/ops/yoao_host.py`、`infra/systemd/yoao-plugin-deployer.service.in` 与 `infra/compose/docker-compose.plugin-deployer.yml`）自动配置非 root `plugin-deployer` Runner，并由 API 从根密钥 `YOAO_MASTER_KEY` 派生作用域凭据文件经 `YOAO_DERIVED_CREDENTIAL_FILE`（默认 `<YOAO_DATA_DIR>/derived-capabilities/deployer-runner.cap`）只读授权给目标 Runner（普通 Celery Worker 隔离）。在插件详情页选择安装位置后，设备和端口默认自动分配：
+初始化器（`scripts/ops/yoao_host.py`、`infra/systemd/yoao-plugin-deployer.service.in` 与 `infra/compose/docker-compose.plugin-deployer.yml`）自动配置非 root `plugin-deployer` Runner，并由 API 从根密钥 `YOAO_MASTER_KEY` 派生作用域凭据文件经 `YOAO_DERIVED_CREDENTIAL_FILE`（默认 `<YOAO_DATA_DIR>/derived-capabilities/deployer-runner.cap`）只读授权给目标 Runner（普通 Celery Worker 隔离）。打开插件抽屉「配置」标签发起安装时，平台调用 `POST /api/v1/admin/plugin-deployments/resolve-target` 自动解析部署目标：
 
+- **单目标自动选中与端口推荐**：当只有一个在线部署节点时自动选中该节点（`single_target_auto=true`）、匹配目标设备与不可变制品并推荐空闲端口（`suggested_host_port`），仅在存在多个可用节点时要求手工选择目标。
 - **容器模式（`container`）**：Runner 将标签解析为固定 `@sha256` 摘要，核验启动回执、实际设备、权重与模型能力后开放试跑；失败自动清理未激活容器并释放端口。支持 `resolve-image`、`nodes/{deployment}/{check,onboard}` 与受控 `build_plugin_image`。
 - **无 Docker 的独立 `uv_venv` 模式**：从官方目录自动取包，或选择目标机受控目录下的官方插件包。部署器创建独立虚拟环境，记录进程身份和启动代次，依赖锁不变时复用环境。旧代回执不能停止新实例。
+- **安装后项目启用清单与失败局部重试**：`team` 模式下可在安装前或安装完成后勾选有管理权的兼容项目（来源项目默认预选），实例就绪后自动完成项目启用并展示真实可用状态；若实例已安装成功但部分项目启用失败，平台保留已安装实例并仅对失败项目提供重试，不重装容器或环境、不显示虚假成功。`personal` 模式下安装就绪后兼容项目按需自动可用，不批量写绑定表。
 - **端口回收与单实例池启用**：部署弹窗避开已占用端口，分开显示 GPU 资格校验和实例启动。部署失败后，只有确认实例已清理，才会释放对应预留。启动或清理结果未知时，请保留部署器状态目录，按原作业核查。激活后自动启用对应单实例服务池，退役时自动移除成员并清理空池。
 - **目标机制品解析与权重缓存**：按目标机的 `os`、`arch`、`device` 与 `python_version` 解析官方目录矩阵（不支持则明确列出已发布目标）；`PluginArtifactCache` 在下载前执行磁盘预检与 SHA-256 校验，支持断点续传、跨兼容版本共享权重、独立于缓存命中的许可/授权范围校验以及按引用计数清理（卸载时绝不误删仍在用权重）。
+- **就绪检查折叠与权重审批优先**：实例详情中的推理就绪检查默认折叠全部通过项（「查看 N 项通过检查」/「N 项检查全部通过」），仅展开阻塞与警告项，并优先展示「审批权重资产」等直接修复按钮。
 
 ## 3. 按需 SSH 远端安装与离线交付包
 
@@ -174,7 +178,7 @@ yoao plugins status --state-dir ./plugin-state --json
 - **RapidOCR CPU 说明**：使用 `Dockerfile.cpu` 镜像，保持默认 `RAPIDOCR_POOL_CAP=3`，将 `container_port` 设为 `8005`，准备权重后直接执行 `yoao plugins install --state-dir ./rapidocr-state --yes --json`（不传 `--qualification`）。
 - **重试与故障恢复**：若请求超时或中断，先用原状态目录执行 `yoao plugins status --state-dir ./plugin-state --json`，切勿另造状态目录或直接手删容器。
 - `extension.compute` 在 CPU 模式下固定 `"device": "cpu"` 且 `"gpu_memory_mb": 0`；CUDA 模式下显式绑定物理卡 UUID、显存预算与验签公钥。
-- **安装 API 与幂等性**：底层集合为 `/api/v1/admin/ml-integrations/plugins/installations`，生命周期变更需携带 `expected_revision`（安装 UUID 兼作重试幂等键）；停用或暂停态下可通过 `PUT /api/v1/admin/ml-integrations/plugins/installations/{installation_id}/scheduling` 更新调度配额配置。
+- **安装 API、凭据更新与异步移除**：底层集合为 `/api/v1/admin/ml-integrations/plugins/installations`，生命周期变更需携带 `expected_revision`（安装 UUID 兼作重试幂等键）；外部直连实例可通过 `PUT .../installations/{installation_id}/credentials` 经实时探活原地更新访问令牌；停用或暂停态下可通过 `PUT .../installations/{installation_id}/scheduling` 更新调度配额配置；统一异步移除入口为 `POST .../installations/{installation_id}/remove`（返回 `202`）、`GET .../remove-jobs` 与 `POST .../remove-jobs/{job_id}/recheck`。
 
 ## 预训练资产测量与批准
 
@@ -192,8 +196,12 @@ yoao plugins approve-assets --state-dir ./plugin-state --descriptor selections.j
 
 若历史 manifest 缺少 `models` 与 `pools` 声明，必须先完成[历史清单与本地收据迁移](./legacy-migration)。
 
-## 停用、重启、升级与卸载 {#instance-recovery}
+## 停用、重启、升级与异步移除 {#instance-recovery}
 
+- **单次确认异步移除（`uninstall` / `disconnect`）**：在插件市场抽屉「配置」标签中，受管 `container` / `uv_venv` 实例提供「卸载」，外部直连服务提供「断开」，自定义目录项提供「删除」（仅移除目录条目，绝不卸载或停止已在运行的实例）。点击「卸载」或「断开」经一次确认后提交 `POST /api/v1/admin/ml-integrations/plugins/installations/{installation_id}/remove`（返回 `202`），平台立即停止新请求派发并创建可追踪移除作业（重复提交幂等复用原活动作业，不发起第二次卸载）：
+  - 后台等待在途执行排空，核对启动身份、训练发布/冻结任务依赖与资源释放后再完成清理；刷新页面仍持续展示「正在移除」与当前阶段（`queued` / `draining` / `removing`）。
+  - 外部直连服务的「断开」只停止平台派发并解除登记，不会终止外部进程。
+  - 若排空超时或远端清理结果无法确认，作业转入 `uncertain` 状态而非视作完成，界面提供「继续核对」按钮（调用 `POST /api/v1/admin/ml-integrations/plugins/remove-jobs/{job_id}/recheck`）核查最终结果并推进清理。
 - 停用阻塞新请求，但 `disabled` 不等于 `safe_to_stop`。存在追踪作用域或未决显存租约时，须先安全排空并等待租约硬期限过期，否则 `disable` 会保留原状态并返回冲突。
 - 若本机 CPU 模式的独立 uv 进程异常退出，请保留部署器状态目录，在原节点选择重启、停止或卸载。部署器须确认系统没有重启、原进程和进程组都已消失且端口空闲。平台核对当前作业、启动身份和修订后才允许继续。端点超时本身不能证明进程已退出。此路径不适用于 GPU 或 SSH 实例。
 - SSH 启动后失联，先刷新插件市场，核对实例、修订和主机指纹。「查看日志」和「更新预授权核验」只读，不会恢复流量或解除核查。要接收请求，选择「恢复并启用远程实例」并重新授权。部署器核对原作业与远端进程，不会另起一个实例。只需清理时，选择停止或卸载。
