@@ -206,8 +206,6 @@
 | POST | `/admin/trainer-plugins/trials/{trial_id}/cancel` |
 | GET | `/admin/trainer-plugins/{plugin_id}` |
 | POST | `/admin/trainer-plugins/{plugin_id}/trials` |
-| POST | `/admin/trainer-plugins` |
-| POST | `/admin/trainer-plugins/{plugin_id}/qualify` |
 | POST | `/admin/trainer-plugins/{plugin_id}/enable` |
 | POST | `/admin/trainer-plugins/{plugin_id}/disable` |
 | POST | `/admin/trainer-plugins/{plugin_id}/retire` |
@@ -1419,4 +1417,4 @@
 
 ---
 
-_共 119 模块 / 867 路由_
+_共 119 模块 / 865 路由_

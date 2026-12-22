@@ -115,12 +115,13 @@ PY
 | `0206`–`0215` | 个人视图、质量检测、占用快照、原图缓存归属、位置访问维护 | API、`default`/`cleanup`/`ml` Worker、Beat | 未收尾访问禁按 TTL 强清 |
 | `0216`–`0267` | 27 类对象归属、版本化预标输入、九用途切换、迁移清单/复制/窗口/封存/发布/切换、站点 Agent 与备用来源 | API 及全部存储消费 Worker、Beat | 逐项顺序与禁降级边界见[一致备份与隔离恢复演练](/ops/deploy/storage-recovery) |
 
-### 插件市场、高级系统设置与通知渠道迁移（`bo0553`–`bo0578`）
+### 插件市场、高级系统设置与通知渠道迁移（`bo0553`–`bo0579`）
 
 - **`bo0553`–`bo0554`（运行时系统设置）**：扩展 `yoao_settings_v1` 覆盖范围至 37 项运行时动态参数；无停机迁移，升级后刷新 API 与全部 Worker（后续已移除插件出网白名单，统一改由 `PLUGIN_SECURITY_PROFILE` 控制）。
 - **`bo0555`–`bo0557`（推理插件端口回收、性能统计过滤与服务池清理）**：`bo0555` 将 `ml_backend_registry (url)` 唯一索引改为排除 `retired` 插件的部分唯一索引；`bo0556` 将已退役/未启用插件移出性能统计；`bo0557` 清理历史遗留孤立插件服务池并启用活跃单实例池。
 - **`bo0558` 与 `bo0576`（全内置组织与个人通知通道）**：`bo0558` 引入 `mode = 'builtin_personal'`（8 种内置个人公网 HTTPS 通道）与每用户加密凭据；`bo0576` 将组织级通知渠道（`feishu_dm`、`dingtalk_dm`、`wecom_dm`）切换为核心内置出站驱动（`mode = 'builtin_org'`），移除旧外部 HTTP/容器部署模式及旧组织通知私网/明文 HTTP 白名单键。升级后须同步清理旧环境变量（如旧通知主机白名单）与遗留外部通知插件容器；采用受限运行角色的部署在执行 `alembic upgrade head` 后，须同步重放更新后的 `infra/docker/m2b-runtime-grants.sql` 与 `infra/docker/module-data-grants.sql`。
 - **`bo0578`（版本按需可用性、直连凭据原地更新与异步移除作业）**：在 `yoao_inference_topology_v1` 中新增支持 `YOAO_EDITION`（`team` / `personal`）按需路由校验的锁定函数、直连服务原地更新凭据函数以及持久化插件异步移除作业表与读写函数（对应 `POST /installations/{id}/remove`、`GET /remove-jobs` 与 `POST /remove-jobs/{id}/recheck`）。采用受限运行角色的部署在执行 `alembic upgrade head` 后，须同步重放更新后的 `infra/docker/m2b-runtime-grants.sql` 与 `infra/docker/module-data-grants.sql` 并验证 `infra/docker/ordinary-runtime-verify.sql`。
+- **`bo0579`（训练器执行器自动核验、节点范围获准本地制品与试训身份绑定）**：为 `yoao_learning_v1.trainer_plugins` 新增 `approved_artifact`（节点范围本地制品身份）与 `yoao_learning_v1.trainer_trial_jobs` 新增 `artifact_identity`，新增 `yoao_learning_v1.list_approved_local_trainer_artifacts(text,text)` 并在 `/api/v1/internal/training/claim` 与 `/api/v1/internal/training/previews/claim` 响应同步 `approved_local_plugins`；同时移除手工注册/核验接口（`POST /api/v1/admin/trainer-plugins` 与 `POST /api/v1/admin/trainer-plugins/{plugin_id}/qualify`）以及静态本地训练器配置（`TRAINING_LOCAL_PLUGINS_JSON`、`TRAINING_LOCAL_PLUGINS_FILE`、`local-plugins.json`），改为在线执行器动态发现（可选 `TRAINING_LOCAL_PLUGIN_ROOTS`）与试训自动核验（`POST /api/v1/admin/trainer-plugins/trials`）。升级后请从 `.env` 与执行器启动模板移除上述废弃变量并同步更新训练执行器；采用受限运行角色的部署在执行 `alembic upgrade head` 后，须重放更新后的 `infra/docker/m2b-runtime-grants.sql`（向应用角色授予 `yoao_learning_v1.list_approved_local_trainer_artifacts(text,text)` 执行权限）与 `infra/docker/module-data-grants.sql`（归属 `learning_owner`），并运行 `infra/docker/ordinary-runtime-verify.sql` 验证。
 
 ### 单根密钥切换、单一插件清单与网络策略升级 {#master-key-cutover}
 

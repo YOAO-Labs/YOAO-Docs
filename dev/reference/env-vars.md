@@ -98,8 +98,7 @@ last_reviewed: 2026-12-22
 | `TRAINING_DEVICE_KIND` | `gpu` | — |
 | `TRAINING_CPU_SLOT` | `0` | — |
 | `TRAINING_CONTAINER_RUNTIME` | `docker` | — |
-| `TRAINING_LOCAL_PLUGINS_JSON` | `—` | — |
-| `TRAINING_LOCAL_PLUGINS_FILE` | `—` | — |
+| `TRAINING_LOCAL_PLUGIN_ROOTS` | `—` | 可选：训练执行器动态扫描本地训练器包的根目录列表（冒号分隔，留空自动扫描数据目录下的 trainer-plugins）。 |
 
 ## 超大图 Image Pyramid
 

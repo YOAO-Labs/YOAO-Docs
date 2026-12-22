@@ -54,4 +54,4 @@ last_reviewed: 2026-12-22
 
 - **独立构建与隔离环境**：每个推理与训练器插件固定自己的 Python 次版本、PyTorch/CUDA 或 ONNX Runtime 基线，禁止混装在同一环境。
 - **发现不等于可运行**：所有官方插件的容器镜像均须经过超级管理员审核不可变 `@sha256:...` 摘要、准备权重清单并完成资格验收后，才会对项目开放。
-- **安装与部署步骤**：推理插件见[安装官方与自定义推理插件](../manage/inference-install)，训练器插件见[注册与启用训练器插件](../manage/trainer-install)；官方格式适配器插件（`yoao.format.labelme-json`）基于 `yoao-format-adapter/stdio-v1`，在插件市场一键启用即可由宿主按作业无网运行，无需 Docker；官方主题插件为纯声明式 JSON，所有角色均可自助启用。飞书、钉钉与企业微信等外部通知渠道已内置于 YOAO 核心，无需部署独立插件，见[通知中心](/user-guide/reference/notifications#外部通知渠道)。
+- **安装与部署步骤**：推理插件见[安装官方与自定义推理插件](../manage/inference-install)，训练器插件见[训练器插件自动核验与启用](../manage/trainer-install)；官方格式适配器插件（`yoao.format.labelme-json`）基于 `yoao-format-adapter/stdio-v1`，在插件市场一键启用即可由宿主按作业无网运行，无需 Docker；官方主题插件为纯声明式 JSON，所有角色均可自助启用。飞书、钉钉与企业微信等外部通知渠道已内置于 YOAO 核心，无需部署独立插件，见[通知中心](/user-guide/reference/notifications#外部通知渠道)。

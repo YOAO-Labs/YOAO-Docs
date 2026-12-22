@@ -13,7 +13,7 @@ YOAO 对所有扩展点强制执行「发现不等于资格」：管理员显式
 
 <div class="doc-card-grid">
   <DocLinkCard title="安装推理插件" desc="yoao plugins install / qualify / approve-assets / upgrade 全流程" href="/plugins/manage/inference-install" />
-  <DocLinkCard title="注册训练器插件" desc="yoao plugins trainer 与 /api/v1/admin/trainer-plugins 生命周期管理" href="/plugins/manage/trainer-install" />
+  <DocLinkCard title="训练器插件自动核验" desc="执行器动态发现、试训核验与 /api/v1/admin/trainer-plugins 生命周期管理" href="/plugins/manage/trainer-install" />
   <DocLinkCard title="历史清单与收据迁移" desc="alembic plugin_capabilities_inventory 与 yoao plugins migrate-state" href="/plugins/manage/legacy-migration" />
 </div>
 
@@ -38,7 +38,7 @@ YOAO 对所有扩展点强制执行「发现不等于资格」：管理员显式
 | --- | --- | --- |
 | `inference`（地址直连与统一编辑） | 插件市场「连接已有服务」/ 统一编辑弹窗（`POST /api/v1/admin/ml-integrations/connect`、`PUT /api/v1/admin/ml-integrations/plugins/installations/{id}/credentials`） | 仅填 `IP:端口` 自动探测 `/health` 与 `/setup`，按结构化认证结果按需展开凭据输入；直连实例支持原地验证并更新 Bearer 凭据，暂停接流后可调整并发、显存预算与驱逐优先级；单次确认发起异步「断开」，立即停止平台派发而不停止外部进程。详见[模型服务注册](/user-guide/superadmin/ml-backend-registry) |
 | `inference`（受管安装与异步卸载） | 插件市场（经非 root `plugin-deployer-runner.py`）或 `yoao plugins` CLI | `POST /api/v1/admin/plugin-deployments/resolve-target` 在单节点在线时自动选中部署目标并推荐空闲端口；支持本机 Docker 容器与无 Docker 的受管 `uv_venv`、按需 SSH 安装、Runner 离线包、安装后勾选兼容项目启用（部分失败仅重试项目启用不重装）、单路径样本门禁更新与自动回滚（`rollback_failed_halted`），以及单次确认异步「卸载」（超时或状态待确认时提供「继续核对」）。见[安装官方与自定义推理插件](./inference-install) |
-| `trainer` | 插件市场训练器详情页（执行器试训核验）或 `yoao plugins trainer` | 自动复用 `yoao-trainer/v1` 执行 `validate-config` 与断网只读固定样本 `train` 试训，无需手填资格 JSON；支持 `/api/v1/admin/training/nodes/provision` 配置 `<node>/<GPU-UUID>` 训练节点。见[注册与启用训练器插件](./trainer-install) |
+| `trainer` | 插件市场训练器详情页（执行器试训核验）或 `POST /api/v1/admin/trainer-plugins/trials` | 在线训练执行器自动扫描本地 `yoao-trainer/v1` 包（通过心跳 `discovered_local_plugins` 上报入口、锁文件、清单与整包 `package_digest`，无需 `local-plugins.json` 或重启执行器，本地包路径无需 Docker）；选择容器镜像或节点已发现本地包即自动执行 `describe`、`validate-config` 与断网只读固定样本 `train` 试训核验，零手工粘贴能力 JSON 或上传冒烟报告，试训通过后持久化节点范围 `approved_artifact` 并在 `/claim` 与 `/previews/claim` 实时复核摘要与同步 `approved_local_plugins`（不自动启动正式训练）。支持 `/api/v1/admin/training/nodes/provision` 配置 `<node>/<GPU-UUID>` 训练节点。见[训练器插件自动核验与启用](./trainer-install) |
 | `format_adapter` | 插件市场内置格式启停、官方一键启用、本地/URL 包暂存安装或 `/api/v1/admin/format-adapters` | 市场按 [11 个内置格式家族](/user-guide/reference/export-formats) 展示，超级管理员可整组启停（训练依赖的 Ultralytics YOLO 始终启用）。官方格式插件（如 [LabelMe JSON](../official/format-adapter/labelme-json)）在市场一键启用（`POST /api/v1/admin/format-adapters/official/{plugin_id}/enable`），自动固化为不可变只读制品；第三方格式插件经本地上传（`POST /api/v1/admin/format-adapters/bundles/upload`）或 URL 暂存（`POST /api/v1/admin/format-adapters/bundles/stage-url`）核对权限与确认摘要后提交不可变安装（`POST /api/v1/admin/format-adapters/bundles/install`），全程由宿主以无网 `yoao-format-adapter/stdio-v1` 隔离运行（`GET /api/v1/admin/format-adapters/environment` 可查询隔离后端；第三方要求 Runner 容器或 `bwrap` 沙箱，不降级为裸进程） |
 | `theme` | 插件市场自助启用或 URL 导入 | 纯声明式 `--sc-*` JSON，按账号持久化同步，参考[官方主题插件](../official/theme/) |
 

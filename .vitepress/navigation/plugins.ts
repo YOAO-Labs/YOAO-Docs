@@ -43,7 +43,7 @@ export const pluginsSidebar: DefaultTheme.SidebarItem[] = [
     items: [
       { text: "安装与管理概览", link: "/plugins/manage/" },
       { text: "安装官方与自定义推理插件", link: "/plugins/manage/inference-install" },
-      { text: "注册与启用训练器插件", link: "/plugins/manage/trainer-install" },
+      { text: "训练器插件自动核验与启用", link: "/plugins/manage/trainer-install" },
       { text: "历史清单与本地收据迁移", link: "/plugins/manage/legacy-migration" },
     ],
   },

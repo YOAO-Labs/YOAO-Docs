@@ -3,7 +3,7 @@ title: 内部 API 端点
 audience: [dev, ops]
 type: reference
 status: stable
-last_reviewed: 2026-10-26
+last_reviewed: 2026-12-22
 ---
 
 # 内部 API 端点
@@ -38,13 +38,13 @@ last_reviewed: 2026-10-26
 
 | 方法   | 路径                                                           | 职责                                                                                  |
 | ------ | -------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `POST` | `/api/v1/internal/training/claim`                              | 上报 `executor_id`/`boot_id`/`claim_id`/`recover_only`/`resource_id`/`runtime` 认领实验 |
+| `POST` | `/api/v1/internal/training/claim`                              | 上报 `executor_id`/`boot_id`/`claim_id`/`recover_only`/`resource_id`/`runtime`（含 `discovered_local_plugins`）认领实验或试训；服务端复核 DB `enabled`、资格证据、节点归属与实时 `approved_artifact` 摘要，并在响应中同步 `approved_local_plugins` |
 | `POST` | `/api/v1/internal/training/attempts/{attempt_id}/heartbeat`    | 上报阶段心跳、续租并返回 `cancel_requested`                                           |
 | `POST` | `/api/v1/internal/training/attempts/{attempt_id}/observations` | 批量上报 epoch 指标、系统遥测与脱敏日志块（`seq` 幂等推进）                           |
 | `POST` | `/api/v1/internal/training/attempts/{attempt_id}/uploads`      | 申请权重/曲线/混淆矩阵/评估清单的短期预签名 PUT URL                                   |
 | `POST` | `/api/v1/internal/training/attempts/{attempt_id}/finish`       | 核验不可变产物清单与摘要后写 `succeeded`/`failed`/`cancelled`                         |
 | `POST` | `/api/v1/internal/training/attempts/{attempt_id}/recover`      | 重启后核对原租约分配，恢复或安全收尾未完成 Attempt                                    |
-| `POST` | `/api/v1/internal/training/previews/claim`                     | 认领数据增强预览任务（独占节点 CPU 槽）                                               |
+| `POST` | `/api/v1/internal/training/previews/claim`                     | 认领数据增强预览任务（独占节点 CPU 槽）；服务端复核训练器 `enabled`、资格证据、节点归属与本地制品摘要，并同步 `approved_local_plugins` |
 | `POST` | `/api/v1/internal/training/previews/{preview_id}/heartbeat`    | 增强预览心跳续租                                                                      |
 | `POST` | `/api/v1/internal/training/previews/{preview_id}/uploads`      | 申请预览 PNG 与变换元数据预签名上传 URL                                               |
 | `POST` | `/api/v1/internal/training/previews/{preview_id}/finish`       | 提交预览收据与 PNG SHA-256 摘要                                                       |

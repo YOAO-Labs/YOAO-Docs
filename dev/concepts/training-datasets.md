@@ -3,7 +3,7 @@ title: 在线学习与训练体系
 audience: [dev, ops]
 type: explanation
 status: stable
-last_reviewed: 2026-12-19
+last_reviewed: 2026-12-22
 ---
 
 # 在线学习与训练体系
@@ -21,7 +21,7 @@ last_reviewed: 2026-12-19
 ### 1.1 四项核心设计边界
 
 - **不可变快照**：数据版本发布即只读，图片、标签与 ZIP 清单永不原地篡改，派生分析与训练均绑定完整 SHA-256。
-- **无 ML 依赖监督器 + 正式协议试训核验**：平台核心与 `training-supervisor`（`apps/training-executor`）零 PyTorch/CUDA 依赖。训练器以只读非 root 容器镜像或可信本地包封装，遵循 `yoao-extension-manifest/v1` 与 `yoao-trainer/v1`（见[开发自定义训练器插件](/plugins/sdk/trainer-quickstart)）；注册表 `yoao_learning_v1.trainer_plugins` 强制「发现不等于资格」，由执行器直接复用 `yoao-trainer/v1` 运行 `validate-config` 与断网只读固定样本真实 `train` 试训核验（试训禁止发布），不要求用户手填资格报告。训练节点通过 `/api/v1/admin/training/nodes/provision` 统一登记 `<node>/<GPU-UUID>`、`<node>/cpu-N` 与 `<node>/augmentation-preview/cpu-0` 规范资源 ID，按节点/用途/物理槽位签发受限令牌，并经独立状态目录 OS `flock` 确保物理 GPU 严格互斥；仅出站 SSH 节点经受限训练数据通道增量同步冻结样本并回传检查点与产物。
+- **无 ML 依赖监督器 + 执行器动态发现与自动试训核验**：平台核心与 `training-supervisor`（`apps/training-executor`）零 PyTorch/CUDA 依赖。训练器以只读非 root 容器镜像或本地 `yoao-trainer/v1` 包封装（遵循 `yoao-extension-manifest/v1` 与 `yoao-trainer/v1`，见[开发自定义训练器插件](/plugins/sdk/trainer-quickstart)）。在线执行器自动扫描本地训练器包（默认数据目录下 `trainer-plugins`，可选 `TRAINING_LOCAL_PLUGIN_ROOTS` 覆盖，无需 `local-plugins.json` 或重启执行器），并在心跳 `discovered_local_plugins` 中上报入口、依赖锁、清单与整包 `package_digest`。注册表 `yoao_learning_v1.trainer_plugins` 强制「发现不等于资格」，选择镜像或节点已发现本地包后经 `POST /api/v1/admin/trainer-plugins/trials` 由执行器直接复用 `yoao-trainer/v1` 运行 `describe`、`validate-config` 与断网只读固定样本真实 `train` 试训核验（本地包无需 Docker，试训禁止发布且不自动启动正式训练，不要求手填能力 JSON 或上传冒烟报告）；通过后平台持久化节点范围 `approved_artifact` 并在 `/claim` 与 `/previews/claim` 响应的 `approved_local_plugins` 中回传同步，每次认领均复核数据库 `enabled` 状态、资格证据、节点归属与实时磁盘/心跳摘要，阻断审批后文件篡改、跨节点执行或撤销后继续接单。训练节点通过 `/api/v1/admin/training/nodes/provision` 统一登记 `<node>/<GPU-UUID>`、`<node>/cpu-N` 与 `<node>/augmentation-preview/cpu-0` 规范资源 ID，按节点/用途/物理槽位签发受限令牌，并经独立状态目录 OS `flock` 确保物理 GPU 严格互斥；仅出站 SSH 节点经受限训练数据通道增量同步冻结样本并回传检查点与产物。
 - **不可变 Attempt 隔离**：重试或断点续训均新建 `TrainingAttempt`，不覆盖历史指标曲线或前次权重。
 - **数据驱动回流门禁**：按训练器产出的 `serving_compatibility` 匹配受控推理插件，双向校验类别顺序、产物格式与运行时资格，固定样本试跑后由负责人 CAS 发布。
 
@@ -29,7 +29,7 @@ last_reviewed: 2026-12-19
 
 | 实体模型 | 数据库表 | 核心职责 |
 | :--- | :--- | :--- |
-| **`TrainerPlugin`** | `yoao_learning_v1.trainer_plugins` | 训练器注册、不可变 OCI 摘要绑定、资格核验与状态机（`registered→qualified→enabled↔disabled→retired`） |
+| **`TrainerPlugin`** | `yoao_learning_v1.trainer_plugins` | 训练器自动试训核验、不可变 OCI 摘要或节点范围 `approved_artifact` 绑定与状态机（`registered→qualified→enabled↔disabled→retired`） |
 | **`ProjectTaskDataset`** | `project_task_datasets` | 按 `(project_id, canonical_task)` 唯一标识项目的任务版本流 |
 | **`TrainingDatasetVersion`** | `training_dataset_versions` | 冻结快照、物化媒体与 ZIP 归档的唯一持久所有者，序号单调递增 |
 | **`TrainingRun` / `TrainingAttempt`** | `training_runs` / `training_attempts` | 不可变实验配置与单次物理执行尝试（绑执行器、租约、观测与回执） |

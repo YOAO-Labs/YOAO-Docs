@@ -427,16 +427,16 @@ docker buildx build -f apps/training-executor/Dockerfile -t "$TRAINING_IMAGE" --
 export TRAINING_IMAGE_DIGEST=$(jq -er '."containerimage.digest" | select(test("^sha256:[0-9a-f]{64}$"))' "$TRAINING_BUILD_METADATA")
 rm -f "$TRAINING_BUILD_METADATA"
 
-# 4. 注册、核验并启用官方训练器插件，然后启动监督器
-yoao plugins trainer register --manifest /path/to/manifest.json --source-tier official \
-  --execution-mode container --artifact "registry.example.com/team/trainer-ultralytics@sha256:..." \
-  --capabilities /path/to/capabilities.json
-yoao plugins trainer qualify yoao.trainer.ultralytics --expected-revision 1 --report /path/to/qualification.json
-yoao plugins trainer enable yoao.trainer.ultralytics --expected-revision 2
+# 4. 启动训练监督器（本地包路径可选设置 TRAINING_LOCAL_PLUGIN_ROOTS，无需 local-plugins.json 或 Docker）
 docker compose --project-directory . -f infra/compose/docker-compose.training.yml --profile training up -d training-executor
+
+# 5. 在插件市场训练器详情页（或 POST /api/v1/admin/trainer-plugins/trials）选择不可变镜像 @sha256:... 或节点已发现的本地训练器包，
+#    由在线执行器自动完成 describe / validate-config / 固定样本 train 试训核验（default 档位可自动启用，strict 档位试训通过后执行 enable）
+yoao plugins trainer list --json
+yoao plugins trainer enable yoao.trainer.ultralytics --expected-revision 2 --yes
 ```
 
-平台 `.env` 配 `TRAINING_ENABLED=true`、`TRAINING_NODE_ID`、`TRAINING_GPU_UUID`（多卡用 `TRAINING_GPU_UUIDS` / `TRAINING_CPU_SLOTS`）；监督器另配节点登记签发的槽位凭据、`TRAINING_MODELS_PATH`、`TRAINING_IMAGE`、`TRAINING_IMAGE_DIGEST`（训练租约签名与执行器凭据校验均由 API 基于 `YOAO_MASTER_KEY` 派生，无需手工配置静态执行器密钥）。
+平台 `.env` 配 `TRAINING_ENABLED=true`、`TRAINING_NODE_ID`、`TRAINING_GPU_UUID`（多卡用 `TRAINING_GPU_UUIDS` / `TRAINING_CPU_SLOTS`）；监督器另配节点登记签发的槽位凭据、`TRAINING_MODELS_PATH`、`TRAINING_IMAGE`、`TRAINING_IMAGE_DIGEST`（训练租约签名与执行器凭据校验均由 API 基于 `YOAO_MASTER_KEY` 派生，无需手工配置静态执行器密钥；本地进程模式可省略容器镜像并可选配 `TRAINING_LOCAL_PLUGIN_ROOTS` 指定本地训练器包扫描目录，获准摘要经 `/claim` 动态同步，无需重启执行器）。
 
 #### 5. 实际训练成员回执的部署验收 {#5-实际训练成员回执的部署验收}
 
