@@ -18,7 +18,7 @@ last_reviewed: 2026-12-22
 | 顶层字段 | 必填 | 类型与校验约束 | 说明 |
 | --- | --- | --- | --- |
 | `manifest_schema` | 是 | 固定 `"yoao-extension-manifest/v1"` | 清单 Schema 标识 |
-| `extension_point` | 是 | `"inference"` \| `"trainer"` \| `"notification_channel"` \| `"format_adapter"` \| `"theme"` | 扩展点类型 |
+| `extension_point` | 是 | `"inference"` \| `"trainer"` \| `"format_adapter"` \| `"theme"` | 扩展点类型 |
 | `plugin_id` | 是 | ASCII 标识（匹配 `^[a-z0-9]+(?:[._-][a-z0-9]+)*$`，1..128 字符） | 全局唯一插件标识 |
 | `version` | 是 | 可打印文本（1..128 字符） | 插件发布版本号 |
 | `display_name` | 否 | 可打印文本（1..64 字符） | 控制台展示名称 |
@@ -27,7 +27,7 @@ last_reviewed: 2026-12-22
 | `publisher` | 是 | 可打印文本（1..255 字符） | 发布组织或作者 |
 | `license` | 是 | 可打印文本（1..255 字符） | SPDX 标识或明确许可名称 |
 | `protocol_version` | 是 | 须与 `extension_point` 严格对应 | 见下表映射关系 |
-| `entrypoint` | 条件 | 字符串数组（1..64 项）；`theme` 可省略，推理 `direct` 模式可选，`format_adapter`、`trainer`、`notification_channel` 及推理 `container`/`uv_venv` 模式必填 | 首项不可为 shell（如 `sh`/`bash`），禁止 `python -c` |
+| `entrypoint` | 条件 | 字符串数组（1..64 项）；`theme` 可省略，推理 `direct` 模式可选，`format_adapter`、`trainer` 及推理 `container`/`uv_venv` 模式必填 | 首项不可为 shell（如 `sh`/`bash`），禁止 `python -c` |
 | `capabilities` | 是 | 非空去重数组（1..16 项），限对应扩展点允许词表 | 声明插件能力 |
 | `resource` | 条件 | `{"memory_mb": <int 16..65536>}`；`theme`、`format_adapter` 与 `direct` 推理可选 | 进程或容器内存限制 |
 | `extension` | 否 | JSON 对象 | 扩展点专属元数据，见下文 |
@@ -40,7 +40,6 @@ last_reviewed: 2026-12-22
 | --- | --- | --- |
 | `inference` | `"yoao-inference/v2"` | 必须包含 `inference`；另可选 `detection`、`segmentation`、`interactive`、`video_tracking`、`ocr`、`classification`、`obb`、`pose`、`doc_layout`、`managed_models`、`managed_evaluation`（注：`managed_evaluation` 依赖 `managed_models`） |
 | `trainer` | `"yoao-trainer/v1"` | `train`、`evaluate`、`preview`、`export_weights` |
-| `notification_channel` | `"yoao-notification-channel/v1"` | `deliver`、`verify_address` |
 | `format_adapter` | `"yoao-format-adapter/stdio-v1"` | `import`、`export` |
 | `theme` | `"yoao-theme/v1"` | `light`、`dark`（官方目录同步与双模主题同时放行 `theme.light`、`theme.dark`、`wcag-aa`） |
 
@@ -55,10 +54,9 @@ last_reviewed: 2026-12-22
 - `managed_model_compatibility`：必须与 `"managed_models"` 能力声明严格一致（存在该能力时列表非空且 `runtime_device` 匹配 `compute.device`）。
 - **目标机制品矩阵与权重声明（`target_artifacts` / `weights`）**：可在 `extension` 或同目录 `catalog-artifacts.json` / `yoao-plugin.json` 中发布 `python_version`、`lockfile`、`lockfile_sha256`、`target_artifacts`（按 `os`、`arch`、`device`、`execution_mode`、`python_version`、`artifact`、`lockfile`、`lockfile_sha256`、`entrypoint` 声明目标机器安装包）与 `weights`（含 `id`、`path`、`size_bytes`、`sha256`、`license`、`redistributable`、`auth_scope`、`license_terms`、`source_url`、`acquisition_instructions`；`unverified` / `restricted` / `proprietary` 许可必须声明 `redistributable: false`）。SDK 提供 `CatalogArtifactsManifestV1` / `validateCatalogArtifacts` 校验。
 
-### 2. `trainer` / `notification_channel` / `format_adapter` / `theme`
+### 2. `trainer` / `format_adapter` / `theme`
 
 - `trainer`：包含 `framework_id`、`framework_version`、可选 `requires_gpu`、`supported_tasks`、`supported_dataset_contracts`，并可在 `extension` 中发布 `python_version`、`lockfile`、`lockfile_sha256` 与 `target_artifacts`（官方示例见 `YOAO-Plugins/plugins/trainer/ultralytics/manifest.json`）。
-- `notification_channel`：包含 `channel_id`、`address_schema`（JSON Schema，约束用户接收地址格式）、`allowed_egress_hosts`（出站域名白名单，例如 `["open.feishu.cn"]`）与可选 `config_schema`（封闭无正则 JSON Schema 子集，描述受管容器部署表单字段、目标环境变量 `env`、敏感密钥 `secret: true` 及只读挂载变量 `file_env`、主机默认值 `default_from_host`；禁止覆盖 `PATH`、`NODE_OPTIONS`、`YOAO_CHANNEL_*`、`LD_*` 与代理类敏感变量）。
 - `format_adapter`：协议固定为 `"yoao-format-adapter/stdio-v1"`，顶层 `entrypoint` 必填、`resource` 可选、禁止携带 `artifact`。`extension` 包含 `format_id`、`adapter_version`、`manifest_version`、`media_types`、可选 `group`/`group_label`/`group_description` 与分方向 `import`（`accept`、`options`）/`export`（`options`、`includes_media`）；声明 `import` 或 `export` 子块时 `capabilities` 须包含对应能力，禁止声明 `allowed_egress_hosts`。
 - `theme`：包含 `tokens_file`（指向通过 `--sc-*` 校验的 JSON 文件）、可选 `theme_id`、`modes`（如 `["light", "dark"]`）与 `accent_preview`（明暗预览色）。
 

@@ -71,5 +71,5 @@ EOF
 
 ## 相关页面
 
-- [通知渠道、格式与主题规范](../../protocols/notification-format-theme)
+- [格式适配器与主题规范](../../protocols/notification-format-theme#格式适配器协议)
 - [数据导出格式](/user-guide/reference/export-formats)

@@ -170,6 +170,13 @@
 | POST | `/installations/{installation_id}/retire` |
 | POST | `/installations/{installation_id}/cancel-prepared` |
 
+## `admin_plugins.py`
+
+| Method | Path |
+|---|---|
+| POST | `/custom-catalog` |
+| DELETE | `/custom-catalog/{catalog_id}` |
+
 ## `admin_preannotate.py`
 
 | Method | Path |
@@ -524,10 +531,13 @@
 
 | Method | Path |
 |---|---|
+| GET | `/admin/format-adapters/environment` |
 | GET | `/admin/format-adapters` |
 | GET | `/admin/format-adapters/{format_id}` |
-| POST | `/admin/format-adapters` |
-| POST | `/admin/format-adapters/{format_id}/probe` |
+| POST | `/admin/format-adapters/official/{plugin_id}/enable` |
+| POST | `/admin/format-adapters/bundles/upload` |
+| POST | `/admin/format-adapters/bundles/stage-url` |
+| POST | `/admin/format-adapters/bundles/install` |
 | POST | `/admin/format-adapters/{format_id}/activate` |
 | POST | `/admin/format-adapters/{format_id}/disable` |
 | POST | `/admin/format-adapters/{format_id}/retire` |
@@ -694,13 +704,11 @@
 | Method | Path |
 |---|---|
 | GET | `/admin/notification-channels` |
-| POST | `/admin/notification-channels` |
 | GET | `/admin/notification-channels/{channel_id}` |
 | POST | `/admin/notification-channels/{channel_id}/probe` |
 | PATCH | `/admin/notification-channels/{channel_id}` |
 | POST | `/admin/notification-channels/{channel_id}/enable` |
 | POST | `/admin/notification-channels/{channel_id}/disable` |
-| POST | `/admin/notification-channels/{channel_id}/retire` |
 | GET | `/notification-channels` |
 | PUT | `/notification-channels/{channel_id}/binding` |
 | POST | `/notification-channels/{channel_id}/verify-address` |
@@ -750,6 +758,7 @@
 | POST | `/instances/{extension_point}/{instance_id}/start` |
 | POST | `/inspect-url` |
 | GET | `/catalog` |
+| GET | `/custom-catalog` |
 | POST | `/catalog/sync` |
 
 ## `point_cloud_quality.py`
@@ -1407,4 +1416,4 @@
 
 ---
 
-_共 118 模块 / 860 路由_
+_共 119 模块 / 864 路由_

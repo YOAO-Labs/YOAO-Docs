@@ -30,12 +30,9 @@ export const pluginsSidebar: DefaultTheme.SidebarItem[] = [
     ],
   },
   {
-    text: "官方通知、格式与主题插件",
+    text: "官方格式与主题插件",
     collapsed: true,
     items: [
-      { text: "飞书私信通知渠道", link: "/plugins/official/notification-channel/feishu-dm" },
-      { text: "钉钉企业通知渠道", link: "/plugins/official/notification-channel/dingtalk-dm" },
-      { text: "企业微信应用通知渠道", link: "/plugins/official/notification-channel/wecom-dm" },
       { text: "LabelMe JSON 格式适配", link: "/plugins/official/format-adapter/labelme-json" },
       { text: "官方主题插件（4 款）", link: "/plugins/official/theme/" },
     ],
@@ -71,7 +68,7 @@ export const pluginsSidebar: DefaultTheme.SidebarItem[] = [
       { text: "Inference Protocol v2", link: "/plugins/protocols/inference-v2" },
       { text: "Trainer Protocol v1", link: "/plugins/protocols/trainer-v1" },
       {
-        text: "通知渠道、格式与主题规范",
+        text: "格式适配器与主题规范",
         link: "/plugins/protocols/notification-format-theme",
       },
       { text: "从零编写兼容 HTTP 后端", link: "/plugins/protocols/http-from-scratch" },

@@ -52,7 +52,6 @@ test("collectHomeStats extracts verified positive counts from the repository", (
     stats.officialPlugins.total,
     stats.officialPlugins.inference +
       stats.officialPlugins.trainer +
-      stats.officialPlugins.notificationChannel +
       stats.officialPlugins.formatAdapter +
       stats.officialPlugins.theme,
   );
@@ -121,7 +120,7 @@ test("missing or malformed source files fail explicitly instead of emitting 0", 
   const emptyExtensionTable = createFixtureRoot(t);
   writeFileSync(
     join(emptyExtensionTable, "plugins/index.md"),
-    "# 插件生态\n\n## 五大扩展点与协议\n\n| 扩展点 | 协议标识 |\n| --- | --- |\n",
+    "# 插件生态\n\n## 四大扩展点与协议\n\n| 扩展点 | 协议标识 |\n| --- | --- |\n",
   );
   assert.throws(() => collectHomeStats(emptyExtensionTable), /Invalid extensionPoints/);
 

@@ -55,9 +55,6 @@ const TRAINER_META = {
 };
 
 const OTHER_LABELS = {
-  "notification-channel/dingtalk-dm": "钉钉企业通知",
-  "notification-channel/feishu-dm": "飞书私信",
-  "notification-channel/wecom-dm": "企业微信应用通知",
   "format-adapter/labelme-json": "LabelMe JSON",
 };
 
@@ -140,27 +137,19 @@ function renderCatalogBlock() {
   }
   lines.push("");
 
-  const otherEntries = [];
-  for (const cat of ["notification-channel", "format-adapter"]) {
-    for (const slug of listSubdirs(`plugins/${cat}`)) {
-      const manifest = readJsonIfExists(resolve(PLUGINS_ROOT, "plugins", cat, slug, "manifest.json"));
-      if (manifest) otherEntries.push({ cat, slug, manifest });
-    }
+  const formatEntries = [];
+  for (const slug of listSubdirs("plugins/format-adapter")) {
+    const manifest = readJsonIfExists(
+      resolve(PLUGINS_ROOT, "plugins/format-adapter", slug, "manifest.json"),
+    );
+    if (manifest) formatEntries.push({ cat: "format-adapter", slug, manifest });
   }
-  lines.push(`## 官方通知渠道与格式适配器（${otherEntries.length} 个）`, "");
+  lines.push(`## 官方格式适配器（${formatEntries.length} 个）`, "");
   lines.push("| 扩展点 | `plugin_id` | 显示名称 | 协议与运行时 | 能力与运行边界 | 详细说明 |");
   lines.push("| --- | --- | --- | --- | --- | --- |");
-  for (const { cat, slug, manifest } of otherEntries) {
-    const ext = manifest.extension ?? {};
+  for (const { cat, slug, manifest } of formatEntries) {
     const caps = (manifest.capabilities ?? []).map((c) => `\`${c}\``).join(", ");
-    const boundary =
-      manifest.extension_point === "format_adapter"
-        ? "宿主无网 stdio 子进程"
-        : Array.isArray(ext.allowed_egress_hosts)
-          ? ext.allowed_egress_hosts.length
-            ? `出站仅 \`${ext.allowed_egress_hosts.join("`, `")}\``
-            : "无外部出站 `[]`"
-          : "-";
+    const boundary = "宿主无网 stdio 子进程";
     const runtime = manifest.entrypoint?.[0] === "node" ? "Node.js >=20" : "Python";
     const linkLabel = OTHER_LABELS[`${cat}/${slug}`] || manifest.display_name || slug;
     lines.push(
@@ -194,7 +183,7 @@ function renderCatalogBlock() {
 
   return {
     markdown: lines.join("\n"),
-    total: infSlugs.length + trainerSlugs.length + otherEntries.length + themeEntries.length,
+    total: infSlugs.length + trainerSlugs.length + formatEntries.length + themeEntries.length,
   };
 }
 

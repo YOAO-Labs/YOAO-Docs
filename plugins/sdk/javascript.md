@@ -21,7 +21,7 @@ last_reviewed: 2026-12-22
 
 | 分类 | 导出符号 | 说明 |
 | --- | --- | --- |
-| 清单与协议常量 | `EXTENSION_MANIFEST_SCHEMA`, `FORMAT_ADAPTER_PROTOCOL_VERSION`, `INFERENCE_CAPABILITIES`, `INFERENCE_EXECUTION_MODES`, `INFERENCE_PROTOCOL_VERSION`, `INFERENCE_TASK_VALUES`, `INFERENCE_WIRE_PROTOCOL_VERSION`, `TARGET_ARCH_VALUES`, `TARGET_DEVICE_VALUES`, `TARGET_EXECUTION_MODES`, `TARGET_OS_VALUES`, `validateCatalogArtifacts`, `validateManifest` | 校验 `yoao-extension-manifest/v1` 五类扩展点清单（含 `yoao-format-adapter/stdio-v1` 与推理 `container`/`uv_venv`/`direct` 模式） |
+| 清单与协议常量 | `EXTENSION_MANIFEST_SCHEMA`, `FORMAT_ADAPTER_PROTOCOL_VERSION`, `INFERENCE_CAPABILITIES`, `INFERENCE_EXECUTION_MODES`, `INFERENCE_PROTOCOL_VERSION`, `INFERENCE_TASK_VALUES`, `INFERENCE_WIRE_PROTOCOL_VERSION`, `TARGET_ARCH_VALUES`, `TARGET_DEVICE_VALUES`, `TARGET_EXECUTION_MODES`, `TARGET_OS_VALUES`, `validateCatalogArtifacts`, `validateManifest` | 校验 `yoao-extension-manifest/v1` 四类扩展点清单（含 `yoao-format-adapter/stdio-v1` 与推理 `container`/`uv_venv`/`direct` 模式） |
 | 声明式主题 | `validateThemeTokens` | 校验 `light`/`dark` 下 `--sc-*` 语义 CSS Token，阻止注入构造 |
 | 鉴权辅助 | `readSecret`, `verifyBearerToken` | 只读凭据及 `*_FILE` 读取，基于 `crypto.timingSafeEqual` 的恒定时间鉴权 |
 | 训练器协议校验 | `PREVIEW_MAX_EDGE`, `PREVIEW_MAX_OUTPUTS`, `PREVIEW_MAX_OUTPUT_BOXES`, `PREVIEW_MAX_OUTPUT_BYTES`, `PREVIEW_MAX_POOL_BOXES`, `PREVIEW_MAX_POOL_BYTES`, `PREVIEW_MAX_POOL_PIXELS`, `PREVIEW_MAX_SOURCES`, `PREVIEW_MAX_SOURCE_BOXES`, `PREVIEW_MAX_SOURCE_BYTES`, `PREVIEW_MAX_SOURCE_PIXELS`, `PREVIEW_SEED_MAX`, `SHA256_PATTERN`, `TRAINER_PROTOCOL_VERSION`, `canonicalJsonDigest`, `trainerEntrypointDigest`, `validateConfigResult`, `validatePreviewReport`, `validatePreviewSpec`, `validateServingCompatibility`, `validateTrainEvent`, `validateTrainReceipt`, `validateTrainSpec`, `validateTrainerCapabilities` | 对应 `yoao-trainer/v1` 的静态/运行时契约校验 |
@@ -52,7 +52,7 @@ const tokens = validateThemeTokens({
 
 ## 清单与主题 Token 校验边界
 
-- `validateManifest` 覆盖全部五类扩展点清单，与 Python 端 `yoao-plugin-sdk` 保持同源规则。对 `format_adapter` 仅接受 `FORMAT_ADAPTER_PROTOCOL_VERSION`（`"yoao-format-adapter/stdio-v1"`），要求必填 `entrypoint`、禁止 `artifact` 与 `allowed_egress_hosts`，并校验分方向 `import`/`export` 选项 Schema、`accept` 文件类型与分组约束。
+- `validateManifest` 覆盖全部四类扩展点清单，与 Python 端 `yoao-plugin-sdk` 保持同源规则。对 `format_adapter` 仅接受 `FORMAT_ADAPTER_PROTOCOL_VERSION`（`"yoao-format-adapter/stdio-v1"`），要求必填 `entrypoint`、禁止 `artifact` 与 `allowed_egress_hosts`，并校验分方向 `import`/`export` 选项 Schema、`accept` 文件类型与分组约束。
 - `validateThemeTokens` 强制仅允许以 `--sc-` 开头的 CSS 变量，每个模式定义 1 至 256 项，值长度不超过 128 字符，允许颜色字面量（hex、`rgb`/`rgba`/`hsl`/`hsla`/`oklch`）或常规尺寸（`px`/`rem`/`em`/`%`/`0`），显式拒绝 `url(`、`expression(`、`javascript:`、`@import`、`;`、`{`、`}`、`<`、`>`。
 
 ## 命令行与测试
@@ -69,5 +69,5 @@ node --test test/sdk.test.mjs
 ## 相关页面
 
 - [Extension Manifest v1](../protocols/extension-manifest)
-- [通知渠道、格式与主题规范](../protocols/notification-format-theme)
+- [格式适配器与主题规范](../protocols/notification-format-theme)
 - [CLI 检查与镜像打包](./cli-and-packaging)

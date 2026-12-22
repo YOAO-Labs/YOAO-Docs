@@ -1,41 +1,17 @@
 ---
-title: 通知渠道、格式适配器与主题规范
-description: yoao-notification-channel/v1、yoao-format-adapter/stdio-v1 与 yoao-theme/v1 扩展协议及安全约束
+title: 格式适配器与主题规范
+description: yoao-format-adapter/stdio-v1 与 yoao-theme/v1 轻量扩展协议、安全边界及内置通知渠道说明
 audience: [dev]
 type: reference
 status: stable
 last_reviewed: 2026-12-22
 ---
 
-# 通知渠道、格式适配器与主题规范
+# 格式适配器与主题规范
 
-除推理与训练器外，YOAO 通过三种轻量扩展协议接入通知投递、导入/导出格式转换与控制台界面配色主题。所有扩展协议在 `Plugin-SDK` 中同时提供 Python 模型或 Node.js/CLI 验证工具。
+除推理与训练器外，YOAO 通过两种轻量扩展协议接入导入/导出格式转换（`yoao-format-adapter/stdio-v1`）与控制台界面配色主题（`yoao-theme/v1`），并在 `Plugin-SDK` 中提供 Python 模型或 Node.js/CLI 验证工具。
 
-<span id="通知渠道协议" aria-hidden="true"></span>
-
-## 通知渠道协议（`yoao-notification-channel/v1`）
-
-YOAO 外部通知渠道分为两层边界（见 [ADR-0217](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0217-notification-channel-managed-deploy-and-personal-channels.md)）：
-
-- **组织托管插件通道（`mode = 'direct' | 'managed'`）**：作为独立 HTTP 服务部署在受控内网（官方维护[飞书私信](../official/notification-channel/feishu-dm)、[钉钉企业通知](../official/notification-channel/dingtalk-dm)与[企业微信应用通知](../official/notification-channel/wecom-dm)，支持通过 `extension.config_schema` 经宿主机 `plugin-deployer-runner.py` 一键部署加固非特权容器）。平台在通知事件触发或用户验证接收地址时，携带脱敏 5 字段信封调用插件，**不传递用户 JWT、数据库凭据或平台管理密钥**。受管容器部署在队列中以 `NOTIFICATION_CHANNEL_ENCRYPTION_KEY` 加密暂存密钥，Runner 领取时瞬时解密并立即抹除队列密文，最终以 `0400` 只读密钥文件挂载进非特权只读容器。
-- **内置个人免部署通道（`mode = 'builtin_personal'`）**：由平台后端直接驱动，零容器部署（内置 8 种官方公网 HTTPS 通道：飞书/钉钉/企业微信群机器人、WxPusher、Server酱、Bark iOS、Slack Incoming Webhook 与自定义 HTTPS Webhook；初始为 `disabled`，需配置 `NOTIFICATION_CHANNEL_ENCRYPTION_KEY` 并由超管启用）。统一走公网 HTTPS IP 绑定传输层，永久阻断私网、回环、云元数据、明文 HTTP、非 443 端口与重定向；自定义公网域名与自建 Bark 受系统白名单 `PERSONAL_NOTIFICATION_EGRESS_HOST_ALLOWLIST` 约束；每用户凭据独立 Fernet 加密存储并按 `(user_id, channel_id)` 独立限流（`next_dispatch_at`）。
-
-### HTTP 端点合同（组织托管插件）
-
-| 端点 | 鉴权 | 请求 / 响应要点 |
-| --- | --- | --- |
-| `GET /health` | 无 | 返回 HTTP 200（`{"status": "ok"}`） |
-| `GET /setup` | Bearer 令牌 | 返回通道元信息、能力（`deliver` / `verify_address`）与收件地址 JSON Schema（`address_schema`） |
-| `POST /deliver` | Bearer 令牌 | 接收 `DeliverRequest`，按 `envelope.delivery_id` 做幂等去重，返回 `DeliverResult` |
-| `POST /verify-address` | Bearer 令牌 | 接收 `recipient_address` 与渠道配置，向接收方投递验证信息 |
-
-### Python 模型（`yoao_plugin_sdk.notification`）
-
-- `DeliveryEnvelope`：`event_version`（固定 `"1.0"`）、`event`、`delivery_id`、`occurred_at`、`data`（脱敏字典）
-- `DeliverRequest`：`protocol_version`（`"yoao-notification-channel/v1"`）、`channel_id`、`envelope`、`recipient_address`、`locale`（默认 `"zh-CN"`）
-- `DeliverResult`：`status`（`"delivered"` \| `"retryable"` \| `"permanent"`）、可选 `provider_message_id`、`reason`、`retry_after_seconds`（5..3600 秒）
-
-所有敏感密钥建议通过只读 `*_FILE` 环境变量读取，并用 `verify_bearer_token` 做恒定时间比对。
+> **外部通知渠道已内置**：组织级通知通道（飞书私信 `feishu_dm`、钉钉企业通知 `dingtalk_dm`、企业微信应用通知 `wecom_dm`，`mode = builtin_org`）与 8 种个人公网 HTTPS 通道（`mode = builtin_personal`）均由 YOAO 核心内置出站驱动直接投递，不再属于插件扩展点或容器部署体系。配置与安全边界见[通知中心](/user-guide/reference/notifications#外部通知渠道)与[审计与通知](/dev/concepts/audit-and-notifications)。
 
 <span id="格式适配器协议" aria-hidden="true"></span>
 

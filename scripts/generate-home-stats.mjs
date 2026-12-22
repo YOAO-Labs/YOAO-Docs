@@ -101,12 +101,12 @@ function parseOfficialPlugins(docsRoot) {
 
   const inferenceSec = sections.find((s) => /推理/.test(s.heading));
   const trainerSec = sections.find((s) => /训练/.test(s.heading));
-  const otherSec = sections.find((s) => /通知|格式/.test(s.heading));
+  const formatSec = sections.find((s) => /格式/.test(s.heading));
   const themeSec = sections.find((s) => /主题/.test(s.heading));
 
-  if (!inferenceSec || !trainerSec || !otherSec || !themeSec) {
+  if (!inferenceSec || !trainerSec || !formatSec || !themeSec) {
     throw new Error(
-      "[generate-home-stats] Expected inference, trainer, notification/format, and theme sections in plugins/official/index.md",
+      "[generate-home-stats] Expected inference, trainer, format, and theme sections in plugins/official/index.md",
     );
   }
 
@@ -114,13 +114,10 @@ function parseOfficialPlugins(docsRoot) {
   const trainer = assertPositiveInt(trainerSec.rows.length, "officialPlugins.trainer");
   const theme = assertPositiveInt(themeSec.rows.length, "officialPlugins.theme");
 
-  let notificationChannel = 0;
   let formatAdapter = 0;
-  for (const cells of otherSec.rows) {
+  for (const cells of formatSec.rows) {
     const extId = (cells[0] ?? "").replace(/`/g, "").trim();
-    if (extId === "notification_channel") {
-      notificationChannel += 1;
-    } else if (extId === "format_adapter") {
+    if (extId === "format_adapter") {
       formatAdapter += 1;
     } else {
       throw new Error(
@@ -129,11 +126,10 @@ function parseOfficialPlugins(docsRoot) {
     }
   }
 
-  assertPositiveInt(notificationChannel, "officialPlugins.notificationChannel");
   assertPositiveInt(formatAdapter, "officialPlugins.formatAdapter");
 
   const total = assertPositiveInt(
-    inference + trainer + notificationChannel + formatAdapter + theme,
+    inference + trainer + formatAdapter + theme,
     "officialPlugins.total",
   );
 
@@ -141,7 +137,6 @@ function parseOfficialPlugins(docsRoot) {
     total,
     inference,
     trainer,
-    notificationChannel,
     formatAdapter,
     theme,
   };
@@ -149,10 +144,10 @@ function parseOfficialPlugins(docsRoot) {
 
 function parseExtensionPoints(docsRoot) {
   const raw = readRequiredFile(docsRoot, "plugins/index.md");
-  const headingMatch = raw.match(/^##\s+五大扩展点与协议\s*$/m);
+  const headingMatch = raw.match(/^##\s+四大扩展点与协议\s*$/m);
   if (!headingMatch || headingMatch.index === undefined) {
     throw new Error(
-      '[generate-home-stats] Missing "五大扩展点与协议" section in plugins/index.md',
+      '[generate-home-stats] Missing "四大扩展点与协议" section in plugins/index.md',
     );
   }
 

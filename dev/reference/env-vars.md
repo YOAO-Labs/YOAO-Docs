@@ -625,23 +625,17 @@ last_reviewed: 2026-12-22
 | `NOTIFICATION_PUBLICATION_TOKEN` | `—` | — |
 | `NOTIFICATION_PUBLICATION_TOKEN_FILE` | `—` | — |
 | `NOTIFICATION_PUBLISH_API_TOKEN_FILE` | `—` | overlay 宿主 secret：同一个即时发布 bearer，挂载到 publisher 和所需调用进程。 |
-| `NOTIFICATION_CHANNEL_ENCRYPTION_KEY` | `—` | 外部通知通道插件：Bearer 令牌 Fernet 加密密钥（与 SECRET_KEY 独立；值／文件二选一；支持逗号分隔多密钥轮换）。 |
+| `NOTIFICATION_CHANNEL_ENCRYPTION_KEY` | `—` | 通知渠道凭据静态加密密钥（组织内置飞书/钉钉/企微应用凭据与个人通道凭据共用；与 SECRET_KEY 独立；值／文件二选一；支持逗号分隔多密钥轮换）。 |
 | `NOTIFICATION_CHANNEL_ENCRYPTION_KEY_FILE` | `—` | — |
-| `NOTIFICATION_CHANNEL_HOST_ALLOWLIST` | `—` | 外部通知通道 SSRF 允许列表：私网主机的域名/IP/CIDR（留空仅允许公网 HTTPS）。 |
-| `NOTIFICATION_CHANNEL_ALLOW_INSECURE_HTTP_HOSTS` | `—` | 外部通知通道允许明文 http:// 的私网主机列表（仅限私网/容器网，留空强制 HTTPS）。 |
-| `PERSONAL_NOTIFICATION_EGRESS_HOST_ALLOWLIST` | `—` | 个人免部署自定义 Webhook / 自建 Bark 公网域名白名单（仅限公网 HTTPS，禁止私网与回环地址；留空拒绝自定义域名）。 |
+| `PERSONAL_NOTIFICATION_EGRESS_HOST_ALLOWLIST` | `—` | 个人免部署自定义 Webhook / 自建 Bark 公网域名白名单（仅限公网 HTTPS，禁止私网与回环地址；当前个人通道默认直接放行任意公网 HTTPS）。 |
 | `NOTIFICATION_CHANNEL_DELIVERY_DATABASE_URL` | `—` | 可选：专用外部通知投递受限数据库账号（yoao_notification_channel_delivery_client）DSN。 |
 | `NOTIFICATION_CHANNEL_DELIVERY_DATABASE_URL_FILE` | `—` | — |
 | `NOTIFICATION_CHANNEL_VERIFY_RATE_LIMIT_PER_MINUTE` | `5` | 每用户每通道 verify-address 限流上限（次/分钟，1..60）与 Beat 扫描间隔（秒，2..300）。 |
 | `NOTIFICATION_CHANNEL_SWEEP_INTERVAL_SECONDS` | `10` | — |
-| `FORMAT_ADAPTER_ENCRYPTION_KEY` | `—` | 外部格式适配器插件：Bearer 令牌 Fernet 加密密钥（与 SECRET_KEY 独立；值／文件二选一；支持逗号分隔多密钥轮换）。 |
-| `FORMAT_ADAPTER_ENCRYPTION_KEY_FILE` | `—` | — |
 | `INFERENCE_PLUGIN_ENCRYPTION_KEY` | `—` | 推理插件凭据静态加密密钥（与 SECRET_KEY 独立；值／文件二选一；支持逗号分隔多密钥轮换；仅注入推理消费者）。 |
 | `INFERENCE_PLUGIN_ENCRYPTION_KEY_FILE` | `—` | — |
 | `PLUGIN_SECURITY_PROFILE` | `strict` | 部署级插件安全档位（strict | lan）；未配置一律 strict，未知值拒绝启动。 仅当 PLUGIN_SECURITY_PROFILE=lan 且 PLUGIN_LAN_POLICY_ENABLED=true 时生效局域网推理放宽策略 （超管连接私网/本机 HTTP 推理服务免配白名单；格式适配器、通知、个人 Webhook 与目录源不随之放宽）。 存量升级即使已写 PLUGIN_SECURITY_PROFILE=lan，未显式开启 PLUGIN_LAN_POLICY_ENABLED=true 仍按严格模式执行。 |
 | `PLUGIN_LAN_POLICY_ENABLED` | `false` | — |
-| `FORMAT_ADAPTER_HOST_ALLOWLIST` | `—` | 外部格式适配器 SSRF 允许列表：私网主机的域名/IP/CIDR（留空仅允许公网 HTTPS）。 |
-| `FORMAT_ADAPTER_ALLOW_INSECURE_HTTP_HOSTS` | `—` | 外部格式适配器允许明文 http:// 的私网主机列表（仅限私网/容器网，留空强制 HTTPS）。 |
 | `INFERENCE_PLUGIN_PRIVATE_HOST_ALLOWLIST` | `—` | 直连推理插件 SSRF 私网允许列表：私网主机的域名/IP/CIDR（留空拒绝私网地址）。 |
 | `INFERENCE_PLUGIN_LOOPBACK_HOST_ALLOWLIST` | `—` | 直连推理插件本地回环允许列表（仅裸机 venv/conda 本地直连或本地验收时显式配置，如 127.0.0.1,::1,localhost）。 |
 | `PLUGIN_CATALOG_SOURCE_HOST_ALLOWLIST` | `—` | 第三方插件市场 URL 清单预检允许列表：放行内网 Git 仓库或清单源主机（留空仅允许公网 HTTPS）。 |

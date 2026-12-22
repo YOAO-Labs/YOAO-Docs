@@ -1,6 +1,6 @@
 ---
 title: Python SDK 参考（yoao-plugin-sdk）
-description: yoao-plugin-sdk 的模块架构、7 个可选 extra、安装方式与扩展点协议模型参考
+description: yoao-plugin-sdk 的模块架构、6 个可选 extra、安装方式与扩展点协议模型参考
 audience: [dev]
 type: reference
 status: stable
@@ -9,7 +9,7 @@ last_reviewed: 2026-12-22
 
 # Python SDK 参考（`yoao-plugin-sdk`）
 
-`yoao-plugin-sdk`（源码位于 `Plugin-SDK/packages/python/`，要求 Python `>=3.10`）为五个扩展点提供统一清单模型、鉴权辅助、协议校验与共享运行时组件。下方的包版本、依赖列表与 CLI 子命令由脚本从 `Plugin-SDK` 源码提取生成。
+`yoao-plugin-sdk`（源码位于 `Plugin-SDK/packages/python/`，要求 Python `>=3.10`）为四个扩展点提供统一清单模型、鉴权辅助、协议校验与共享运行时组件。下方的包版本、依赖列表与 CLI 子命令由脚本从 `Plugin-SDK` 源码提取生成。
 
 <!-- plugin-sdk-python:start -->
 
@@ -21,12 +21,11 @@ last_reviewed: 2026-12-22
 
 | Extra | 运行时依赖 | 适用场景与主要命名空间 |
 | --- | --- | --- |
-| 基础包（无 extra） | `pydantic>=2.5` | `yoao_plugin_sdk.{manifest,auth,cli,inference,trainer,notification,format_adapter}` |
+| 基础包（无 extra） | `pydantic>=2.5` | `yoao_plugin_sdk.{manifest,auth,cli,inference,trainer,format_adapter}` |
 | `[inference-runtime]` | 无额外运行时依赖 | `yoao_plugin_sdk.inference.runtime`（LRU 池、追踪会话、受管 GPU 生命周期、`plugin_service`） |
 | `[inference]` | 无额外运行时依赖 | `DetectionProvider` / `create_detection_app` 作者接口与 `dev` / `check` / `build` 命令 |
 | `[mask]` | `numpy>=1.24`, `opencv-python-headless>=4.8`, `shapely>=2.0` | `yoao_plugin_sdk.inference.mask_utils`（掩码转多边形、COCO RLE、交互提示适配） |
 | `[qualification]` | `PyJWT>=2.8,<3`, `uvicorn>=0.29` | `yoao_plugin_sdk.inference.runtime.qualification_http`（环回准入验证辅助） |
-| `[notification]` | `httpx>=0.27` | `yoao_plugin_sdk.notification` 配合异步 HTTP 客户端测试与服务 |
 | `[format]` | 无额外运行时依赖 | 声明格式适配器扩展点依赖边界 |
 | `[trainer]` | 无额外运行时依赖 | 声明训练器扩展点依赖边界 |
 
@@ -54,9 +53,8 @@ last_reviewed: 2026-12-22
 - `membership`：`InputMembership`、`POLICY_DIGEST`、`member_records`、`contract_for`、`observed_members`
 - `dataset` & `validation` & `cli`：`validate_source_lineage`、`validate_frozen_manifest_core`、`validate_sample_files`、`validate_yolo_bbox_label`、`validate_value`、`normalized`、`metrics_of`、`TrainerPlugin`、`run_trainer_cli`
 
-### 3. 通知与格式模型（`notification` & `format_adapter`）
+### 3. 格式适配器模型与运行时（`format_adapter`）
 
-- `yoao_plugin_sdk.notification`：`NOTIFICATION_CHANNEL_PROTOCOL`、`DeliveryEnvelope`、`DeliverRequest`、`DeliverResult`
 - `yoao_plugin_sdk.format_adapter`：`yoao-format-adapter/stdio-v1` 运行时与协议模型：
   - 运行时与安全辅助：`run_stdio_adapter(parse_import=..., render_export=...)`、`resolve_confined_path`、`StdioAdapterError`、`ImportContext`、`ExportContext`
   - 协议常量与限额：`FORMAT_ADAPTER_PROTOCOL`、`FORMAT_ADAPTER_PROTOCOL_STDIO_V1`、`SUPPORTED_FORMAT_ADAPTER_PROTOCOLS`、`MAX_STDIO_RECORD_BYTES`（`4 MiB`）、`DEFAULT_FILE_CHUNK_BYTES`（`256 KiB`）、`MAX_PARSED_ITEMS`、`MAX_EXPORT_FILES`、`MAX_EXPORT_MEDIA_LAYOUT`、`ENV_INPUT_DIR`、`ENV_OUTPUT_DIR`、`BUILTIN_FORMAT_IDS`、`BUILTIN_FORMAT_GROUPS`
@@ -76,7 +74,7 @@ last_reviewed: 2026-12-22
 ## 安装命令示例
 
 ```sh
-# 仅开发训练器、通知渠道、格式适配器或清单校验工具
+# 仅开发训练器、格式适配器、声明式主题或清单校验工具
 python -m pip install yoao-plugin-sdk
 
 # 开发推理插件（需从可信 wheelhouse 提供 yoao-sdk[protocol]）

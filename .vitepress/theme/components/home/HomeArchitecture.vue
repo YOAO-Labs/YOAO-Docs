@@ -25,7 +25,7 @@ const { y, opacity } = useSectionScrub(sectionRef, {
           <h2 class="yoao-home-heading m-0 text-[32px] md:text-[42px]">
             三仓库解耦，
             <br />
-            五个受控扩展协议。
+            四个受控扩展协议。
           </h2>
         </div>
         <p class="lg:col-span-5 m-0 text-[15px] leading-[1.68] text-home-ink-2">
