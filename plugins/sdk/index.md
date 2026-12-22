@@ -4,7 +4,7 @@ description: Plugin-SDK 统一多语言插件开发套件概览，覆盖五个�
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-22
 ---
 
 # Plugin-SDK（插件开发套件）
@@ -17,11 +17,12 @@ last_reviewed: 2026-11-27
   <DocLinkCard title="CLI 检查与镜像打包" desc="yoao-plugin 与 yoao-plugin-js 命令行参考" href="/plugins/sdk/cli-and-packaging" />
 </div>
 
-## 两条快速开发路径
+## 快速开发路径
 
 - **自定义推理服务**：从[快速开发推理插件](./inference-quickstart)开始，使用 `yoao-plugin-sdk[inference]` 初始化检测插件并完成本地 `dev` 与 `check` 验收；若需从裸 HTTP 框架起步，见[从零编写兼容 HTTP 后端](../protocols/http-from-scratch)。
 - **自定义训练器插件**：从[开发自定义训练器插件](./trainer-quickstart)开始，使用 `yoao-plugin-sdk` 复用原子产物写入、事件流、取消收据与输入成员证明。
-- **通知渠道、格式适配器与主题**：零第三方依赖场景优先参考 [@yoao/plugin-sdk](./javascript) 或使用 `yoao-plugin init --type {notification_channel,format_adapter,theme}` 生成工程模板。
+- **自定义格式适配器插件**：使用 `yoao-plugin init --type format_adapter <dir>`（加 `--example` 生成可运行示例包）创建 `yoao-format-adapter/stdio-v1` 工程，在 Python 中调用 `run_stdio_adapter(parse_import=..., render_export=...)` 实现流式 NDJSON 转换，再用 `yoao-plugin format check <dir>` 完成离线 stdio 探针校验；Node.js 插件可使用 `@yoao/plugin-sdk` 的 `validateManifest` 保持同源清单校验。
+- **通知渠道与主题**：零第三方依赖场景参考 [@yoao/plugin-sdk](./javascript)，或使用 `yoao-plugin init --type {notification_channel,theme}` 生成工程模板。
 
 ## 与 Platform API SDK（`yoao-sdk`）的区别
 

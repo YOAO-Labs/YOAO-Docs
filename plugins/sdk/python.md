@@ -4,7 +4,7 @@ description: yoao-plugin-sdk 的模块架构、7 个可选 extra、安装方式�
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-17
+last_reviewed: 2026-12-22
 ---
 
 # Python SDK 参考（`yoao-plugin-sdk`）
@@ -17,7 +17,7 @@ last_reviewed: 2026-12-17
 
 - **包名**：`yoao-plugin-sdk`（当前版本 `0.1.0`，Python `>=3.10`，License：MIT）
 - **基础依赖**：仅 `pydantic>=2.5`，不锁定 PyTorch、TorchVision 或 OpenCV 版本
-- **CLI 入口**：`yoao-plugin = "yoao_plugin_sdk.cli:main"`（基础命令：`version`、`validate`、`init`、`trainer check`；推理 extra 增加 `dev`、`check`、`build`）
+- **CLI 入口**：`yoao-plugin = "yoao_plugin_sdk.cli:main"`（基础命令：`version`、`validate`、`init`、`format check`、`trainer check`；推理 extra 增加 `dev`、`check`、`build`）
 
 | Extra | 运行时依赖 | 适用场景与主要命名空间 |
 | --- | --- | --- |
@@ -57,7 +57,11 @@ last_reviewed: 2026-12-17
 ### 3. 通知与格式模型（`notification` & `format_adapter`）
 
 - `yoao_plugin_sdk.notification`：`NOTIFICATION_CHANNEL_PROTOCOL`、`DeliveryEnvelope`、`DeliverRequest`、`DeliverResult`
-- `yoao_plugin_sdk.format_adapter`：`yoao-format-adapter/v1` 与 `yoao-format-adapter/v2` 协议常量（`FORMAT_ADAPTER_PROTOCOL`、`FORMAT_ADAPTER_PROTOCOL_V1`、`FORMAT_ADAPTER_PROTOCOL_V2`、`SUPPORTED_FORMAT_ADAPTER_PROTOCOLS`、`MAX_EXPORT_FILES`、`MAX_EXPORT_MEDIA_LAYOUT`、`MAX_PARSED_ITEMS`、`BUILTIN_FORMAT_IDS`、`BUILTIN_FORMAT_GROUPS`）与模型（`SetupResponseV1`、`SetupResponseV2`、`FormatAdapterImportSpecV2`、`FormatAdapterExportSpecV2`、`ParsedAnnotation`、`ParsedItem`、`ImportParseResponse`、`ImportParseResponseV2`、`ExportRenderRequest`、`ExportRenderRequestV2`、`ExportFile`、`ExportMediaRef`、`ExportRenderResponse`、`ExportRenderResponseV2`）
+- `yoao_plugin_sdk.format_adapter`：`yoao-format-adapter/stdio-v1` 运行时与协议模型：
+  - 运行时与安全辅助：`run_stdio_adapter(parse_import=..., render_export=...)`、`resolve_confined_path`、`StdioAdapterError`、`ImportContext`、`ExportContext`
+  - 协议常量与限额：`FORMAT_ADAPTER_PROTOCOL`、`FORMAT_ADAPTER_PROTOCOL_STDIO_V1`、`SUPPORTED_FORMAT_ADAPTER_PROTOCOLS`、`MAX_STDIO_RECORD_BYTES`（`4 MiB`）、`DEFAULT_FILE_CHUNK_BYTES`（`256 KiB`）、`MAX_PARSED_ITEMS`、`MAX_EXPORT_FILES`、`MAX_EXPORT_MEDIA_LAYOUT`、`ENV_INPUT_DIR`、`ENV_OUTPUT_DIR`、`BUILTIN_FORMAT_IDS`、`BUILTIN_FORMAT_GROUPS`
+  - 数据模型：`FormatAdapterImportSpec`、`FormatAdapterExportSpec`、`ParsedAnnotation`、`ParsedItem`、`ExportTaskRecord`、`ExportFile`（提供 `from_bytes` 与 `content_bytes`）、`ExportMediaRef`
+  - 离线探针校验（`yoao_plugin_sdk.format_adapter.check`）：`check_format_adapter_package`、`FormatCheckReportV1`、`FormatCheckStepV1`（对应 CLI `yoao-plugin format check <dir>`）
 
 ### 4. 推理创作接口与共享运行时
 
@@ -78,8 +82,13 @@ python -m pip install yoao-plugin-sdk
 # 开发推理插件（需从可信 wheelhouse 提供 yoao-sdk[protocol]）
 python -m pip install "yoao-plugin-sdk[inference]"
 
-# 运行完整测试（在 Plugin-SDK/packages/python 目录）
-python -m pytest tests/test_sdk.py tests/trainer
+# 初始化并校验一个 stdio-v1 格式适配器示例包
+yoao-plugin init --type format_adapter --example ./my-format-plugin
+yoao-plugin validate ./my-format-plugin/manifest.json
+yoao-plugin format check ./my-format-plugin
+
+# 运行核心、格式适配器与训练器测试（在 Plugin-SDK/packages/python 目录）
+python -m pytest tests/test_sdk.py tests/test_format_adapter_sdk.py tests/trainer
 ```
 
 ## 相关页面

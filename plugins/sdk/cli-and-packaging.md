@@ -4,7 +4,7 @@ description: yoao-plugin（Python）与 yoao-plugin-js（Node.js）命令行全�
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-22
 ---
 
 # CLI 检查与镜像打包
@@ -19,7 +19,8 @@ Plugin-SDK 提供两个互补的 CLI 工具：`yoao-plugin`（来自 Python 包 
 | --- | --- |
 | `yoao-plugin version` | 输出当前安装的 `yoao-plugin-sdk` 版本号 |
 | `yoao-plugin validate <manifest_path>` | 校验 `yoao-extension-manifest/v1` JSON 文件（禁止重复键、NaN/Infinity 与非法扩展点/能力组合） |
-| `yoao-plugin init --type <point> [--example] <dir>` | 初始化指定扩展点清单（`<point>` 可选 `inference`、`trainer`、`notification_channel`、`format_adapter`、`theme`）；对 `inference` 与 `trainer` 支持 `--example` 生成可运行 CPU 包 |
+| `yoao-plugin init --type <point> [--example] <dir>` | 初始化指定扩展点清单（`<point>` 可选 `inference`、`trainer`、`notification_channel`、`format_adapter`、`theme`）；对 `format_adapter`、`inference` 与 `trainer` 支持 `--example` 生成可运行示例包 |
+| `yoao-plugin format check <package_dir>` | 离线校验 `yoao-format-adapter/stdio-v1` 格式适配器包：依次执行 `manifest`、`entrypoint`、`render_export` 与 `parse_import` 真实 stdio 子进程探针（含分片与路径冲突检查），支持 `--timeout`（默认 `15.0` 秒）与 `--report <json>` |
 | `yoao-plugin trainer check` | 离线校验 `yoao-trainer/v1` 训练器契约：支持 `--entrypoint`、`--arg`、`--manifest`、`--skip-train`、`--preview`、`--timeout`（默认 60s）与 `--report <json>` |
 
 ### 推理作者命令（需安装 `yoao-plugin-sdk[inference]`）
@@ -43,7 +44,7 @@ yoao-plugin-js validate-theme ./tokens.json
 
 ## OCI 容器构建与上线规范
 
-向平台交付容器运行模式的插件镜像时，须满足以下规范：
+向平台交付容器运行模式的插件镜像（适用于 `inference`、`trainer` 与组织托管 `notification_channel`；`format_adapter` 以无网 stdio 包交付，不构建 OCI 镜像）时，须满足以下规范：
 
 1. **不可变基础镜像与离线安装**：在 `--base-image` 中固定 `@sha256:...` 摘要；pip 安装阶段使用完整 `--wheelhouse` 与包含 `--require-hashes` 的 `--requirements-lock`，禁止构建期联网拉包或 editable 安装。
 2. **清单内嵌标签**：Dockerfile 必须声明与文件字节一致的 `LABEL io.yoao.plugin.manifest='<单行紧凑 JSON>'`，方便 `yoao plugins inspect-image` 读取和审计。

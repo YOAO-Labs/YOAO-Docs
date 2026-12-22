@@ -148,20 +148,23 @@ function renderCatalogBlock() {
     }
   }
   lines.push(`## 官方通知渠道与格式适配器（${otherEntries.length} 个）`, "");
-  lines.push("| 扩展点 | `plugin_id` | 显示名称 | 协议与运行时 | 能力与出站限制 | 详细说明 |");
+  lines.push("| 扩展点 | `plugin_id` | 显示名称 | 协议与运行时 | 能力与运行边界 | 详细说明 |");
   lines.push("| --- | --- | --- | --- | --- | --- |");
   for (const { cat, slug, manifest } of otherEntries) {
     const ext = manifest.extension ?? {};
     const caps = (manifest.capabilities ?? []).map((c) => `\`${c}\``).join(", ");
-    const hosts = Array.isArray(ext.allowed_egress_hosts)
-      ? ext.allowed_egress_hosts.length
-        ? `出站仅 \`${ext.allowed_egress_hosts.join("`, `")}\``
-        : "无外部出站 `[]`"
-      : "-";
+    const boundary =
+      manifest.extension_point === "format_adapter"
+        ? "宿主无网 stdio 子进程"
+        : Array.isArray(ext.allowed_egress_hosts)
+          ? ext.allowed_egress_hosts.length
+            ? `出站仅 \`${ext.allowed_egress_hosts.join("`, `")}\``
+            : "无外部出站 `[]`"
+          : "-";
     const runtime = manifest.entrypoint?.[0] === "node" ? "Node.js >=20" : "Python";
     const linkLabel = OTHER_LABELS[`${cat}/${slug}`] || manifest.display_name || slug;
     lines.push(
-      `| \`${manifest.extension_point}\` | \`${manifest.plugin_id}\` | ${manifest.display_name} (\`${manifest.version}\`) | \`${manifest.protocol_version}\`，${runtime} | ${caps}（${hosts}） | [${linkLabel}](./${cat}/${slug}) |`,
+      `| \`${manifest.extension_point}\` | \`${manifest.plugin_id}\` | ${manifest.display_name} (\`${manifest.version}\`) | \`${manifest.protocol_version}\`，${runtime} | ${caps}（${boundary}） | [${linkLabel}](./${cat}/${slug}) |`,
     );
   }
   lines.push("");

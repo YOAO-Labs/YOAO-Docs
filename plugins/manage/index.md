@@ -4,7 +4,7 @@ description: YOAO 全角色插件市场、宿主机多节点容器部署器、�
 audience: [super_admin, project_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-21
+last_reviewed: 2026-12-22
 ---
 
 # 安装与运行管理
@@ -25,10 +25,10 @@ YOAO 对所有扩展点强制执行「发现不等于资格」：管理员显式
 | --- | --- | --- |
 | 所有登录角色 | 浏览官方与已导入第三方目录、阅读双语 `README` / `INSTALL`、启用个人声明式主题、在「我的接收与订阅」绑定与验证外部通知渠道 | `GET /api/v1/plugins/catalog`、`GET /api/v1/plugins/catalog-status`、`POST /api/v1/plugins/inspect-url` |
 | `project_admin` | 查看脱敏的「已部署实例」视图，仅可启动超级管理员已部署并核验通过的插件实例（无停用、退役或安全配置权） | `GET /api/v1/plugins/instances`、`POST /api/v1/plugins/instances/{extension_point}/{instance_id}/start` |
-| `super_admin` | 远端同步官方目录（默认 `YOAO-Labs/YOAO-Plugins`）、四域后端实例治理、受控镜像构建、宿主机多节点容器部署与 8 组出网白名单管理 | `POST /api/v1/plugins/catalog/sync`、`/api/v1/admin/plugin-deployments/*`、`GET/PUT/DELETE /api/v1/settings/plugins` |
+| `super_admin` | 远端同步官方目录（默认 `YOAO-Labs/YOAO-Plugins`）、四域后端实例治理、受控镜像构建、宿主机多节点容器部署与 6 组出网白名单管理 | `POST /api/v1/plugins/catalog/sync`、`/api/v1/admin/plugin-deployments/*`、`GET/PUT/DELETE /api/v1/settings/plugins` |
 
 - **远端目录同步与第三方预检**：`POST /api/v1/plugins/catalog/sync` 按 `PLUGIN_OFFICIAL_CATALOG_REPO` / `PLUGIN_OFFICIAL_CATALOG_REF` 动态发现五类扩展插件，离线校验清单、主题对比度与图标安全边界，锁定精确提交 SHA 与整包 SHA-256 并原子写入 `PLUGIN_CATALOG_CACHE_DIR`。第三方 Git 或清单 URL 经 `POST /api/v1/plugins/inspect-url` 预检后加入目录，仅入目录不直接启动服务。
-- **插件出网白名单**：在「系统设置 → 高级设置」或 `GET/PUT/DELETE /api/v1/settings/plugins` 集中覆写 8 组出网白名单（直连推理私网/回环、格式适配器私网/明文 HTTP、组织通知渠道私网/明文 HTTP、个人自定义 Webhook 公网域名 `PERSONAL_NOTIFICATION_EGRESS_HOST_ALLOWLIST` 及第三方目录源 `PLUGIN_CATALOG_SOURCE_HOST_ALLOWLIST`），数据库覆写优先、环境变量回退，保留链路本地与保留网段 SSRF 硬拦截。
+- **插件出网白名单**：在「系统设置 → 高级设置」或 `GET/PUT/DELETE /api/v1/settings/plugins` 集中覆写 6 组出网白名单（直连推理私网/回环、组织通知渠道私网/明文 HTTP、个人自定义 Webhook 公网域名 `PERSONAL_NOTIFICATION_EGRESS_HOST_ALLOWLIST` 及第三方目录源 `PLUGIN_CATALOG_SOURCE_HOST_ALLOWLIST`），数据库覆写优先、环境变量回退，保留链路本地与保留网段 SSRF 硬拦截。格式适配器采用宿主无网 stdio 子进程（`yoao-format-adapter/stdio-v1`），无需出网白名单或 Bearer 加密密钥。
 
 ## 按扩展点选择管理路径
 
@@ -38,7 +38,7 @@ YOAO 对所有扩展点强制执行「发现不等于资格」：管理员显式
 | `inference`（受管安装：本机 / SSH / 离线包） | 插件市场（经非 root `plugin-deployer-runner.py`）或 `yoao plugins` CLI | 支持本机 Docker 容器与无 Docker 的受管 `uv_venv` 独立环境、免预装远端 Runner 的一次性 SSH 安装（装完即断、后续管理再授权）、Runner 流式组装的容器/`uv_venv` 离线包，以及单路径样本门禁更新与自动回滚（`rollback_failed_halted`）。见[安装官方与自定义推理插件](./inference-install) |
 | `trainer` | 插件市场训练器详情页（执行器试训核验）或 `yoao plugins trainer` | 自动复用 `yoao-trainer/v1` 执行 `validate-config` 与断网只读固定样本 `train` 试训，无需手填资格 JSON；支持 `/api/v1/admin/training/nodes/provision` 配置 `<node>/<GPU-UUID>` 训练节点。见[注册与启用训练器插件](./trainer-install) |
 | `notification_channel` | 插件市场一键容器部署 / 端点接入 / 启用内置个人通道，或 `/api/v1/admin/notification-channels` | 组织级支持[飞书](../official/notification-channel/feishu-dm)、[钉钉](../official/notification-channel/dingtalk-dm)、[企业微信](../official/notification-channel/wecom-dm)；另内置 8 种零部署个人公网 HTTPS 通道（初始 `disabled`，由超管开启，需配置 `NOTIFICATION_CHANNEL_ENCRYPTION_KEY`） |
-| `format_adapter` | 插件市场内置格式启停、接入外部端点或 `/api/v1/admin/format-adapters` | 市场按 [11 个内置格式家族](/user-guide/reference/export-formats) 展示。超级管理员可整组启停，训练依赖的 Ultralytics YOLO 始终启用。外部格式适配器登记解析与导出 HTTP 端点、Bearer 密钥与支持媒体类型，参考[LabelMe JSON 插件](../official/format-adapter/labelme-json) |
+| `format_adapter` | 插件市场内置格式启停、官方一键启用、本地/URL 包暂存安装或 `/api/v1/admin/format-adapters` | 市场按 [11 个内置格式家族](/user-guide/reference/export-formats) 展示，超级管理员可整组启停（训练依赖的 Ultralytics YOLO 始终启用）。官方格式插件（如 [LabelMe JSON](../official/format-adapter/labelme-json)）在市场一键启用（`POST /api/v1/admin/format-adapters/official/{plugin_id}/enable`），自动固化为不可变只读制品；第三方格式插件经本地上传（`POST /api/v1/admin/format-adapters/bundles/upload`）或 URL 暂存（`POST /api/v1/admin/format-adapters/bundles/stage-url`）核对权限与确认摘要后提交不可变安装（`POST /api/v1/admin/format-adapters/bundles/install`），全程由宿主以无网 `yoao-format-adapter/stdio-v1` 隔离运行（`GET /api/v1/admin/format-adapters/environment` 可查询隔离后端；第三方要求 Runner 容器或 `bwrap` 沙箱，不降级为裸进程） |
 | `theme` | 插件市场自助启用或 URL 导入 | 纯声明式 `--sc-*` JSON，按账号持久化同步，参考[官方主题插件](../official/theme/) |
 
 ## 安全档位与权限边界（`lan` 与 `strict`）
