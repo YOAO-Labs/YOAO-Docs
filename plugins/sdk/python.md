@@ -73,12 +73,14 @@ last_reviewed: 2026-12-22
 
 ## 安装命令示例
 
+按[发布清单](../../dev/release#distribution)核验 `yoao-plugin-sdk` 和依赖，放入本地 wheelhouse。开发推理插件时还需配套的 `yoao-sdk[protocol]`。
+
 ```sh
 # 仅开发训练器、格式适配器、声明式主题或清单校验工具
-python -m pip install yoao-plugin-sdk
+python -m pip install --no-index --find-links /path/to/verified-wheelhouse yoao-plugin-sdk
 
-# 开发推理插件（需从可信 wheelhouse 提供 yoao-sdk[protocol]）
-python -m pip install "yoao-plugin-sdk[inference]"
+# 开发推理插件
+python -m pip install --no-index --find-links /path/to/verified-wheelhouse "yoao-plugin-sdk[inference]"
 
 # 初始化并校验一个 stdio-v1 格式适配器示例包
 yoao-plugin init --type format_adapter --example ./my-format-plugin

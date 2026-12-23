@@ -172,4 +172,4 @@ crop 模式默认通过 **presigned URL** 将 ROI 投递到 import 桶 `predicti
 - ROI / 上下文 / 进度：`apps/api/app/services/prediction_roi.py`、`prediction_context.py`、`prediction_progress.py`、`prediction_inputs.py`、`async_job.py`
 - 路由与能力：`apps/api/app/api/v1/tasks/predictions.py`、`apps/api/app/api/v1/projects.py`、`apps/inference/src/yoao_inference/capabilities.py`
 - 前端：`apps/web/src/pages/AIPreAnnotate/`、`apps/web/src/hooks/useGlobalPreannotationJobs.ts`
-- 迁移：`apps/api/alembic/versions/0085_drop_prediction_jobs.py`
+- 数据库基线：`apps/api/alembic/versions/0001_baseline.py`

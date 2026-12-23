@@ -22,7 +22,7 @@ last_reviewed: 2026-12-22
 | 区域 | 核心位置 |
 | :--- | :--- |
 | **Audit owner 与门面** | `apps/api/app/modules/audit/{append,query,read_relation}_*`（迁移 `0315`/`0317`）、`services/audit.py`、`middleware/audit.py`、`workers/audit.py`、`api/v1/audit_logs.py`、`services/audit_summary.py`（本地月报） |
-| **Notifications owner 与投递** | `apps/api/app/modules/notifications/{preferences,append,read_state,delete,notification_delivery,delivery_worker,channel_contract,channel_crypto,channel_delivery_worker,org_drivers/*,personal_drivers/*}`（迁移 `0311`/`0314`/`0316`/`0318`/`bo0558`/`bo0574`）、`services/{notification,notification_channel_delivery,discussion_notifications}.py`、`workers/notification_delivery.py`、`api/v1/{notifications,notification_channels,ws}.py` |
+| **Notifications owner 与投递** | `apps/api/app/modules/notifications/{preferences,append,read_state,delete,notification_delivery,delivery_worker,channel_contract,channel_crypto,channel_delivery_worker,org_drivers/*,personal_drivers/*}`（数据库基线 `0001`）、`services/{notification,notification_channel_delivery,discussion_notifications}.py`、`workers/notification_delivery.py`、`api/v1/{notifications,notification_channels,ws}.py` |
 | **作业终态与取消** | `services/async_job_{notify,terminal}.py`、`application/job_{terminal,cancellation}.py`、`services/job_execution_control.py`、`workers/signals.py` |
 
 ## Audit：记录发生了什么

@@ -73,6 +73,42 @@ Compose 只把部署队列挂载给 API。Runner 通过 HTTP 领取作业。使�
 - **远程多节点模式（推荐跨主机 GPU 节点）**：使用 `--transport http`（或用 `scripts/ops/bootstrap-remote-deployer.sh` 引导），无需共享目录或 `apps/api`。按 `--deployment-name` 隔离注册并显式绑定 `--allowed-image-hosts`、非 `host` 的 `--docker-network`、`--allowed-ports`、`--endpoint-host` 与 `0600` 权限 `--token-file`。构建镜像时另配置 `--allowed-build-roots`、`--allowed-git-hosts` 与 `--build-push-registries`。官方 uv 自动取包不要求配置根目录，手动选目录时须配置 `--allowed-build-roots`。
 - 遇中断锁定时核实宿主机容器状态后，使用 `--acknowledge-job <任务 UUID>` 或调用 `POST /api/v1/admin/plugin-deployments/jobs/{job_id}/acknowledge` 解除节点锁定。
 
+## 宿主机与 SSH 端点的文件位置 {#artifact-paths}
+
+从实例详情取得安装 ID，先区分部署器所在主机与实际运行插件的主机。HTTP 部署器的状态保存在运行它的节点上。通过 SSH 部署时，两端分别保存控制记录和运行文件。地址直连不会接管外部服务的目录。
+
+### 平台宿主机
+
+| 形态 | 持久文件和挂载 |
+| --- | --- |
+| 基础 Compose | `pgdata` → PostgreSQL `/var/lib/postgresql/data`，`miniodata` 或 `MINIO_DATA_DIR` → MinIO `/data`，`./data/duckdb` → `/var/lib/duckdb`。`DATA_ROOT` 只影响 [Compose 部署](./docker-compose)中 `docker-compose.hostvols.yml` 列出的卷，不能重定向独立的绑定挂载。 |
+| 生产和 LAN Compose | `${YOAO_DATA_DIR:-./data}/plugin-keys/master.key` → API `/var/lib/yoao/master.key`，外管密钥按[密钥备份规则](../upgrade-guide#master-key-cutover)处理。`plugin_control_state` → API `/var/lib/yoao-plugin-control`，保存部署队列和控制状态。 |
+| LAN 独立项目 | 复用的数据库和对象存储在各自服务端。`redis_data`、`duckdb`、`beat_data`、`caddy_data` 和 `caddy_config` 是本项目命名卷。另行保护 `AAP_PRODUCTION_STATE_DIR` 下的私有配置及凭据。 |
+| 裸机 Host | `YOAO_RUNTIME_CONFIG` 指定 `program_dir`、`data_dir`、`cache_dir` 和 `tmp_dir`。`data_dir` 下保留 `master.key`、`derived-capabilities/`、`host/`、`plugin-deploy-operations/`、`plugin-packages/` 和 `plugin-deployer/state/`。目录快照默认在 `<cache_dir>/plugin-catalog/`，uv 下载缓存位于 `<cache_dir>/uv/`。 |
+
+命名卷不等于宿主机绝对路径。在 Docker 所在主机运行 `docker inspect --format '{{json .Mounts}}' <容器名>`，核对 `Type`、`Source` 和 `Destination`。不要打印完整环境或凭据。备份数据库时同时保留[对象存储及原件版本](./storage-recovery)，不要把整个 MinIO 目录当成可清理缓存。
+
+### 部署器和插件实例
+
+`<状态根>` 取部署器的 `--state-root` 或 `PLUGIN_DEPLOYER_STATE_ROOT`。裸机 Host 默认 `<data_dir>/plugin-deployer/state`。不带运行配置的初始化器默认 `<YOAO_DATA_DIR>/plugin-deployer-state`。直接运行脚本且未指定目录时，默认 `~/.local/state/yoao-plugin-deployer/state`。
+
+| 运行位置 | 路径与内容 |
+| --- | --- |
+| 本机容器 | `<状态根>/inst-<12位随机串>/` 内有 `receipt.json`、实例环境文件和 `data/`。后者挂到容器 `/var/lib/yoao-plugin`。镜像由本机 Docker 管理。 |
+| 本机独立 Python | `<状态根>/uv-<12位随机串>/` 内有 `receipt.json`、`venv/`、`data/` 和 `logs/plugin.log`。用收据核对安装 ID，不能把随机目录名当作安装 ID。 |
+| 本机共享制品 | `<状态根>/artifact-cache/` 保存 `index.json`、`blobs/sha256/<摘要>` 和 `uv-packages/<摘要>.archive` 及同名 `.unpacked` 目录。手动指定的包仍在获准的原路径。 |
+| SSH 安装的控制端 | `<状态根>/<安装 ID>/receipt.json` 记录安装状态，`<状态根>/ssh-targets/<安装 ID>.json` 记录目标。 |
+| SSH 目标机 | 以 SSH 登录账号的 `~/.local/state/yoao-remote-plugins/` 为根。`<安装 ID>/` 下有 `launch-meta.json` 和 `data/`。容器使用 `container.env`，镜像归远端 Docker；独立 Python 使用 `venv/`、`logs/plugin.log` 和 `pid`。 |
+| SSH 目标机共享制品 | 同一根下 `packages/<摘要>.archive` 和 `.unpacked` 是包及解包目录，`.weight-cache/` 是权重缓存。实例使用的权重位于 `<安装 ID>/data/models/`。 |
+
+配对公钥写入目标账号的 `~/.ssh/authorized_keys`，私钥由平台加密保存。不要复制平台根密钥到 SSH 目标机。升级时保留两端收据、安装目录和队列。共享缓存中的包和权重可能仍被其他安装引用，应走卸载流程释放引用，不能直接清空。
+
+### SSH 训练节点
+
+执行器从目标机已有的 `<仓库>/apps/training-executor/.venv` 启动。`TRAINING_NODE_REMOTE_REPO_ROOT` 可指定首选仓库，其他候选为 `/opt/yoao`、`~/.local/share/yoao` 和 `~/yoao`。用户服务位于 `~/.config/systemd/user/`，槽位的 `.env` 和 `.token` 在 `~/.config/yoao-training-slots/<节点>/`。运行状态以槽位的 `TRAINING_STATE_DIR` 为准，默认根是 `/var/lib/yoao-training-executor`。
+
+训练冻结包和正式产物属于 `training` 用途绑定的对象存储，不能仅备份槽位目录。只读 SFTP 来源和[站点 Agent](./site-agents)不使用 SSH 插件安装目录，原件由来源方保管。
+
 ## 已配对远端节点与自动受限 SSH 通道 {#restricted-channel}
 
 - 部署器须常驻，能访问平台 API 和目标 SSH 服务。升级时同步 `plugin_ssh_deployer.py`、`plugin_data_channel.py` 和 `training_data_channel.py`，安装 Paramiko。即使使用本地队列，也要配置 `--api-url` 与 `--token-file`。不要将部署器令牌交给模型或训练进程。

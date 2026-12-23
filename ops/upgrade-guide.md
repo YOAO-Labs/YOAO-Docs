@@ -3,7 +3,7 @@ title: 版本升级指南
 audience: [ops]
 type: how-to
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-23
 ---
 
 # 版本升级指南
@@ -24,8 +24,7 @@ last_reviewed: 2026-12-22
      apps/*-backend/Dockerfile docker-compose*.yml
    ```
    共享包、依赖或 Dockerfile 变化时必须重建消费镜像（仅改挂载源码无需重建，但 Celery 不会热重载，环境变量变化须重建容器而非 `restart`）。
-4. **先显式执行迁移**：以目标迁移连接运行 `alembic upgrade head`（确认单 head）。
-   - 合并后迁移链为主线 `0190`–`0267` 接 `bo0190`–`bo0370`；Alembic 遇旧 backend-opt 数字谱系（如旧 `0366`/`0370`）会在 DDL 前拒绝，严禁用 `stamp` 绕过。
+4. **先显式执行迁移**：使用迁移账号，按[当前库版本](#baseline)选择命令，确认数据库已到唯一的 head。
    - 从 Redis 导出锁升级至 PostgreSQL advisory lock 前，须先排空停止旧导出 worker（两类锁不互斥）。
 5. **同步启动匹配版本并验证**：启动 API / 全部 Worker / Beat / Web 后验证健康（开发默认地址）：
    ```bash
@@ -36,13 +35,26 @@ last_reviewed: 2026-12-22
    docker exec ai-annotation-platform-api-1 alembic current
    ```
 
+## 选择数据库迁移入口 {#baseline}
+
+在 `apps/api` 使用迁移账号连接目标库。已有库先停写、排空任务并备份，包括[部署器与 SSH 目标机上的文件](./deploy/ml-backend-maintenance#artifact-paths)。
+
+- **空库**：运行 `alembic upgrade head`，安装 `0001` 基线及后续迁移。
+- **当前链上的库**：用 `alembic current` 核对版本，按[迁移门禁](#关键迁移门禁)完成准备后运行 `alembic upgrade head`。已安装的基线不会重复执行。
+- **合并前的开发库**：不支持原地升级。旧链也使用过 `0001`，仅看版本号不能判断是否兼容。保留原库和备份，改用独立空库安装。新库不会自动导入旧数据。
+- **非空库缺版本、版本未知、多头或迁移来源不明**：停止升级，核查原部署和备份。不要 `stamp`、改版本表或执行基线 SQL 覆盖现有库。
+
+升级后用 `alembic current` 和 `alembic heads` 核对版本，再按部署重放受限角色授权并验证。基线不支持向下迁移。回退时须恢复同一停写点的数据库、对象和密钥，再启动配套的旧程序。
+
 ## 关键迁移门禁
+
+以下带旧迁移编号的步骤仅供维护合并前的开发环境时查阅。旧编号不对应当前迁移链，不要在新库上执行历史迁移命令。
 
 <span id="native-owner-namespace-cutover" aria-hidden="true"></span>
 
 ### Native 数据库协调切换
 
-1. 对照 `apps/api/alembic/sql/0474_owner_namespaces.json` 核对目标库 schema、专用账号与事务设置并备份。
+1. 对照[合并前的命名空间清单](https://github.com/YOAO-Labs/YOAO/blob/17fa628c905e0564d022b446f20c2bfb623f45a6/apps/api/alembic/sql/0474_owner_namespaces.json)核对目标库 schema、专用账号与事务设置并备份。
 2. 停所有新准入、结清在途写入与租约；独立事务设库 `CONNECTION LIMIT 0`、旧专用账号 `NOLOGIN`，确认零活跃客户端与预备事务（维护窗口内另闭超级用户入口）。
 3. 迁移账号在 PostgreSQL 16 执行 `alembic upgrade head`（冲突或目录摘要不符立即停止，不绕过）。
 4. 围栏内更新 DSN / 授权 / 工件，为改名角色重设密码（改名清旧 MD5 密码，不轮换用户签名密钥），核对受限读取与回执重放后再恢复登录与连接上限。

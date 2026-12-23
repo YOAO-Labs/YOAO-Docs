@@ -2,7 +2,7 @@
 audience: [dev]
 type: how-to
 status: stable
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-23
 ---
 
 # 发布流程
@@ -22,6 +22,24 @@ last_reviewed: 2026-12-15
 - `apps/web/package.json` 的 `version`
 
 `apps/api/uv.lock` 由 `uv lock` 刷新；`apps/api/openapi.snapshot.json` 由 OpenAPI 生成流程刷新，不手改。
+
+## 发布渠道与制品 {#distribution}
+
+先按产品选择仓库，再核对标签、清单和摘要。应用标签不决定 SDK 或插件的版本。
+
+| 交付物 | 发布位置 | 验收依据 |
+| --- | --- | --- |
+| 平台 | [YOAO 标签](https://github.com/YOAO-Labs/YOAO/tags)与 [GitHub Releases](https://github.com/YOAO-Labs/YOAO/releases) | 正式标签指向 `main` 上的发布提交。检出该标签并初始化子模块，按 [Compose 部署](../ops/deploy/docker-compose)构建 API、Web。GitHub 自动生成的源码归档不是安装程序。 |
+| 平台 Python SDK、CLI、TUI | [YOAO/packages/python-sdk](https://github.com/YOAO-Labs/YOAO/tree/dev/packages/python-sdk) 维护 `yoao-sdk`。[Plugin-SDK Releases](https://github.com/YOAO-Labs/Plugin-SDK/releases) 提供配套候选 wheel | 以指定发布的 `manifest.json` 为准。`yoao_sdk-*.whl` 和 `yoao_plugin_sdk-*.whl` 是不同包。`yoao --version` 中的平台目标不是 SDK 版本。 |
+| 插件开发工具 | [Plugin-SDK](https://github.com/YOAO-Labs/Plugin-SDK) 的 `packages/python` 与 `packages/js` | Python 用 `yoao-plugin-sdk`，JavaScript 用 `@yoao/plugin-sdk`。只有实际发布的附件才可下载，不能从包名推断公共 PyPI 或 npm 已有正式版本。 |
+| 官方插件 | [YOAO-Plugins 目录](https://github.com/YOAO-Labs/YOAO-Plugins/blob/main/catalog-index.json) 和 [Releases](https://github.com/YOAO-Labs/YOAO-Plugins/releases) | 默认目录跟踪 `main`。按目标系统、架构、设备和 Python 版本匹配制品。独立安装包按目录中的 `package_url` 和摘要下载；容器按清单里的镜像引用和摘要拉取。权重按各自来源及许可获取。 |
+| 文档、OpenAPI 与媒体 | [YOAO-Docs 源码](https://github.com/YOAO-Labs/YOAO-Docs) 发布到 [GitHub Pages](https://yoao-labs.github.io/YOAO-Docs/) | [在线 OpenAPI](https://yoao-labs.github.io/YOAO-Docs/openapi.json) 随站点同步。核对某次平台发布时使用该标签的 `apps/api/openapi.snapshot.json`。 |
+
+下载 SDK 时，附件地址为 `https://github.com/YOAO-Labs/Plugin-SDK/releases/download/<tag>/<文件名>`。平台通过 `YOAO_INFERENCE_MANIFEST` 指定配对清单，`scripts/ci/fetch-python-artifacts.py` 先核对清单摘要，再核对 wheel。不要用最新预发布替代锁定的清单。
+
+[官方插件发布工作流](https://github.com/YOAO-Labs/YOAO-Plugins/blob/main/.github/workflows/plugin-python.yml)发布的独立包位于 `YOAO-Plugins` 的 `uv-<提交 SHA>` Release，配套 `SHA256SUMS`。目录列出插件不代表当前目标已有可下载的包或有权拉取镜像。缺少匹配制品时，不要拼接 URL 或复用其他设备的包。
+
+[候选验证工作流](https://github.com/YOAO-Labs/YOAO/actions/workflows/release-verify.yml)只上传 Actions 工件，包括 API 和 Web 镜像归档、Web 与 SDK 验证报告以及 `rc-verification-receipt.json`。验证通过不会推送正式镜像或创建发布附件。安装后的文件归属见[宿主机与 SSH 端点](../ops/deploy/ml-backend-maintenance#artifact-paths)。
 
 ## 流程
 
@@ -67,7 +85,7 @@ last_reviewed: 2026-12-15
 
 ## 数据库迁移
 
-任何会动 schema 的版本，CHANGELOG 必须包含「迁移」小节，说明 alembic 版本号与回滚策略。
+涉及数据库变更时，在 CHANGELOG 适用分组内写明迁移版本、升级步骤和回退策略。空库与历史库使用不同的[迁移入口](../ops/upgrade-guide#baseline)。
 
 ## 文档同步
 

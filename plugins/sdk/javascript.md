@@ -57,6 +57,8 @@ const tokens = validateThemeTokens({
 
 ## 命令行与测试
 
+从 [Plugin-SDK 源码](https://github.com/YOAO-Labs/Plugin-SDK/tree/main/packages/js)获取工具。在固定提交的 `packages/js` 目录运行 `node ./src/cli.mjs`，或在安装本地包后使用以下命令。包名不代表公共 npm 已提供该版本。
+
 ```sh
 # 使用 CLI 校验清单或主题 Token 文件
 yoao-plugin-js validate ./manifest.json

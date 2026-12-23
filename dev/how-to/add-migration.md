@@ -3,21 +3,16 @@ title: 新增数据库迁移
 audience: [dev]
 type: how-to
 status: stable
-last_reviewed: 2026-11-13
+last_reviewed: 2026-12-23
 ---
 
 # How-to：Alembic 迁移
 
-## 生成
+## 新增迁移
 
-```bash
-cd apps/api
-# 1. 改 SQLAlchemy 模型 (app/db/models/...)
-# 2. 自动生成迁移
-uv run alembic revision --autogenerate -m "add widgets table"
-```
+在 `apps/api` 下运行 `uv run alembic heads`，将唯一的 head 用作新迁移的 `down_revision`。在 `alembic/versions/` 新增迁移文件。`0001_baseline.py` 自带建库 SQL 和初始化逻辑。后续文件名和 `revision` 按四位数字递增，例如 `0002_add_index.py` 对应 `revision = "0002"`、`down_revision = "0001"`。已安装的数据库不会重新执行基线，不要修改基线来升级已有库。
 
-打开生成的 `app/migrations/versions/<hash>_add_widgets_table.py`，**人工 review**：
+核对模型与 SQL：
 
 - 检查列类型、约束是否对
 - 删除无关变更（Alembic 偶尔误识别）
@@ -31,31 +26,20 @@ uv run alembic current             # 查看当前版本
 uv run alembic history             # 查看版本历史
 ```
 
-## Beta 前向迁移资格
+旧开发库与新链不兼容，即使版本号同为 `0001`。按[升级指南](../../ops/upgrade-guide#baseline)备份后另建空库。基线不支持降级，不能用 `stamp` 跳过安装。
 
-Beta 阶段仅不把 **schema downgrade** 作为 Stage F 或 CI 的验收条件；稳定版发布前
-重新评估降级资格。**当前 head 的 dump/restore、恢复隔离／quarantine 和现有消费者
-恢复套件仍是 T1 必需项**，不因本次政策调整而跳过或延后。事务失败原子性、当前权限
-检查、不可变回执和精确资源清理同样不变；不允许通过 `stamp`、删依赖对象、
-`CASCADE` 或跳过用例伪造成功。已经发布的迁移和历史 `downgrade()` 保持原样；
-发现问题以新的前向迁移修复，不重写历史 SQL。
+## 前向迁移验证
 
-`scripts/validate_migrations.py` 在独立的一次性数据库执行两个真实阶段：
+`scripts/validate_migrations.py` 在独立的一次性数据库执行两个阶段：
 
-1. `fresh`：从空库完整 `upgrade head`，核验实际版本、关键列和 server default。
-2. `forward`：真实升级到 `0173` 后播种历史账号、成员与邀请；升级到 `0174`
-   核验角色转换、停用状态、成员关系和邀请历史，再升级到当前 head 并重新核验。
+1. `fresh`：从空库升级到当前 head，核验关键列、默认值、分区、物化视图、权限、内置渠道、密钥和数据库身份。
+2. `forward`：从基线升级到 head，检查密钥和内置渠道身份是否保留，再次执行升级时确认初始化状态不变。
 
-迁移专属的 live 测试补充代表性的真实升级场景、已安装函数／权限合同，以及升级拒绝时
-DDL、数据和版本标记全部回滚的原子性。图片切换测试从独立空库真实升级到 `bo0219`，
-验证旧 pending/building writer 和未投递 import/ingest thumbnail 会阻止 `bo0220`；
-只在按既定合同排空这些工作后才允许继续升级。上传重试测试从真实前置版本升到当前
-head，保留旧尝试，验证只有具备已结算未写入证据的失败可复用键、活动／不确定写入
-仍排他，且权限和历史不可变性不变。任何测试都不在完整 head 夹具上原地降级。
+后续涉及数据转换的迁移，还需从真实前置版本验证数据保留、拒绝条件和事务回滚。不要在共享的 head 库上原地降级。
 
 ```yaml
-# backend-test.yml（后端分片 job，Postgres service 已就绪）
-- name: Migration validation (Beta fresh / forward)
+# ci.yml 的 API schema 作业，PostgreSQL 已就绪
+- name: Migration validation
   working-directory: apps/api
   env:
     AAP_MIGRATION_VALIDATION_OWNER: ci:${{ github.run_id }}
@@ -67,11 +51,11 @@ head，保留旧尝试，验证只有具备已结算未写入证据的失败可�
 它只创建/删除有归属标记的 `<库名>__mv_{fresh,forward}`，成功与失败都会清理，
 绝不改动基础库 schema。它不调用 `pg_dump`／`pg_restore`；这些客户端仍由独立的
 当前 head 备份／恢复和消费者恢复验收使用。`--json` 的
-`qualification: beta-forward-only` 仅记录这两个前向阶段，不声称降级、备份恢复或
+`qualification: forward-only` 仅记录上述前向验证，不声称降级、备份恢复或
 quarantine 已通过，也不能替代仍必需的恢复套件。
 `--fail-after {create,fresh,forward}` 保留失败路径清理的注入入口。
 
-`scripts/alembic_migration_policy.py` 只报告完整的 base→head 修订链：默认打印 head，
+`scripts/alembic_migration_policy.py` 只报告当前链：默认打印 head，
 `--json` 输出升级顺序。多 head、merge、孤儿分支、未知父版本和循环仍 fail closed；
 历史不可逆标记不再决定前向升级是否可验收。该脚本不授权 `stamp` 或 downgrade。
 
@@ -97,7 +81,7 @@ def upgrade() -> None:
 ## 测试
 
 ```bash
-uv run pytest tests/test_alembic_drift.py    # 已有，校验 ORM <-> 迁移一致
+uv run python ../../scripts/tests/test_alembic_migration_policy.py
 ```
 
 ## 不允许
