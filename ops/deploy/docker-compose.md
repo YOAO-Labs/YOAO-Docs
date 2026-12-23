@@ -3,7 +3,7 @@ title: 生产部署（Docker Compose）
 audience: [ops]
 type: how-to
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-24
 ---
 
 # 生产部署（Docker Compose）
@@ -86,7 +86,8 @@ import 桶已移除应用自动创建的 7 天规则（已登记预标输入由�
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
 | `ENVIRONMENT` **必填** | `development` | `development / staging / production` |
-| `YOAO_MASTER_KEY` / `YOAO_MASTER_KEY_FILE` / `YOAO_DATA_DIR` | 自动生成 / `./data` | 新装无需填密钥。保留宿主机 `<YOAO_DATA_DIR>/plugin-keys/master.key`，仅 API 可读。外管时只填密钥或文件路径之一，单独保管原件。参见[配套备份与恢复](/ops/upgrade-guide#master-key-cutover)。 |
+| `YOAO_DATA_DIR` | `./data` | 宿主机持久数据根。API 容器内固定为 `/var/lib/yoao`。`keys/`、`training/`、`analytics/` 等分别挂载，详见[目录与挂载表](./ml-backend-maintenance#artifact-paths)。 |
+| `YOAO_MASTER_KEY` / `YOAO_MASTER_KEY_FILE` | 留空 | 新装自动生成 `<YOAO_DATA_DIR>/keys/master.key`，仅 API 可读。外管时只填密钥或文件路径之一，单独保管原件。参见[配套备份与恢复](/ops/upgrade-guide#master-key-cutover)。 |
 | `YOAO_EDITION` | `team` | 运行版本模式：`team`（默认）要求项目显式启用已就绪推理服务，新项目不自动继承；`personal` 下兼容且活跃的推理服务对新旧项目按需自动可用（不批量写入 `project_ml_backend_pool`，单项目显式停用仍生效） |
 | `PLUGIN_SECURITY_PROFILE` / `TRUSTED_INTERNAL_NETWORKS` | `default` / 空 | 插件安全档位：`default` 放行回环与 RFC1918 私网、阻断公网 HTTP/元数据/重定向；`strict` 要求内网目标命中 `TRUSTED_INTERNAL_NETWORKS` 且强制 Bearer 令牌 |
 | `SECRET_KEY` **必填** | — | 强随机密钥（API 媒体签名；未设 `IDENTITY_EMBEDDED_SIGNING_SECRET(_FILE)` 时兼作内嵌 JWT 派生源） |
@@ -285,7 +286,10 @@ uv run celery -A app.workers.celery_app worker -l info -Q export --concurrency=2
 uv run celery -A app.workers.celery_app worker -l info -Q image-pyramid --concurrency=1 --prefetch-multiplier=1
 uv run --env-file "$JOBS_RECOVERY_ENV" python -m app.workers.jobs_dispatch
 uv run --env-file "$JOBS_RECOVERY_ENV" celery -A app.workers.celery_app worker -l info -Q jobs.recovery --concurrency=1 --prefetch-multiplier=1
-uv run celery -A app.workers.celery_app beat -l info --schedule=/tmp/celerybeat-schedule
+# 此处工作目录是 apps/api。若已指定数据根，请使用宿主机绝对路径。
+beat_dir="${YOAO_DATA_DIR:-$PWD/../../data}/host/celery"
+mkdir -p -m 0700 "$beat_dir"
+uv run celery -A app.workers.celery_app beat -l info --schedule="$beat_dir/beat-schedule"
 
 # Web 静态产物 → 宿主机 Nginx
 pnpm install --filter web && pnpm --filter web build
@@ -314,13 +318,20 @@ mc mirror anno/avatars     s3-backup/anno/avatars
 
 - **`MINIO_INPUTS_BUCKET`（`accepted-inputs`）**：必须使用能保留原始 `VersionId`、ETag 与元数据的备份方式（普通 `mc mirror` 重新 PUT 会生成新 VersionId，破坏冻结引用）。恢复顺序见[恢复顺序与物理映射](./storage-recovery#恢复顺序与物理映射)。
 - **Redis**：无业务真值，重启 / 丢失需对账 Celery 作业、重置锁 / 路由账本并评估 JWT 黑名单失效风险。
-- **宿主机统一卷路径**（`infra/compose/docker-compose.hostvols.yml` 重定向 `pgdata / miniodata / gsam2-* / sam3-* / prometheus / grafana`）：
+
+### 5.2 将基础设施卷放到指定磁盘 {#host-volumes}
+
+新建部署时，先将 `DATA_ROOT` 设为宿主机绝对路径，再创建四个子目录。`infra/compose/docker-compose.hostvols.yml` 只重定向 `pgdata`、`miniodata`、`prometheus_data` 和 `grafana_data`。确保各服务账号能写入自己的目录。
 
 ```bash
 export DATA_ROOT=/srv/annotation-data
-mkdir -p "$DATA_ROOT"/{pgdata,minio,gsam2-checkpoints,gsam2-hf-cache,sam3-checkpoints,sam3-hf-cache,prometheus,grafana}
-docker compose -f docker-compose.yml -f infra/compose/docker-compose.hostvols.yml up -d
+mkdir -p "$DATA_ROOT"/infra/{postgres,minio,prometheus,grafana}
+docker compose --env-file .env.production \
+  -f docker-compose.yml -f docker-compose.prod.yml \
+  -f infra/compose/docker-compose.hostvols.yml up -d
 ```
+
+`DATA_ROOT` 不会改变 `YOAO_DATA_DIR`、模型权重卷或插件部署队列。若 `MINIO_DATA_DIR` 已指定宿主目录，MinIO 直接使用该目录，不使用 `miniodata` 卷。后续管理同一项目时，沿用相同的 Compose 文件列表和 `DATA_ROOT`。
 
 ## 6. 升级与健康检查
 

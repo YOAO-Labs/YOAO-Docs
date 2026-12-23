@@ -2,7 +2,7 @@
 audience: [ops]
 type: how-to
 status: stable
-last_reviewed: 2026-12-19
+last_reviewed: 2026-12-24
 ---
 
 # 局域网生产部署：复用基础设施，隔离业务数据
@@ -21,10 +21,11 @@ last_reviewed: 2026-12-19
 | `DATABASE_URL` / `REDIS_URL` | 新应用角色连接 `annotation_production` / `redis://redis-production:6379/0` |
 | `MINIO_ENDPOINT` / `MINIO_USE_SSL` / `MINIO_PUBLIC_URL` / `ML_BACKEND_STORAGE_HOST` | `minio:9000` / `false` / `/minio` / `minio:9000` |
 | `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` | 仅限 10 个生产桶的新凭据 |
-| `GPU_ARBITER_MODE` / `GPU_ARBITER_ROLLOUT_ENABLED` / `DUCKDB_PATH` | `observe` / `false` / `/var/lib/duckdb/analytics.duckdb` |
+| `GPU_ARBITER_MODE` / `GPU_ARBITER_ROLLOUT_ENABLED` | `observe` / `false` |
 | `FRONTEND_BASE_URL` / `CORS_ALLOW_ORIGINS` | `https://<LAN_BIND_IP>:3030` / 同 origin JSON 数组 |
 | `SECRET_KEY` / `ALLOW_OPEN_REGISTRATION` | 强随机密钥（可选 `IDENTITY_EMBEDDED_SIGNING_SECRET(_FILE)`） / `false` |
-| `YOAO_MASTER_KEY` / `YOAO_MASTER_KEY_FILE` / `YOAO_DATA_DIR` | 新装默认在宿主机 `<YOAO_DATA_DIR>/plugin-keys/master.key` 保存根密钥，仅 API 可读。外管只选一种来源。[配套备份与恢复](/ops/upgrade-guide#master-key-cutover) |
+| `YOAO_DATA_DIR` | 宿主机数据根，默认 `./data`。与开发环境同机时，指定独立的生产目录，例如 `/srv/yoao-production/data`，避免共享根密钥、部署凭据和训练槽位。 |
+| `YOAO_MASTER_KEY` / `YOAO_MASTER_KEY_FILE` | 新装默认在宿主机 `<YOAO_DATA_DIR>/keys/master.key` 保存根密钥，仅 API 可读。外管只选一种来源。[配套备份与恢复](/ops/upgrade-guide#master-key-cutover) |
 | `PLUGIN_SECURITY_PROFILE` / `TRUSTED_INTERNAL_NETWORKS` | 默认 `default`（放行回环与 RFC1918 私网、阻断公网 HTTP/元数据/重定向）；需高隔离时设为 `strict` 并显式配置受信任内网 CIDR 列表 |
 | 插件进程凭据 | 启动时自动分配，不写入 `.env.production`。默认 Worker 只读调度凭据和通知解密密钥；GPU 与 CPU 推理 Worker 只读输入通道凭据；独立 Inference 只读推理解密密钥。Beat 不接收插件凭据。非 root 部署器只读自己的部署凭据。 |
 | `YOAO_RUNTIME_CONFIG` | 无 Docker 宿主机可移植运行模式（`scripts/ops/yoao-host.py`）显式指定程序、数据、缓存、临时目录与监听端口 |
@@ -32,6 +33,8 @@ last_reviewed: 2026-12-19
 
 - `.env.production` **禁放 `MIGRATION_DATABASE_URL`**；将迁移连接写入 `$AAP_PRODUCTION_STATE_DIR/migration-database-url`（`0400`），仅一次性 `migrate` 容器挂载。自定义 S3/SFTP 密钥只配给[独立 Source](./docker-compose#source-registered-io)。
 - 十个桶变量固定为 `prod-{annotations,datasets,bug-reports,media-cache,audit-archive,import,export,avatars,training,accepted-inputs}`（改名须同步 `infra/docker/Caddyfile.lan-prod` 与 MinIO 策略）。
+
+LAN Compose 将 `duckdb` 命名卷挂到 `/var/lib/yoao/analytics`，容器内 `DUCKDB_PATH` 固定为 `/var/lib/yoao/analytics/analytics.duckdb`。Worker 写入，API 只读。插件队列使用单独的 `plugin_control_state` 卷。两者都不在宿主机的 `YOAO_DATA_DIR` 下，见[目录与挂载表](./ml-backend-maintenance#artifact-paths)。
 
 ## 2. 初始化独立数据库与对象存储
 

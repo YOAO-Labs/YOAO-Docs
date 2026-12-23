@@ -4,7 +4,7 @@ description: 通过在线训练执行器自动发现、试训核验、启用、�
 audience: [super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-24
 ---
 
 # 训练器插件自动核验与启用
@@ -23,6 +23,7 @@ last_reviewed: 2026-12-22
 超级管理员在训练节点配置面板（支持本机、已配对远端节点与手动一次性安装命令）部署 `training-supervisor`（`yoao-training-executor@.service.in`）：
 
 - **规范资源标识**：统一使用 `<node>/<GPU-UUID>`、`<node>/cpu-N` 与 `<node>/augmentation-preview/cpu-0`（不用易变的槽位序号代替物理 GPU UUID）。每个训练槽位独占独立状态目录，每节点仅运行一个 CPU 预览进程。
+- **槽位文件与运行状态**：本机自动配置把 `.env` 和 `.token` 写到 `<YOAO_DATA_DIR>/training/slots/<节点>/`，状态默认在 `<YOAO_DATA_DIR>/training/state/`。SSH 和手动安装的路径见[训练节点与槽位](/ops/deploy/ml-backend-maintenance#ssh-训练节点)。排查时核对 `TRAINING_STATE_DIR`，不要打印令牌或删除运行中的锁文件。
 - **受限令牌与配对**：平台按节点、用途（`training` / `preview`）与物理设备槽位签发受限令牌（仅保存校验摘要，租约签发密钥不下发至节点）。页面明确区分已登记、已安装、已上线与可领取状态；旧登记重新配对前先核对并排空在途作业，不改写历史租约；撤权（`POST /api/v1/admin/training/nodes/{node_id}/revoke`）立即阻断旧凭据写入。
 - **唯一登记来源（无 `local-plugins.json` 与手工重启）**：在线训练执行器自动扫描本地 `yoao-trainer/v1` 训练器包（默认扫描数据目录下的 `trainer-plugins`，可选通过 `TRAINING_LOCAL_PLUGIN_ROOTS` 冒号分隔覆盖扫描根目录），并在心跳 `runtime.discovered_local_plugins` 中上报 `plugin_id`、入口命令与 `entrypoint_sha256`、依赖锁文件 `lockfile_sha256`、`manifest_sha256`、整包 `package_digest` 及资源声明。页面填写任意路径或仅校验 manifest 哈希不能授权执行本地代码。
 - **远端训练节点一次性配对与自动受限通道**：远端节点经 `/api/v1/admin/remote-nodes/*` 确认主机指纹并配对一次后，配置训练节点槽位与数据通道均直接复用该节点专属受限 Ed25519 密钥（无需重复提交 SSH 密码/私钥或手工填写通道端口/TTL）。主机指纹漂移立即置 `fingerprint_mismatch` 阻断操作，解除配对立即断开通道并撤销槽位授权。平台按实际执行位置优先采用直连预签名 URL（`direct_url`），仅在直连不可达时才自动建立随机临时端口（`0`）的受限反向隧道完成领单、续租、按冻结清单增量拉取样本及回传检查点与产物（缓存命中仍校验归属、摘要与实际加载成员）；控制短暂失联可在原租约有效期内继续，无法续租时停工并保留检查点与未决租约，重连核对原尝试与物理进程后决定补传或拒绝迟到结果。

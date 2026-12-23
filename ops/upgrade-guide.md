@@ -3,7 +3,7 @@ title: 版本升级指南
 audience: [ops]
 type: how-to
 status: stable
-last_reviewed: 2026-12-23
+last_reviewed: 2026-12-24
 ---
 
 # 版本升级指南
@@ -142,7 +142,9 @@ PY
 
 ### 单根密钥切换、单一插件清单与网络策略升级 {#master-key-cutover}
 
-**新装不需要生成插件密钥。** 新装无需手配根密钥。Host 将 `master.key` 保存在 `<YOAO_DATA_DIR>/master.key`，生产和 LAN Compose 保存在宿主机的 `<YOAO_DATA_DIR>/plugin-keys/master.key`。文件权限为 `0600`。外管时只为 API 设置 `YOAO_MASTER_KEY` 或 `YOAO_MASTER_KEY_FILE` 其中一个。所有 API 副本共用同一来源。普通 Worker、Beat、部署器和插件都不应拿到根密钥。
+**新装无需手配根密钥。** 裸机 Host、生产和 LAN Compose 都在宿主机 `<YOAO_DATA_DIR>/keys/master.key` 保存自动生成的密钥（`0600`）。API 容器内对应 `/var/lib/yoao/keys/master.key`。外管时只为 API 设置 `YOAO_MASTER_KEY` 或 `YOAO_MASTER_KEY_FILE` 其中一个。所有 API 副本共用同一来源。普通 Worker、Beat、部署器和插件都不应拿到根密钥。
+
+首次启动允许 Compose 预先创建空挂载目录。**已有数据但缺少密钥时，不要清空目录来触发重新生成。** 先检查数据根、`keys/` 挂载和密钥来源。`keys/master.key.fingerprint` 只能用于核对，不能代替密钥。另按[文件位置与备份边界](./deploy/ml-backend-maintenance#artifact-paths)核对部署队列、各节点收据和在用制品。
 
 #### 已有根密钥：备份和恢复
 
