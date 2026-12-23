@@ -42,6 +42,8 @@ pnpm dev:worktree -- exec --mode test -- \
 ```
 
 - 复验 CI 分片沿用对应 Job 的 `--shard-tier`（PR 层 3 片子集跳过 `pr.full_only`，改动测试经 `--include-tests` 回拉；全量 4 片）与 `--shard-index` / `--shard-count`（分片计划由 `apps/api/tests/plan_shards.py` 生成）；需真实提交或并发锁时用独立连接，不以 SAVEPOINT 冒充 commit。
+- 数据库授权与角色边界测试需要 Docker 和本机 `psql`。pytest 为这些用例单独启动 PostgreSQL，校验本次实例的身份后再迁移、配置权限，结束时销毁实例。`TEST_DATABASE_URL` 和 `MIGRATION_DATABASE_URL` 不能指定授权目标。清理恢复测试另启一次性 MinIO，不读写工作树的存储桶。
+- 命名与清理约定：`apps/api/tests/test_*.py` 及测试函数按领域与行为命名（`test_<domain>_<capability>.py`），不使用 `slice*`、`w*`、`ism*`、`p2a_`、`r9_`、`d0d_`、`review_fixes`、`_polish`、`_expanded` 等开发批次代号，同时保留真实业务术语（如 `test_annotation_slices.py`、S3、KITTI P2）。删除冗余或脆弱用例前须先证明同风险替代用例通过。
 - API 分片直接安装 `apps/api/uv.lock`。SDK 分发测试从仓库指定的官方发布获取并校验 `yoao-plugin-sdk` 制品。
 - 在 `apps/api` 运行 `uv run --locked python -m scripts.qualify_nuscenes_export` 可复验 NuScenes 导出。该命令生成真实导出包，再使用独立锁定的官方 devkit 读取样本链和点云。
 
@@ -91,6 +93,6 @@ API fixture 见 `apps/api/tests/conftest.py`；受控 E2E 夹具按运行登记�
 <span id="覆盖率门禁" aria-hidden="true"></span>
 
 - **结果判读**：对照实际 collection、逐用例报告与退出码，分别记录未收集/跳过/失败/资源未清理；核心失败后重试转绿不代表核心通过；PR 浏览器选集按 `scripts/ci/audit-e2e-requirements.mjs` 核对 `e2e-selection-report`。
-- **静态门禁**：`pnpm lint` 检查重复参数/标题、空 `expect`、E2E 导入 `/src/` 及不严谨的写入等待；`pnpm --filter web lint:pagination`（`apps/web/scripts/check-no-legacy-pagination.mjs`）阻断重新引入传统页码分页组件/Hook 及 Lucide 漏斗图标；`pnpm lint:comments` 检查源码注释门禁（`--base <提交>` 查分支，`--test` 自测）。
-- **OpenAPI 契约**：公开路由或 Schema 变更后跑 `pnpm openapi:export` → `pnpm openapi:check` → `pnpm codegen`（`packages/python-sdk/tests/test_openapi_contract.py` 校验零漂移，`apps/api/tests/test_projects_pagination.py` 覆盖项目列表的游标推进、末页和非法游标，见[OpenAPI Codegen](./concepts/api-schema-boundary#openapi-codegen)）。
+- **静态门禁**：`pnpm lint` 检查重复参数/标题、空 `expect`、E2E 导入 `/src/` 及不严谨的写入等待；`pnpm --filter web lint:pagination`（`apps/web/scripts/check-no-legacy-pagination.mjs`）阻断重新引入传统页码分页组件/Hook 及 Lucide 漏斗图标；`pnpm lint:comments` 检查源码注释门禁（`--base <提交>` 查分支，`--test` 自测）；`python3 scripts/checks/check_api_test_hygiene.py`（已接入 pre-commit `api-test-hygiene` 与 CI `Lint`）阻断开发批次测试命名及分片/忽略/文档影响映射中的失效测试路径，并对疑似孤立辅助模块、fixture 与 `.prettierignore` 过期 API 快照规则输出非阻断提示。
+- **OpenAPI 契约**：公开路由或 Schema 变更后跑 `pnpm openapi:export` → `pnpm openapi:check` → `pnpm codegen`（`packages/python-sdk/tests/test_openapi_contract.py` 校验零漂移，`apps/api/tests/test_project_pagination.py` 覆盖项目列表的游标推进、末页和非法游标，见[OpenAPI Codegen](./concepts/api-schema-boundary#openapi-codegen)）。
 - **Pre-commit**：安装见 [DEV.md](https://github.com/YOAO-Labs/YOAO/blob/dev/DEV.md)，失败时修复根因勿跳过。
