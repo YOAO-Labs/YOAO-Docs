@@ -2,7 +2,7 @@
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-14
+last_reviewed: 2026-12-22
 ---
 
 # 导出
@@ -14,6 +14,8 @@ last_reviewed: 2026-12-14
 项目通过 `GET /api/v1/projects/{project_id}/formats?direction=export` 获取目标，按 `group` 展示，提交每个选中的 `format_id`。例如同一次导出可以包含 `yolo-det` 与 `yolo-seg`。
 
 `GET /api/v1/plugins/catalog-status` 和 `GET /api/v1/admin/format-adapters` 每个内置家族返回一条记录。多变体家族的 `variants` 含 `format_id`、`label`、`media_types` 和 `capabilities`。启停针对整个家族，使用当前记录的 `revision`，旧子目标 ID 同样生效。训练依赖的 YOLO 家族停用请求返回 `409 builtin_format_required`。
+
+外部格式适配器采用 `yoao-format-adapter/stdio-v1` 协议：官方插件经 `POST /api/v1/admin/format-adapters/official/{plugin_id}/enable` 一键启用，第三方包经 `/api/v1/admin/format-adapters/bundles/{upload,stage-url,install}` 暂存预览并提交不可变制品安装，运行环境由 `GET /api/v1/admin/format-adapters/environment` 查询。导出执行时宿主逐任务向无网 stdio 子进程流式写入 NDJSON，并接收流式 `file` / `file_chunk` / `file_handle` 与可选 `media_ref` 原图嵌入声明（总条目上限 `10,000`，导出字节上限 `512 MiB`）。
 
 ## 触发端点、参数与权限
 

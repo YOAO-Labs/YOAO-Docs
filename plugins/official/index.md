@@ -1,10 +1,10 @@
 ---
 title: 官方插件目录
-description: YOAO-Plugins 仓库维护的全部 16 个官方插件总览，覆盖推理、训练、通知渠道、格式适配器与声明式主题
+description: YOAO-Plugins 仓库维护的全部 13 个官方插件总览，覆盖推理、训练、格式适配器与声明式主题
 audience: [super_admin, project_admin, dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-22
 ---
 
 # 官方插件目录
@@ -33,14 +33,11 @@ last_reviewed: 2026-12-15
 | `yoao.trainer.ultralytics` | Ultralytics YOLO Trainer (`1.0.0`) | `ultralytics` `8.4.183` (`yoao-trainer/v1`) | `train`, `evaluate`, `preview`, `export_weights` | `AGPL-3.0-only` | [Ultralytics 训练器](./trainer/ultralytics) |
 | `yoao.trainer.libreyolo` | LibreYOLO Trainer (`1.0.0`) | `libreyolo` `1.6.0` (`yoao-trainer/v1`) | `train`, `evaluate`, `export_weights` | `MIT` | [LibreYOLO 训练器](./trainer/libreyolo) |
 
-## 官方通知渠道与格式适配器（4 个）
+## 官方格式适配器（1 个）
 
-| 扩展点 | `plugin_id` | 显示名称 | 协议与运行时 | 能力与出站限制 | 详细说明 |
+| 扩展点 | `plugin_id` | 显示名称 | 协议与运行时 | 能力与运行边界 | 详细说明 |
 | --- | --- | --- | --- | --- | --- |
-| `notification_channel` | `yoao-dingtalk-dm` | 钉钉企业通知 (`1.0.0`) | `yoao-notification-channel/v1`，Node.js >=20 | `deliver`, `verify_address`（出站仅 `api.dingtalk.com`） | [钉钉企业通知](./notification-channel/dingtalk-dm) |
-| `notification_channel` | `yoao-feishu-dm` | 飞书私信 (`1.0.0`) | `yoao-notification-channel/v1`，Node.js >=20 | `deliver`, `verify_address`（出站仅 `open.feishu.cn`） | [飞书私信](./notification-channel/feishu-dm) |
-| `notification_channel` | `yoao-wecom-dm` | 企业微信应用通知（支持个人微信） (`1.0.0`) | `yoao-notification-channel/v1`，Node.js >=20 | `deliver`, `verify_address`（出站仅 `qyapi.weixin.qq.com`） | [企业微信应用通知](./notification-channel/wecom-dm) |
-| `format_adapter` | `yoao.format.labelme-json` | LabelMe JSON (`2.0.0`) | `yoao-format-adapter/v2`，Node.js >=20 | `import`, `export`（无外部出站 `[]`） | [LabelMe JSON](./format-adapter/labelme-json) |
+| `format_adapter` | `yoao.format.labelme-json` | LabelMe JSON (`3.0.0`) | `yoao-format-adapter/stdio-v1`，Node.js >=20 | `import`, `export`（宿主无网 stdio 子进程） | [LabelMe JSON](./format-adapter/labelme-json) |
 
 ## 官方主题插件（4 个）
 
@@ -57,4 +54,4 @@ last_reviewed: 2026-12-15
 
 - **独立构建与隔离环境**：每个推理与训练器插件固定自己的 Python 次版本、PyTorch/CUDA 或 ONNX Runtime 基线，禁止混装在同一环境。
 - **发现不等于可运行**：所有官方插件的容器镜像均须经过超级管理员审核不可变 `@sha256:...` 摘要、准备权重清单并完成资格验收后，才会对项目开放。
-- **安装与部署步骤**：推理插件见[安装官方与自定义推理插件](../manage/inference-install)，训练器插件见[注册与启用训练器插件](../manage/trainer-install)；官方通知渠道插件（`feishu-dm`、`dingtalk-dm`、`wecom-dm`）提供 `config_schema` 与多架构 GHCR 镜像，支持在插件市场经宿主机部署器一键拉起；官方主题插件为纯声明式 JSON，所有角色均可自助启用。
+- **安装与部署步骤**：推理插件见[安装官方与自定义推理插件](../manage/inference-install)，训练器插件见[训练器插件自动核验与启用](../manage/trainer-install)；官方格式适配器插件（`yoao.format.labelme-json`）基于 `yoao-format-adapter/stdio-v1`，在插件市场一键启用即可由宿主按作业无网运行，无需 Docker；官方主题插件为纯声明式 JSON，所有角色均可自助启用。飞书、钉钉与企业微信等外部通知渠道已内置于 YOAO 核心，无需部署独立插件，见[通知中心](/user-guide/reference/notifications#外部通知渠道)。

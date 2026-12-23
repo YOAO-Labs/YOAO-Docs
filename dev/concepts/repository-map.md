@@ -3,7 +3,7 @@ title: 仓库地图：模块归属与调用链
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-22
 ---
 
 # 仓库地图：模块归属与调用链
@@ -20,7 +20,7 @@ last_reviewed: 2026-12-15
 | 共享包与外部 SDK | `packages/{python-sdk,filesystem-read,site-agent-contract,workspace-contract,audit-contract,owner-data}`（边界见 `packages/README.md`） | 仅 `packages/python-sdk` 对外发布；其余 5 包标记私有（internal），不含 Node 包（`pnpm-workspace.yaml` 不含 `packages/*`）；`filesystem_storage.py` 安全读统一委托 `yoao-filesystem-read`，`workspace-contract` 已清理无消费方的 ADR-0211 遗留导出与 JSON Schema |
 | 核心独立模块 | `apps/{inference,storage-gateway,media,mask-store,media-probe}` | 保留跨语言优化与安全/算力隔离边界的核心服务（详见[核心模块边界与按需部署](./module-deployment)） |
 | 独立执行进程 | `apps/training-executor`、`apps/storage-agent` | 拉取式训练监督器（OS flock 独占 GPU）；出站 HTTPS 只读站点 Agent（零入站监听） |
-| 官方插件仓库 | 外部 `YOAO-Plugins/plugins/{inference,trainer,notification-channel,format-adapter,theme}/*` | 16 个官方插件、独立容器镜像、权重声明与双语 `README`/`INSTALL`（见[官方插件目录](/plugins/official/)） |
+| 官方插件仓库 | 外部 `YOAO-Plugins/plugins/{inference,trainer,format-adapter,theme}/*` | 13 个官方插件、独立容器镜像、权重声明与双语 `README`/`INSTALL`（见[官方插件目录](/plugins/official/)） |
 
 ## 2. 授权真值与核心所有者索引
 
@@ -136,7 +136,7 @@ last_reviewed: 2026-12-15
 
 ### 独立服务与契约真值
 
-- **官方插件**：6 个推理、2 个训练器、3 个通知渠道、1 个格式适配器与 4 款双模主题共 16 个官方插件维护于 [YOAO-Plugins](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins)；自定义插件 SDK 见 [Plugin-SDK](https://github.com/YOAO-Labs/Plugin-SDK)。
+- **官方插件**：6 个推理、2 个训练器、1 个格式适配器与 4 款双模主题共 13 个官方插件维护于 [YOAO-Plugins](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins)；自定义插件 SDK 见 [Plugin-SDK](https://github.com/YOAO-Labs/Plugin-SDK)。
 - **独立素材探测**：`apps/media-probe` 提供 3 项版本化探测操作与 health（见[素材探测](/api/guides/media-probe)）。
 
 | 合同 | Canonical Source |

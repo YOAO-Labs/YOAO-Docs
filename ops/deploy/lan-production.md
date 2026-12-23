@@ -24,8 +24,9 @@ last_reviewed: 2026-12-19
 | `GPU_ARBITER_MODE` / `GPU_ARBITER_ROLLOUT_ENABLED` / `DUCKDB_PATH` | `observe` / `false` / `/var/lib/duckdb/analytics.duckdb` |
 | `FRONTEND_BASE_URL` / `CORS_ALLOW_ORIGINS` | `https://<LAN_BIND_IP>:3030` / 同 origin JSON 数组 |
 | `SECRET_KEY` / `ALLOW_OPEN_REGISTRATION` | 强随机密钥（可选 `IDENTITY_EMBEDDED_SIGNING_SECRET(_FILE)`） / `false` |
-| `PLUGIN_SECURITY_PROFILE` / `PLUGIN_LAN_POLICY_ENABLED` | 新装局域网环境可选 `lan` / `true` 允许超管直连私网 HTTP 推理；升级已有环境保持原严格限制不自动放宽 |
-| `PLUGIN_DEPLOYER_RUNNER_TOKEN_FILE` | 仅挂载给 API 与非 root `plugin-deployer` Runner（`infra/compose/docker-compose.plugin-deployer.yml` 或宿主机 systemd），普通 Celery Worker 不可读取 |
+| `YOAO_MASTER_KEY` / `YOAO_MASTER_KEY_FILE` / `YOAO_DATA_DIR` | 新装默认在宿主机 `<YOAO_DATA_DIR>/plugin-keys/master.key` 保存根密钥，仅 API 可读。外管只选一种来源。[配套备份与恢复](/ops/upgrade-guide#master-key-cutover) |
+| `PLUGIN_SECURITY_PROFILE` / `TRUSTED_INTERNAL_NETWORKS` | 默认 `default`（放行回环与 RFC1918 私网、阻断公网 HTTP/元数据/重定向）；需高隔离时设为 `strict` 并显式配置受信任内网 CIDR 列表 |
+| 插件进程凭据 | 启动时自动分配，不写入 `.env.production`。默认 Worker 只读调度凭据和通知解密密钥；GPU 与 CPU 推理 Worker 只读输入通道凭据；独立 Inference 只读推理解密密钥。Beat 不接收插件凭据。非 root 部署器只读自己的部署凭据。 |
 | `YOAO_RUNTIME_CONFIG` | 无 Docker 宿主机可移植运行模式（`scripts/ops/yoao-host.py`）显式指定程序、数据、缓存、临时目录与监听端口 |
 | `JOBS_{DISPATCH,PUBLICATION}_DATABASE_URL_FILE` | `$AAP_PRODUCTION_STATE_DIR` 下单行 `postgresql://` 文件路径 |
 

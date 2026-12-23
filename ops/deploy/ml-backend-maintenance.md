@@ -2,7 +2,7 @@
 audience: [ops, super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-22
 ---
 
 # 本机 ML 服务维护
@@ -17,12 +17,11 @@ last_reviewed: 2026-12-15
 2. API、Worker、协议 wheel、Plugin-SDK、全部受影响镜像与 Compose 注入须成组升级。迁移 `bo0469` 拒绝未结清的路由范围、尝试与控制操作，仅变更新回执 admission header，不改旧回执、签名密钥、audience 或代际。
 3. 以匹配制品实测准入、请求、排空与旧头拒绝后再重开接流；无设备/实例实证的候选不得标为已采用。
 
-## 首次接入与认证同步
+## 首次接入与单一令牌配置
 
-- 升级 API、启用中的 Backend 镜像与 Compose 凭据挂载。API 启动先创建/复用 `ML_MANAGED_AUTH_DIR` 下各服务私有文件再同步环境注册项（旧镜像握手失败时本地文件保留且 API 仍可启动，但旧镜像不可视作已接入认证）。
-- 权限与目录隔离：API 对凭据父目录可写，各 Backend 仅只读挂载自身子目录并设 `BACKEND_AUTH_DIR`（旧名 `AAP_BACKEND_AUTH_DIR` 已弃用，须随 Compose 同代升级）；worker 无需读取。非 root API 需与目录同属主；严禁将目录或 Token 烘焙进镜像或提交 Git。
-- 升级后由超管在「设置 → 系统设置 → ML 服务认证与维护」初始化并同步认证，再做健康检查。已有手动 Token 保留；YOLO 的 `YOLO_MANAGED_MODELS_TOKEN` 优先于通用手动值与文件默认值。
-- 同步按实例事务提交（认证变更 + 审计记录同事务），后续实例失败不回滚已成功实例；再次初始化或容器重建不会轮换持久目录中的 Token；改 `.env` 手动 Token 或挂载需重建目标容器。
+- 所有官方与第三方推理插件统一使用 `manifest.json`（`yoao-extension-manifest/v1`）与单一令牌文件 `YOAO_PLUGIN_TOKEN_FILE`。
+- 只有受平台监督、仅监听回环地址的本机插件可省略令牌。容器和远端实例由平台单独注入 `YOAO_PLUGIN_TOKEN_FILE`，显式指定的文件无效时拒绝启动。不要将令牌目录打入镜像或提交到 Git。
+- 接入或更新令牌后，由超管在「模型市场 → 注册管理」或插件市场「连接已有服务」填入对应 Bearer 令牌并执行健康检查（`/health` 公开，`/setup`、`/predict`、`/control/*` 与 `/v1/yoao-routing/*` 统一校验该单一令牌）。修改容器令牌挂载须重建目标容器。
 
 ## 部署宿主机维护程序
 
@@ -61,22 +60,22 @@ Compose 只把部署队列挂载给 API。Runner 通过 HTTP 领取作业。使�
 升级已有部署：
 
 1. 先停 Beat，再等旧 Worker 结束当前任务并停止。暂停提交部署作业。保留原 Compose 项目名、`plugin_control_state` 卷和 Runner 的状态目录。不要复制出另一份可写队列，也不要执行 `down -v`。
-2. 启动新 API。核对未决作业 ID、安装 ID、更新策略和数据通道代次。API 在两个独立卷内生成授权文件，重启时继续使用原文件。
+2. 启动 API，核对未决作业 ID、安装 ID、更新策略和数据通道代次。新装无需手配根密钥。Host 将 `master.key` 保存在 `<YOAO_DATA_DIR>/master.key`，生产和 LAN Compose 保存在宿主机的 `<YOAO_DATA_DIR>/plugin-keys/master.key`。已有环境须使用原密钥，先核对数据库指纹再启动消费者。
 3. 重建 Worker 并最后启动 Beat。检查 `default` 队列的更新任务能返回检查数量，批量推理能读取已授权样本。回退时也要先停止消费者。
 
-手工部署时，API 需要两个独立的绝对目录。只给 `default` Worker 只读挂载 `PLUGIN_SCHEDULE_CAPABILITY_DIR`，只给 `ml` 和 `ml.cpu` Worker 只读挂载 `PLUGIN_CHANNEL_CAPABILITY_DIR`。这些消费者还需要 `PLUGIN_CONTROL_API_URL`，例如 `http://api:8000`。不要给 API 或 Beat 配置这个地址。Beat 只投递定时任务。若授权缺失，请检查挂载和运行账号，不要放宽文件权限。环境变量过滤不能隔离同一系统账号下的进程。
+默认 Worker 只读调度凭据和通知解密密钥；GPU 与 CPU 推理 Worker 只读输入通道凭据；独立 Inference 只读推理解密密钥。Beat 不接收插件凭据。非 root 部署器只读自己的部署凭据。调度、通道和部署进程通过 `PLUGIN_CONTROL_API_URL` 访问 API（如 `http://api:8000`，不含 `/api/v1`）。不要给 Beat 或 API 设置这个地址。权限不足时检查启动账号、挂载和命名空间，不要共享整个派生目录。
 
 ## 与多节点插件部署器的边界
 
-本页 `scripts/ops/ml-backend-runner.py` 仅负责维护本机 Compose 中固定的五个官方 ML 服务。若需在[插件市场](/plugins/manage/)对任意节点执行推理、训练器或通知渠道插件容器部署、受控镜像构建与启停退役，请在目标宿主机运行独立的 `scripts/ops/plugin-deployer-runner.py`：
+本页 `scripts/ops/ml-backend-runner.py` 仅负责维护本机 Compose 中固定的五个官方 ML 服务。若需在[插件市场](/plugins/manage/)对任意节点执行推理、训练器或第三方格式适配器容器部署、受控镜像构建与启停退役，请在目标宿主机运行独立的 `scripts/ops/plugin-deployer-runner.py`：
 
 - **本地队列模式**：设置 API 的 `PLUGIN_DEPLOY_OPERATIONS_DIR` 并以 `--transport local --operations-dir ...` 启动。
 - **远程多节点模式（推荐跨主机 GPU 节点）**：使用 `--transport http`（或用 `scripts/ops/bootstrap-remote-deployer.sh` 引导），无需共享目录或 `apps/api`。按 `--deployment-name` 隔离注册并显式绑定 `--allowed-image-hosts`、非 `host` 的 `--docker-network`、`--allowed-ports`、`--endpoint-host` 与 `0600` 权限 `--token-file`。构建镜像时另配置 `--allowed-build-roots`、`--allowed-git-hosts` 与 `--build-push-registries`。官方 uv 自动取包不要求配置根目录，手动选目录时须配置 `--allowed-build-roots`。
 - 遇中断锁定时核实宿主机容器状态后，使用 `--acknowledge-job <任务 UUID>` 或调用 `POST /api/v1/admin/plugin-deployments/jobs/{job_id}/acknowledge` 解除节点锁定。
 
-## 受限 SSH 数据通道 {#restricted-channel}
+## 已配对远端节点与自动受限 SSH 通道 {#restricted-channel}
 
 - 部署器须常驻，能访问平台 API 和目标 SSH 服务。升级时同步 `plugin_ssh_deployer.py`、`plugin_data_channel.py` 和 `training_data_channel.py`，安装 Paramiko。即使使用本地队列，也要配置 `--api-url` 与 `--token-file`。不要将部署器令牌交给模型或训练进程。
-- 使用已核验指纹的 SSH 目标。宿主机转发只需允许所选回环端口的远程转发，不要开放整个管理 API。桥接容器通过目标机的 `docker exec` 在容器内建立回环监听，不能把宿主机的回环地址当作容器地址。探测所在的宿主机或容器须提供 `python3`。
-- 训练节点须已安装有效槽位。旧节点升级执行器后重新配置槽位，使监督器能读取当前的控制地址。若槽位更换或凭据轮换，须重新授权。切换端口后核对槽位的 `TRAINING_API_URL` 和下一次心跳，不要靠重启正在训练的进程刷新地址。
-- 在[插件市场](/plugins/manage/inference-install#remote-inputs)授权并检查状态。若 Runner 退出、心跳失效或授权过期，先恢复部署器，再提交新的临时凭据。不要手工修改通道状态或把端口监听当作读写成功。
+- 目标远端主机经 `/api/v1/admin/remote-nodes/*` 一次性确认主机指纹并安装节点专属受限 Ed25519 公钥（`restrict,port-forwarding,permitlisten="127.0.0.1:*"`），私钥由平台根密钥派生的 `node_ssh_key_wrap` 加密存储，Runner 仅在领取活动作业时拉取使用。宿主机或容器命名空间直连对象存储预签名 URL 可达时直接走 `direct_url` 且不打开反向隧道；仅在直连不可达时自动使用随机临时端口（`remote_bind_port=0`）建立仅限回环的受限反向转发，不开放整个管理 API。桥接容器通过目标机的 `docker exec` 在容器内建立回环监听，不能把宿主机的回环地址当作容器地址。探测所在的宿主机或容器须提供 `python3`。
+- 训练节点须已安装有效槽位并关联已配对远端节点。旧节点升级执行器后重新配置槽位，使监督器能读取当前的控制地址；平台自动管理临时转发端口，无须手动编辑槽位文件或重启正在训练的进程。
+- 若目标主机指纹发生变化，平台立即置为 `fingerprint_mismatch` 并暂停全部操作，须核实主机后重新配对；解除配对会立即作废本地私钥、断开推理/训练通道与输入授权，并验证移除远端 `authorized_keys` 条目（远端离线时标为 `cleanup_pending` 并给出手工清理命令）。若 Runner 退出或心跳失效，先恢复部署器，再在[插件市场](/plugins/manage/inference-install#remote-inputs)触发探测恢复，不要手工修改通道状态或把端口监听当作读写成功。

@@ -4,7 +4,7 @@ description: 使用 yoao-plugin-sdk 编写、校验并打包符合 yoao-extensio
 audience: [dev]
 type: how-to
 status: stable
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-22
 ---
 
 # 开发自定义训练器插件
@@ -65,4 +65,4 @@ yoao-plugin trainer check \
   --skip-train
 ```
 
-容器打包与平台上线时，确保镜像声明与 `manifest.json` 字节一致的 `LABEL io.yoao.plugin.manifest='...'`、以非 root 用户运行（例如 `USER 10001:10001`）、在 `--network=none` 只读挂载环境下完成训练，并由超级管理员在平台核验不可变镜像摘要与隔离冒烟报告后再注册启用（参见[注册与启用训练器插件](../manage/trainer-install)）。
+容器打包与平台上线时，确保镜像声明与 `manifest.json` 字节一致的 `LABEL io.yoao.plugin.manifest='...'`、以非 root 用户运行（例如 `USER 10001:10001`）并在 `--network=none` 只读挂载环境下完成训练；本地进程模式只需将完整训练器包放入执行器扫描目录（默认数据目录下 `trainer-plugins` 或 `TRAINING_LOCAL_PLUGIN_ROOTS`），无需 Docker 或 `local-plugins.json`。上线时由超级管理员在插件市场（或 `POST /api/v1/admin/trainer-plugins/trials`）选择不可变镜像摘要或节点已发现的本地训练器包，在线执行器会自动运行 `describe`、`validate-config` 与只读固定样本 `train` 完成资格核验与启用，无需手工粘贴能力 JSON 或上传冒烟报告（参见[训练器插件自动核验与启用](../manage/trainer-install)）。

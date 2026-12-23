@@ -3,7 +3,7 @@ title: 生产部署（Docker Compose）
 audience: [ops]
 type: how-to
 status: stable
-last_reviewed: 2026-12-17
+last_reviewed: 2026-12-22
 ---
 
 # 生产部署（Docker Compose）
@@ -86,6 +86,9 @@ import 桶已移除应用自动创建的 7 天规则（已登记预标输入由�
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
 | `ENVIRONMENT` **必填** | `development` | `development / staging / production` |
+| `YOAO_MASTER_KEY` / `YOAO_MASTER_KEY_FILE` / `YOAO_DATA_DIR` | 自动生成 / `./data` | 新装无需填密钥。保留宿主机 `<YOAO_DATA_DIR>/plugin-keys/master.key`，仅 API 可读。外管时只填密钥或文件路径之一，单独保管原件。参见[配套备份与恢复](/ops/upgrade-guide#master-key-cutover)。 |
+| `YOAO_EDITION` | `team` | 运行版本模式：`team`（默认）要求项目显式启用已就绪推理服务，新项目不自动继承；`personal` 下兼容且活跃的推理服务对新旧项目按需自动可用（不批量写入 `project_ml_backend_pool`，单项目显式停用仍生效） |
+| `PLUGIN_SECURITY_PROFILE` / `TRUSTED_INTERNAL_NETWORKS` | `default` / 空 | 插件安全档位：`default` 放行回环与 RFC1918 私网、阻断公网 HTTP/元数据/重定向；`strict` 要求内网目标命中 `TRUSTED_INTERNAL_NETWORKS` 且强制 Bearer 令牌 |
 | `SECRET_KEY` **必填** | — | 强随机密钥（API 媒体签名；未设 `IDENTITY_EMBEDDED_SIGNING_SECRET(_FILE)` 时兼作内嵌 JWT 派生源） |
 | `CORS_ALLOW_ORIGINS` **production 必填** | dev localhost | 非空 JSON 数组或逗号分隔（同源也须显式填写）；`CORS_ALLOW_ORIGIN_REGEX` 生产自动忽略 |
 | `ALLOW_OPEN_REGISTRATION` / `REQUIRE_EMAIL_VERIFICATION` | `false` / 生产默认开 | 开放注册与邮箱验证（开启验证前须先部署验证 `identity-mail-v2`） |
@@ -375,7 +378,7 @@ docker compose exec -T postgres psql -U <schema-owner> -d annotation \
 
 ### 启用官方推理 GPU Service
 
-从 [YOAO-Plugins](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins/inference) 准备已审核镜像与模型资产，为拟启用插件配 `*_IMAGE` / `_IMAGE_DIGEST` / `_LIFECYCLE_SHA256`、`ML_MANAGED_BACKEND_URLS`、`ML_BACKEND_OBSERVE_URLS` 及实例级 `*_GPU_LIFECYCLE_{REGISTRY,RESOURCE}_ID`：
+从 [YOAO-Plugins](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins/inference) 准备已审核镜像与模型资产，为拟启用插件配 `*_IMAGE` / `_IMAGE_DIGEST` / `_LIFECYCLE_SHA256`、`YOAO_PLUGIN_TOKEN_FILE`（非回环部署必填）、`ML_BACKEND_OBSERVE_URLS` 及实例级 `*_GPU_LIFECYCLE_{REGISTRY,RESOURCE}_ID`：
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.ml.yml -f docker-compose.ml-gsam2.yml --profile gpu up -d grounded-sam2-backend
@@ -406,8 +409,7 @@ SigV4 将 Host 纳入签名，禁止改写已签链接主机名：
 升级使用登记存储的远端训练节点时，先暂停新任务并等待在途训练和预览收尾。在同一维护窗口更新存储网关、API 和训练监督器。恢复接单前，确认试训能通过 `validate-config --spec` 校验，预览图和报告能按原对象版本回读。不要用上传进度或对象存在代替完成回执。
 
 ```bash
-# 1. 生成共享 Token（0600）与查物理 GPU UUID
-openssl rand -hex 32 > ./secrets/training_executor_token && chmod 600 ./secrets/training_executor_token
+# 1. 查看物理 GPU UUID（节点与槽位受限凭据由平台 /api/v1/admin/training/nodes/provision 签发，租约签名密钥由 API 从 YOAO_MASTER_KEY 派生）
 nvidia-smi -L
 
 # 2. 准备并分发受控基础权重（TRAINING_MODELS_PATH 同机用同一绝对路径）
@@ -425,16 +427,16 @@ docker buildx build -f apps/training-executor/Dockerfile -t "$TRAINING_IMAGE" --
 export TRAINING_IMAGE_DIGEST=$(jq -er '."containerimage.digest" | select(test("^sha256:[0-9a-f]{64}$"))' "$TRAINING_BUILD_METADATA")
 rm -f "$TRAINING_BUILD_METADATA"
 
-# 4. 注册、核验并启用官方训练器插件，然后启动监督器
-yoao plugins trainer register --manifest /path/to/manifest.json --source-tier official \
-  --execution-mode container --artifact "registry.example.com/team/trainer-ultralytics@sha256:..." \
-  --capabilities /path/to/capabilities.json
-yoao plugins trainer qualify yoao.trainer.ultralytics --expected-revision 1 --report /path/to/qualification.json
-yoao plugins trainer enable yoao.trainer.ultralytics --expected-revision 2
+# 4. 启动训练监督器（本地包路径可选设置 TRAINING_LOCAL_PLUGIN_ROOTS，无需 local-plugins.json 或 Docker）
 docker compose --project-directory . -f infra/compose/docker-compose.training.yml --profile training up -d training-executor
+
+# 5. 在插件市场训练器详情页（或 POST /api/v1/admin/trainer-plugins/trials）选择不可变镜像 @sha256:... 或节点已发现的本地训练器包，
+#    由在线执行器自动完成 describe / validate-config / 固定样本 train 试训核验（default 档位可自动启用，strict 档位试训通过后执行 enable）
+yoao plugins trainer list --json
+yoao plugins trainer enable yoao.trainer.ultralytics --expected-revision 2 --yes
 ```
 
-平台 `.env` 配 `TRAINING_ENABLED=true`、`TRAINING_EXECUTOR_TOKEN`、`TRAINING_NODE_ID`、`TRAINING_GPU_UUID`（多卡用 `TRAINING_GPU_UUIDS` / `TRAINING_CPU_SLOTS`）；监督器另配 `TRAINING_EXECUTOR_TOKEN_PATH`、`TRAINING_MODELS_PATH`、`TRAINING_IMAGE`、`TRAINING_IMAGE_DIGEST`。
+平台 `.env` 配 `TRAINING_ENABLED=true`、`TRAINING_NODE_ID`、`TRAINING_GPU_UUID`（多卡用 `TRAINING_GPU_UUIDS` / `TRAINING_CPU_SLOTS`）；监督器另配节点登记签发的槽位凭据、`TRAINING_MODELS_PATH`、`TRAINING_IMAGE`、`TRAINING_IMAGE_DIGEST`（训练租约签名与执行器凭据校验均由 API 基于 `YOAO_MASTER_KEY` 派生，无需手工配置静态执行器密钥；本地进程模式可省略容器镜像并可选配 `TRAINING_LOCAL_PLUGIN_ROOTS` 指定本地训练器包扫描目录，获准摘要经 `/claim` 动态同步，无需重启执行器）。
 
 #### 5. 实际训练成员回执的部署验收 {#5-实际训练成员回执的部署验收}
 

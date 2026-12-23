@@ -2,7 +2,7 @@
 audience: [annotator, reviewer, project_admin, super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-12-17
+last_reviewed: 2026-12-22
 ---
 
 # 设置页
@@ -60,7 +60,7 @@ last_reviewed: 2026-12-17
 
 通用系统设置以**数据库覆盖**生效，不修改服务器 `.env`；恢复部署默认会删除数据库覆盖并回读当前运行环境值。修改采用乐观版本锁并发校验：若另一名管理员先保存，返回 `409` 且保留草稿。
 
-高级设置控制台统一收纳 **37 项运行时动态参数**、**8 组插件出网白名单**、存储连接器白名单、托管模型运维以及 **49 项只读脱敏部署基线**（供核对当前生效环境值，不回显密钥）：
+高级设置控制台统一收纳 **37 项运行时动态参数**、存储连接器白名单、托管模型维护以及 **47 项只读脱敏部署基线**（供核对当前生效环境值，不回显密钥；插件安全档位与运行就绪态仅只读展示，不再维护插件出网白名单）：
 
 | 域 | 覆盖的运行时可调参数 | 关键约束与生效时机 |
 | --- | --- | --- |
@@ -70,13 +70,12 @@ last_reviewed: 2026-12-17
 | 超大图金字塔 | `image_pyramid_auto_generate`、`image_pyramid_retry_cooldown_seconds`、`image_pyramid_url_expiry_seconds`、`image_pyramid_asset_url_batch_max`、`image_pyramid_gc_grace_hours` | 控制自动建塔、失败冷却、签名 URL 有效期与回收宽限 |
 | 视频与逐帧预标 | `video_chunk_warmup_lookahead`、`video_frame_cache_ttl_days`、`video_chunk_cache_ttl_days`、`video_segment_lock_ttl_seconds`、`tracker_soft_time_limit_seconds`、`frame_preannotate_{max_frames,chunk_size,max_boxes_per_frame,segment_soft_time_limit_seconds}` | 超时与预标预算仅影响新受理/新派发作业 |
 | 模型、训练与审计 | `ml_health_timeout` (2–120s)、`training_heartbeat_timeout_seconds` (30–600s)、`audit_retention_months` (1–120)、`task_events_async` | 影响运行中探活、训练失联判定、审计保留边界与工时事件写入模式 |
-| 插件出网白名单（8 组） | 直连推理私网/回环、格式适配器私网/明文 HTTP、组织通知私网/明文 HTTP、个人自定义 Webhook 公网域名、第三方目录源 | 数据库覆盖优先、环境变量回退，保留链路本地/多播/保留段 SSRF 硬拦截 |
+| 插件安全档位（只读） | `PLUGIN_SECURITY_PROFILE`（`default` / `strict`）与 `TRUSTED_INTERNAL_NETWORKS`（仅 `strict` 展示） | 部署级环境变量控制；系统设置仅保留存储连接器主机白名单（`CONNECTOR_HOST_ALLOWLIST`） |
 
 - **SMTP 密码语义**：界面不回显密码，仅显示 `password_set`。不填 = 保留现值；填新值 = 替换；「清除密码」= 写入空密码覆盖（即使部署配了密码也不用）；需用「恢复部署默认」才回到部署密码。测试邮件由 Identity 执行器按**已保存**配置发送至当前账号邮箱，成功仅证明本次投递。
-- **仅限环境变量的配置**：`SECRET_KEY`、`DATABASE_URL`、`TURNSTILE_SECRET_KEY`、`NOTIFICATION_CHANNEL_ENCRYPTION_KEY` 等密钥与部署拓扑参数留在环境变量中（非敏感基线可在部署基线只读核对），完整清单见[环境变量参考](../../dev/reference/env-vars)。
+- **仅限环境变量的配置**：`SECRET_KEY`、`YOAO_MASTER_KEY`、`DATABASE_URL`、`TURNSTILE_SECRET_KEY` 等密钥与部署拓扑参数留在环境变量或私有密钥文件中（非敏感基线可在部署基线只读核对），完整清单见[环境变量参考](../../dev/reference/env-vars)。
 
-### ML 服务认证与维护
+### ML 服务维护
 
-- **范围**：仅列出 `ML_MANAGED_BACKEND_URLS` 中的可信地址（默认含 YOLO、ONNXTools、RapidOCR；Grounded-SAM2 / SAM3 需部署管理员显式加入），**不是**插件安装清单，出现不代表服务已运行。
-- **认证同步**：「初始化 / 同步」会补齐私有凭据、校验认证并同步无认证/系统托管实例，保留已有手动 Token；未注册服务仅初始化凭据，不会自动注册或启用。系统托管仍发凭据，选 None 才不发。详见[模型服务接入、路由与认证](../../dev/concepts/ml-backend-routing-and-auth)。
-- **镜像与容器维护**：依赖部署管理员先安装[宿主机维护程序](../../ops/deploy/ml-backend-maintenance)。更新时先拉取并核验固定镜像摘要（核验失败不停止原容器），再等待正常退出后重建。期间服务短暂不可用，内存缓存和空闲追踪会话会清空，持久权重与标注不受影响；容器健康不代表认证与实际推理已通过验收。
+- **范围**：面向本机 Compose 启用的五个官方服务（Grounded-SAM2、SAM3、YOLO、ONNXTools、RapidOCR），依赖部署管理员先安装[宿主机维护程序](../../ops/deploy/ml-backend-maintenance)。服务令牌统一经插件 `YOAO_PLUGIN_TOKEN_FILE` 与模型市场注册表管理，详见[模型服务接入、路由与认证](../../dev/concepts/ml-backend-routing-and-auth)。
+- **镜像与容器维护**：更新时先拉取并核验固定镜像摘要（核验失败不停止原容器），再等待正常退出后重建。期间服务短暂不可用，内存缓存和空闲追踪会话会清空，持久权重与标注不受影响；容器健康不代表认证与实际推理已通过验收。

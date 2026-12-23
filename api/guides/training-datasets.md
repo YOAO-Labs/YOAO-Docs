@@ -3,7 +3,7 @@ title: 在线学习与模型训练 API
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-19
+last_reviewed: 2026-12-22
 ---
 
 # 在线学习与模型训练 API
@@ -158,8 +158,8 @@ last_reviewed: 2026-12-19
   - 评估对比描述符：检测 r1，分割 r2（保留 `(B)`/`(M)` 后缀）；LibreYOLO 原生 precision/recall 别名不入常规摘要，负哨兵转 `null`。
   - 观测 ETA 至少需 3 个同增强阶段完整周期（排除首周期）；CUDA OOM 仅按异常类型判定。
 - **执行器内部接口**（`/api/v1/internal/training`，`X-Training-Executor-Token`）：
-  - 训练：`claim`、`attempts/{attempt_id}/{heartbeat,uploads,observations,finish,recover}`（每批 observations ≤12 采样 / ≤32 日志块 / ≤128 KiB JSON；含 `executor_protocol: 2` 与 `supported_configs` 握手）。
-  - 预览：`previews/{claim,{preview_id}/heartbeat,{preview_id}/uploads,{preview_id}/finish}`（`purpose=augmentation-preview`，资源 `augmentation-preview/cpu-0`）。
+  - 训练：`claim`、`attempts/{attempt_id}/{heartbeat,uploads,observations,finish,recover}`（每批 observations ≤12 采样 / ≤32 日志块 / ≤128 KiB JSON；含 `executor_protocol: 2` 与 `supported_configs` 握手；心跳 `runtime.discovered_local_plugins` 上报本地包摘要，`claim` 响应返回 `approved_local_plugins` 并在认领时复核 DB `enabled`、资格证据、节点范围与实时 `approved_artifact` 摘要）。
+  - 预览：`previews/{claim,{preview_id}/heartbeat,{preview_id}/uploads,{preview_id}/finish}`（`purpose=augmentation-preview`，资源 `augmentation-preview/cpu-0`；`previews/claim` 同样复核训练器状态、资格证据、节点范围与本地制品摘要，并同步 `approved_local_plugins`）。
 
 ### 实验产物归属与历史核验
 
@@ -240,23 +240,27 @@ training 新分配经[存储用途映射](./storage-locations#训练文件用途
 
 | 方法 | 路径后缀 | 行为 |
 | --- | --- | --- |
-| GET | 空 | 列出已登记训练节点、槽位状态（区分已登记、已安装、已上线、可领取）与活跃令牌摘要 |
-| POST | `/provision` | 为本机、SSH 或手动模式生成规范资源标识（`<node>/<GPU-UUID>`、`<node>/cpu-N`、`<node>/augmentation-preview/cpu-0`）并按节点、用途（`training`/`preview`）与物理设备槽位签发受限令牌（平台仅存校验摘要，不向节点下发租约签发密钥） |
+| GET | 空 | 列出已登记训练节点、槽位状态（区分已登记、已安装、已上线、可领取）、在线槽位 `execution_modes` / `discovered_local_plugins` 与活跃令牌摘要 |
+| POST | `/provision` | 为本机、已配对远端节点（传 `remote_node_id`）或手动模式生成规范资源标识（`<node>/<GPU-UUID>`、`<node>/cpu-N`、`<node>/augmentation-preview/cpu-0`）并按节点、用途（`training`/`preview`）与物理设备槽位签发受限令牌（平台仅存校验摘要，不向节点下发租约签发密钥） |
+| GET | `/{node_id}/data-channel` | 查询训练节点当前解析的传输模式（`colocated` / `direct_url` / `ssh_data_channel` / `blocked`）与自动受限隧道状态 |
 | POST | `/{node_id}/revoke` | 撤回目标节点或槽位令牌，立即阻断后续心跳、领单与产物上传 |
 
 - **严格槽位归属与单预览约束**：每个训练槽独立维护状态目录，单节点仅允许一个 CPU 预览槽位；槽位序号不可替代物理 GPU UUID。执行器领单、续租、上传、完成与恢复均校验节点与槽位归属，跨槽或跨用途请求一律拒绝。
-- **远端训练受限 SSH 数据通道**：面向仅可出站 SSH 的远端训练节点，执行器沿受限转发路径完成领单、续租、按冻结清单增量拉取样本及回传检查点与产物；缓存命中仍校验归属、摘要与加载成员。网络中断在原租约有效期内可续传，超租约按规则停工并保留日志、检查点与未决租约，重连核对原尝试与物理进程后再决定补传、恢复或拒收迟到结果。
+- **远端训练节点复用一次性配对与自动受限通道**：远端训练节点统一复用 `/api/v1/admin/remote-nodes/*` 一次性配对的节点密钥（不再手工提交 SSH 密码/私钥、存储地址或手工 `authorize`/`disconnect` 数据通道表单）；主机指纹漂移立即触发 `fingerprint_mismatch` 暂停操作，解除配对立即断开通道与槽位授权。平台按实际执行位置优先使用直连预签名 URL（`direct_url`），仅当直连不可达时才在已配对节点自动建立随机临时端口（`0`）的受限反向隧道完成领单、续租、按冻结清单增量拉取样本及回传检查点与产物（缓存命中仍校验归属、摘要与加载成员）。网络中断在原租约有效期内可续传，超租约按规则停工并保留日志、检查点与未决租约，重连核对原尝试与物理进程后再决定补传、恢复或拒收迟到结果。
 
 ## 训练器插件治理 API
 
-基路径 `/api/v1/admin/trainer-plugins`（仅 `super_admin`，同事务审计；SDK `client.trainer_plugins`，CLI `yoao plugins trainer`）。强制「发现不等于资格」，除手工提交资格报告外，平台支持通过执行器复用 `yoao-trainer/v1` 直接执行 `validate-config` 与断网只读固定样本真实 `train` 试训完成资格核验（试训产物禁止发布或进入正式模型列表；LAN 档位试训通过后自动启用，严格档另需审批）：
+基路径 `/api/v1/admin/trainer-plugins`（仅 `super_admin`，同事务审计；SDK `client.trainer_plugins`，CLI `yoao plugins trainer`）。平台强制「发现不等于资格」并采用唯一自动核验入口（已移除手工 `POST /` 注册与 `POST /{plugin_id}/qualify` 资格提交接口）：在线执行器通过心跳 `runtime.discovered_local_plugins` 动态上报本地 `yoao-trainer/v1` 包的入口、锁文件、清单与整包 `package_digest`（无需 `local-plugins.json` 或重启执行器）；管理员选择容器镜像或节点已发现本地包后发起执行器试训，自动复用 `yoao-trainer/v1` 运行 `describe`、`validate-config` 与断网只读固定样本真实 `train`（本地包路径无需 Docker；试训产物禁止发布且不自动启动正式训练；`default` 安全档位可自动启用，`strict` 档位须显式启用）。试训通过后平台持久化节点范围绑定的 `approved_artifact`，并在正式训练与预览认领响应中同步 `approved_local_plugins`，认领前复核 DB `enabled`、资格证据、节点归属与磁盘/心跳实时摘要：
 
 | 方法 | 路径后缀 | 行为 |
 | --- | --- | --- |
-| GET | 空 | 按可选 `status`、`execution_mode` 列出插件（含只读投影与 `capabilities_digest`） |
-| POST | 空 | 注册新插件（`container` 档须绑定 `@sha256:...`，`local_process` 档 `artifact` 为空），返回 `201` |
-| GET | `/{plugin_id}` | 读取详情、能力快照与资格状态 |
-| POST | `/{plugin_id}/qualify` | 携带 `expected_revision` 与 `qualification_report_sha256` / `qualification_report`（或执行器试训结果）完成资格核验 |
+| GET | 空 | 按可选 `status`、`include_retired` 列出插件（含只读投影、`capabilities_digest` 与 `approved_artifact`） |
+| GET | `/{plugin_id}` | 读取详情、能力快照、`approved_artifact` 与资格状态 |
+| POST | `/trials` | 针对容器镜像（自动解析或锁定 `@sha256:...`）或在线执行器发现的本地包发起自动试训核验，返回 `202` |
+| GET | `/trials` | 按可选 `plugin_id` 与 `limit` 列出近期试训作业 |
+| GET | `/trials/{trial_id}` | 查询试训进度、阶段日志、核验证据与落库插件记录 |
+| POST | `/trials/{trial_id}/cancel` | 取消排队或运行中的试训作业 |
+| POST | `/{plugin_id}/trials` | 针对已登记或候选版本训练器原地重试试训，返回 `202` |
 | POST | `/{plugin_id}/enable` | 携带 `expected_revision` 启用已核验插件（未核验 `422`；同 `framework_id` 仅 1 个活跃；在途及待恢复任务阻断切版） |
 | POST | `/{plugin_id}/disable` | 携带 `expected_revision` 停用，阻断新实验，不影响历史运行与模型 |
 | POST | `/{plugin_id}/retire` | 携带 `expected_revision` 不可逆退役已停用插件（存在在途或待恢复任务时阻断），保留审计与血缘 |

@@ -3,7 +3,7 @@ title: 版本升级指南
 audience: [ops]
 type: how-to
 status: stable
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-22
 ---
 
 # 版本升级指南
@@ -115,11 +115,58 @@ PY
 | `0206`–`0215` | 个人视图、质量检测、占用快照、原图缓存归属、位置访问维护 | API、`default`/`cleanup`/`ml` Worker、Beat | 未收尾访问禁按 TTL 强清 |
 | `0216`–`0267` | 27 类对象归属、版本化预标输入、九用途切换、迁移清单/复制/窗口/封存/发布/切换、站点 Agent 与备用来源 | API 及全部存储消费 Worker、Beat | 逐项顺序与禁降级边界见[一致备份与隔离恢复演练](/ops/deploy/storage-recovery) |
 
-### 插件市场、高级系统设置与通知渠道迁移（`bo0553`–`bo0558`）
+### 插件市场、高级系统设置与通知渠道迁移（`bo0553`–`bo0574`）
 
-- **`bo0553`–`bo0554`（插件出网白名单与 37 项运行时系统设置）**：扩展 `yoao_settings_v1` 覆盖范围；无停机迁移，升级后刷新 API 与全部 Worker。
+- **`bo0553`–`bo0554`（运行时系统设置）**：扩展 `yoao_settings_v1` 覆盖范围至 37 项运行时动态参数；无停机迁移，升级后刷新 API 与全部 Worker（后续已移除插件出网白名单，统一改由 `PLUGIN_SECURITY_PROFILE` 控制）。
 - **`bo0555`–`bo0557`（推理插件端口回收、性能统计过滤与服务池清理）**：`bo0555` 将 `ml_backend_registry (url)` 唯一索引改为排除 `retired` 插件的部分唯一索引；`bo0556` 将已退役/未启用插件移出性能统计；`bo0557` 清理历史遗留孤立插件服务池并启用活跃单实例池。
-- **`bo0558`（内置个人免部署通知通道与受管通知部署）**：在 `yoao_notifications_v1` 引入 `mode = 'builtin_personal'`、每用户加密凭据与 `next_dispatch_at` 独立限流，并种子写入 8 种内置个人通道（初始 `disabled`）。采用受限运行角色的部署在执行 `alembic upgrade head` 后，须同步重放更新后的 `infra/docker/m2b-runtime-grants.sql` 与 `infra/docker/module-data-grants.sql`；启用内置个人通道或受管通知容器一键部署前，确保 API 与 Celery Worker 配置一致的 `NOTIFICATION_CHANNEL_ENCRYPTION_KEY`。
+- **`bo0573`（本机 GPU 恢复）**：保存部署节点归属、期望运行状态与恢复意图。升级插件市场时保留这些状态，不能用普通部署权限替代已配对节点的身份。
+- **`bo0574`（插件市场统一迁移）**：从 `bo0573` 一次升级。备份数据库并暂停旧版任务。旧 HTTP 格式适配器退役，删除旧端点及凭据；需要继续使用的格式请安装支持 stdio 的插件包。平台保存自定义插件目录，不再使用旧插件主机白名单。迁移不可逆，回滚必须恢复备份。迁移后按部署流程重放 `infra/docker/module-data-grants.sql` 和 `infra/docker/m2b-runtime-grants.sql`，运行 `infra/docker/ordinary-runtime-verify.sql` 后同步刷新 API、Worker 和部署进程。
+  - **全内置组织与个人通知通道**：`bo0558` 引入 `mode = 'builtin_personal'`（8 种内置个人公网 HTTPS 通道）与每用户加密凭据；`bo0574` 将组织级通知渠道（`feishu_dm`、`dingtalk_dm`、`wecom_dm`）切换为核心内置出站驱动（`mode = 'builtin_org'`），移除旧外部 HTTP/容器部署模式及旧组织通知私网/明文 HTTP 白名单键。升级后须同步清理旧环境变量（如旧通知主机白名单）与遗留外部通知插件容器。
+  - **版本按需可用性、直连凭据原地更新与异步移除作业**：在 `yoao_inference_topology_v1` 中新增支持 `YOAO_EDITION`（`team` / `personal`）按需路由校验的锁定函数、直连服务原地更新凭据函数以及持久化插件异步移除作业表与读写函数（对应 `POST /installations/{id}/remove`、`GET /remove-jobs` 与 `POST /remove-jobs/{id}/recheck`）。
+  - **训练器执行器自动核验、节点范围获准本地制品与试训身份绑定**：为 `yoao_learning_v1.trainer_plugins` 新增 `approved_artifact`（节点范围本地制品身份）与 `yoao_learning_v1.trainer_trial_jobs` 新增 `artifact_identity`，新增 `yoao_learning_v1.list_approved_local_trainer_artifacts(text,text)` 并在 `/api/v1/internal/training/claim` 与 `/api/v1/internal/training/previews/claim` 响应同步 `approved_local_plugins`；同时移除手工注册/核验接口（`POST /api/v1/admin/trainer-plugins` 与 `POST /api/v1/admin/trainer-plugins/{plugin_id}/qualify`）以及静态本地训练器配置（`TRAINING_LOCAL_PLUGINS_JSON`、`TRAINING_LOCAL_PLUGINS_FILE`、`local-plugins.json`），改为在线执行器动态发现（可选 `TRAINING_LOCAL_PLUGIN_ROOTS`）与试训自动核验（`POST /api/v1/admin/trainer-plugins/trials`）。升级后请从 `.env` 与执行器启动模板移除上述废弃变量并同步更新训练执行器。
+  - **远端节点一次性配对、节点专属受限密钥与自动数据路由**：在 `yoao_inference_topology_v1` 新增 `remote_compute_nodes` 表与投影/状态流转函数，支持 `/api/v1/admin/remote-nodes/*` 一次性确认主机指纹、写入受限 Ed25519 公钥（`restrict,port-forwarding,permitlisten="127.0.0.1:*"`）并以 `YOAO_MASTER_KEY` 经 HKDF 派生的 `node_ssh_key_wrap` 子密钥加密保存私钥；同步移除旧临时 SSH 凭据保险库、`/ssh/fingerprint`、`/runners/ephemeral-credentials/{credential_id}/consume`、`reauth_preflight` 以及手工 `storage-host` / `authorize` / `disconnect` 数据通道端点，改为按实际执行位置优先探测 `direct_url`、仅在直连不可达时自动在已配对节点建立随机临时端口（`0`）受限反向隧道。升级后请同步更新宿主机 `plugin-deployer-runner.py` 及其依赖脚本（`plugin_ssh_deployer.py`、`plugin_data_channel.py`、`training_data_channel.py`），并将原有远端主机在插件市场完成一次性配对。
+
+### 单根密钥切换、单一插件清单与网络策略升级 {#master-key-cutover}
+
+**新装不需要生成插件密钥。** 新装无需手配根密钥。Host 将 `master.key` 保存在 `<YOAO_DATA_DIR>/master.key`，生产和 LAN Compose 保存在宿主机的 `<YOAO_DATA_DIR>/plugin-keys/master.key`。文件权限为 `0600`。外管时只为 API 设置 `YOAO_MASTER_KEY` 或 `YOAO_MASTER_KEY_FILE` 其中一个。所有 API 副本共用同一来源。普通 Worker、Beat、部署器和插件都不应拿到根密钥。
+
+#### 已有根密钥：备份和恢复
+
+1. 暂停新作业，等待在途作业结束，停止 Beat、Worker、部署器、独立 Inference 和 API。保留原数据目录、配置和所有卷。若发现密钥缺失、存在多个来源或指纹不一致，停止升级，找回原件。**不要用新钥覆盖原密钥，也不要改库内指纹。**
+2. 导出同一停写点的 PostgreSQL 与制品。使用默认 COPY 形式的 `pg_dump --format=plain`，保留 `public.system_settings`。制品归档须覆盖已安装包、权重、安装记录及恢复所需的运行数据，不要将密钥目录混入制品。将导出文件放在受限备份目录，另行保留对象存储的一致副本。
+3. 记录并校验配套关系。以下示例使用生产 Compose；LAN Compose 同样使用 `--mode compose`。Host 将 `--mode compose --env-file .env.production --secrets-dir data/secrets` 换为 `--config` 和实际运行配置文件路径。
+
+   ```bash
+   python3 scripts/ops/yoao-init.py backup --mode compose \
+     --env-file .env.production --secrets-dir data/secrets \
+     --backup-dir /safe/credentials \
+     --database-dump /safe/database.sql --artifacts-archive /safe/artifacts.tar
+   ```
+
+   备份工具用实际根密钥核对 SQL 导出中的指纹，并把两个导出文件的摘要绑定到凭据快照。**它不复制数据库或制品导出。** 必须同时保存三个路径，限制读取权限。外管根密钥不写入快照，须另外保管。
+4. 在空环境恢复，先配置原外管密钥（如有），再运行以下命令。不要让目标环境指向源环境的可写目录。
+
+   ```bash
+   python3 scripts/ops/yoao-init.py restore --mode compose \
+     --env-file .env.production --secrets-dir data/secrets \
+     --backup-dir /safe/credentials \
+     --database-dump /safe/database.sql --artifacts-archive /safe/artifacts.tar
+   ```
+
+   校验通过后工具只恢复凭据和配置。将同一份数据库导出导入空库，恢复同批制品和对象存储。先启动 API，确认指纹一致，再启动其余服务。实际试跑一个已保存的推理服务并测试通知投递。若回退，必须整套恢复，不能混搭数据或仅更换密钥。
+
+#### 首次迁入单根密钥体系
+
+此前仅用独立密钥加密的部署，先按原版本方式完整备份旧库、制品、配置和旧密钥，确认可恢复，再停机离线转换。仅当已确认从未使用过平台根密钥时，才由运维在密钥管理系统配置新的受控来源。已有根密钥必须复用原件。不要对缺钥或错钥的库执行转换来绕过指纹检查。
+
+```bash
+python3 scripts/ops/yoao-init.py w2-cutover --mode compose \
+  --env-file .env.production --secrets-dir data/secrets --dsn "$DATABASE_URL" \
+  --legacy-inference-key-file /secure/legacy-inference.key \
+  --legacy-notification-key-file /secure/legacy-notification.key --json
+```
+
+核对 `fingerprint_persisted`、`verified_readback` 和 `marked_needs_reauth_ids`。如有需要重新授权的记录，重新保存并验证对应凭据。清除旧环境变量及挂载，重建使用单一 `manifest.json` 的插件实例，按上面的步骤制作第一套配套备份。只有受平台监督、仅监听回环地址的本机插件可省略令牌。容器和远端实例由平台单独注入 `YOAO_PLUGIN_TOKEN_FILE`，显式指定的文件无效时拒绝启动。
 
 ### 视频媒体处理与标注类型
 

@@ -4,50 +4,61 @@ description: 超级管理员通过插件市场多节点部署器或 yoao plugins
 audience: [super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-21
+last_reviewed: 2026-12-22
 ---
 
 <span id="可安装推理插件" aria-hidden="true"></span>
 
 # 安装官方与自定义推理插件
 
-超级管理员可按目标环境选择四种受控接入方式：已有服务只填 `IP:端口` 地址直连、本机一键部署（Docker 容器或无 Docker 的独立 `uv_venv` 环境）、免预装远端 Runner 的按需 SSH 安装，以及无 SSH / 离线主机的手动命令与完整离线包。平台 API 永不挂载 Docker Socket，也不会自动发现外部进程。
+超级管理员可按目标环境选择四种受控接入方式：已有服务只填 `IP:端口` 地址直连、本机一键部署（Docker 容器或无 Docker 的独立 `uv_venv` 环境）、免预装远端 Runner 的一次性配对远端节点安装，以及无 SSH / 离线主机的手动命令与完整离线包。平台 API 永不挂载 Docker Socket，也不会自动发现或接管外部进程。
 
-## 1. 地址直连已有推理服务
+## 1. 地址直连与统一编辑推理服务
 
-在插件市场点击「连接已有服务」或在项目内发起连接，输入服务 `IP:端口` 即可自动探测 `/health` 与 `/setup` 能力：
+新建连接与既有实例编辑统一归口至插件市场右侧抽屉的「配置」标签及统一连接/编辑弹窗。在插件市场点击「连接已有服务」或从项目设置、工作台缺省态带入来源项目进入，输入服务 `IP:端口` 后服务端自动探测 `/health` 与 `/setup` 能力：
 
-- **保留平台会话**：服务要求 Bearer 令牌或令牌输错时，返回可识别的服务认证错误并**保留当前平台登录会话**，不会触发平台退出或静默降级为匿名请求。
-- **断点续办与直达试跑**：网络中断重试先核对目标身份不重复注册；已登记但未绑定项目服务池时可直接续办启用，试跑直接进入 `/projects/:id/preannotate`（单张试跑无业务写入）。
-- **无侵入解除连接**：解除连接仅停止平台派发并移除登记，不读取宿主日志、不停止外部服务进程。
+- **先确认服务由谁启动**：如果是平台安装的实例，直接在原实例中启用项目，不要再填一次地址。独立运行的服务从自己的安装包读取插件标识和版本，不需要填写平台注册 ID。连接失败后可以修正配置并重试。
+- **按结构化认证结果展开凭据框与会话保护**：仅当服务端探测结果表明对端要求认证或平台处于 `strict` 安全档位时展开 Bearer Token 输入框（不只依据 `/health` 的 `401`）；令牌错误时在当前表单原地纠正并重新探测，**保留当前平台登录会话**，不会触发平台退出或静默降级为匿名请求。
+- **直连凭据原地更新与暂停后调参**：已连接的外部直连服务在「编辑实例」弹窗中支持直接验证并更新访问凭据（`PUT /api/v1/admin/ml-integrations/plugins/installations/{installation_id}/credentials`），提交前实时探活，探测失败不覆盖已保存凭据。在弹窗中点击「暂停接流」后，可直接修改最大并发（`max_concurrency`）、GPU 显存预算（`vram_budget_mb`）与驱逐优先级（`eviction_priority`）并保存，保存后手动恢复接流。
+- **连接后按版本启用项目与局部重试**：在 `YOAO_EDITION=team`（默认）模式下，弹窗通过 `GET /api/v1/plugins/manageable-projects` 列出当前账号有管理权的兼容项目（从项目或工作台进入时预选来源项目），仅对勾选项目启用且不批量授权全部项目；若服务已保存但部分项目启用失败，点击「仅重试项目启用」即可补齐，无需重复注册，试跑直达 `/projects/:id/preannotate`（单张试跑无业务写入）。在 `YOAO_EDITION=personal` 模式下，兼容且活跃的服务按需自动对新旧项目可用，无需逐个绑定（单项目显式停用仍优先生效）。
+- **单次确认异步断开**：对外部直连服务点击「断开」只需确认一次（`POST /api/v1/admin/ml-integrations/plugins/installations/{installation_id}/remove` 返回 `202`），平台立即停止新派发并在后台等待在途任务排空后清理登记，绝不读取宿主日志或停止外部服务进程。
+- **服务重启后**：如果提示进程已变化，请先确认该地址仍指向原插件，再停用并重新启用连接。若换了插件或版本，断开原连接后再接入。健康检查过期时先刷新服务状态，无需重新下载权重。
 
 ## 2. 通过本机与多节点部署器安装（Docker 与 `uv_venv`）
 
-初始化器（`scripts/ops/yoao_host.py`、`infra/systemd/yoao-plugin-deployer.service.in` 与 `infra/compose/docker-compose.plugin-deployer.yml`）自动配置非 root `plugin-deployer` Runner 与独立令牌文件 `PLUGIN_DEPLOYER_RUNNER_TOKEN_FILE`（仅 API 与目标 Runner 可读，普通 Celery Worker 隔离）。在插件详情页选择安装位置后，设备和端口默认自动分配：
+平台自动为非 root 部署器分配凭据，用户无需创建令牌或配置私网名单。打开插件抽屉「配置」标签发起安装时，平台调用 `POST /api/v1/admin/plugin-deployments/resolve-target` 自动解析部署目标：
 
+- **单目标自动选中与端口推荐**：当只有一个在线部署节点时自动选中该节点（`single_target_auto=true`）、匹配目标设备与不可变制品并推荐空闲端口（`suggested_host_port`），仅在存在多个可用节点时要求手工选择目标。
 - **容器模式（`container`）**：Runner 将标签解析为固定 `@sha256` 摘要，核验启动回执、实际设备、权重与模型能力后开放试跑；失败自动清理未激活容器并释放端口。支持 `resolve-image`、`nodes/{deployment}/{check,onboard}` 与受控 `build_plugin_image`。
-- **无 Docker 的独立 `uv_venv` 模式**：从官方目录自动取包，或选择目标机受控目录下的官方插件包。部署器创建独立虚拟环境，记录进程身份和启动代次，依赖锁不变时复用环境。旧代回执不能停止新实例。
+- **无 Docker 的独立 `uv_venv` 模式**：从官方目录自动取包，或选择目标机受控目录下的官方插件包。部署器用预检通过的 Python 创建独立虚拟环境。安装目录和校验后的归档遵循同一规则，不用调整 `PATH`。依赖锁、解释器和环境一致时复用，重启时更新进程身份和启动代次。旧代回执不能停止新实例。
+- **安装后项目启用清单与失败局部重试**：`team` 模式下可在安装前或安装完成后勾选有管理权的兼容项目（来源项目默认预选），实例就绪后自动完成项目启用并展示真实可用状态；若实例已安装成功但部分项目启用失败，平台保留已安装实例并仅对失败项目提供重试，不重装容器或环境、不显示虚假成功。`personal` 模式下安装就绪后兼容项目按需自动可用，不批量写绑定表。
 - **端口回收与单实例池启用**：部署弹窗避开已占用端口，分开显示 GPU 资格校验和实例启动。部署失败后，只有确认实例已清理，才会释放对应预留。启动或清理结果未知时，请保留部署器状态目录，按原作业核查。激活后自动启用对应单实例服务池，退役时自动移除成员并清理空池。
 - **目标机制品解析与权重缓存**：按目标机的 `os`、`arch`、`device` 与 `python_version` 解析官方目录矩阵（不支持则明确列出已发布目标）；`PluginArtifactCache` 在下载前执行磁盘预检与 SHA-256 校验，支持断点续传、跨兼容版本共享权重、独立于缓存命中的许可/授权范围校验以及按引用计数清理（卸载时绝不误删仍在用权重）。
+- **就绪检查折叠与权重审批优先**：实例详情中的推理就绪检查默认折叠全部通过项（「查看 N 项通过检查」/「N 项检查全部通过」），仅展开阻塞与警告项，并优先展示「审批权重资产」等直接修复按钮。
 
-## 3. 按需 SSH 远端安装与离线交付包
+## 3. 远端节点一次性配对安装与离线交付包 {#remote-node-pairing}
 
-- **免预装 Runner 的按需 SSH 安装**：核对主机指纹（`POST /api/v1/admin/plugin-deployments/ssh/fingerprint`）、目标架构、磁盘、端口、驱动与已有制品。容器镜像已存在则复用，否则优先远端直拉，最后才经 SSH 流式执行 `docker save | docker load`（缓存命中或远端直拉时经 SSH 传输的镜像正文为 0 字节）；同时支持远端 `uv_venv` 校验安装。临时密码或私钥仅在内存单次限时使用、不落盘、不入队列/日志，安装完成后立即断开 SSH；后续查看日志、重启、更新与卸载按安装身份核验后重新授权。
-- **远端推理受限 SSH 数据通道**：分开核验「平台 → 模型」与「模型 → 输入」双向可达性。若目标主机仅可出站 SSH 而无法直连对象存储回程，平台按需建立仅暴露指定授权输入的受限转发通道（绑定项目、作业、对象版本、内容摘要与有效期），不转发完整 API、对象存储或宿主目录，且绝不向远端传递 `127.0.0.1` 或本地路径。
+- **远端节点只配对一次（`/api/v1/admin/remote-nodes/*`）**：无常驻 Runner 的远端主机不再要求每次安装、更新、查看日志或拉通隧道都重新输入 SSH 密码或私钥。首次接入时先探测并确认主机指纹（`POST /api/v1/admin/remote-nodes/fingerprint`），再通过一次性密码、私钥或手动命令完成配对（`POST /api/v1/admin/remote-nodes/pair`，手动命令在远端执行后点击确认调用 `POST .../confirm-pair`）。平台自动为该节点生成独立 Ed25519 密钥对，在远端 `~/.ssh/authorized_keys` 写入受限公钥（`restrict,port-forwarding,permitlisten="127.0.0.1:*"`）并验证登录，私钥由 `YOAO_MASTER_KEY` 派生的 `node_ssh_key_wrap` 子密钥加密保存。
+- **自动复用、指纹漂移熔断与即时解绑**：
+  - 节点配对后，容器/`uv_venv` 部署（容器镜像已存在则复用，否则优先远端直拉，最后才经 SSH 流式执行 `docker save | docker load`，缓存命中或远端直拉时经 SSH 传输的镜像正文为 0 字节）、日志查看、重启、权重准备、更新与卸载均自动复用已配对节点，无需重复提交临时凭据。
+  - 若远端主机指纹发生变化，平台立即将该节点标记为 `fingerprint_mismatch` 并阻断所有后续操作，直至超管核实主机后重新配对（`POST /api/v1/admin/remote-nodes/{node_id}/re-pair`）确认新指纹。
+  - 执行「解除配对」（`POST /api/v1/admin/remote-nodes/{node_id}/unpair`）后，平台立即作废本地加密私钥、断开该节点关联的推理/训练隧道与输入授权，并尝试登录远端删除 `authorized_keys` 中对应条目并核验结果：远端在线且验证移除后标记为 `unpaired`，远端离线或无法清理时明确标记为 `cleanup_pending` 并提供手工清理命令（清理完成后可点击标记已清理）。
+- **按实际运行位置自动选择数据路由**：平台根据模型实际运行位置自动分流输入，不再提供手工存储地址或固定端口/TTL 的数据通道表单：
+  - **同机部署（`colocated`）**：直接使用本地路径。
+  - **远端直连预签名（`direct_url`）**：在远端模型实际运行的宿主机或容器命名空间内探测对象存储预签名 URL；直连可达时直接走 `direct_url`，绝不打开反向隧道。
+  - **自动受限反向隧道回退（`ssh_data_channel`）**：仅当已配对远端节点直连预签名不可达时，平台才自动借由已配对节点打开随机临时端口（`0`）的受限 SSH 反向隧道，并签发绑定项目、作业、对象版本、内容摘要与短有效期的单对象只读授权（不转发完整 API、对象存储、数据库或宿主目录，绝不向远端传递 `127.0.0.1`、容器域名或本地路径）。未配对 SSH 的外部直连服务不会被自动接管。
 - **手动命令与 Runner 离线包（`/api/v1/admin/plugin-bundles/*`）**：无 SSH 访问时可复制与离线包共用同一解析结果的在线启动命令，或由有权访问制品的 Runner 按目标架构流式打包容器镜像归档 / `uv_venv` 锁定依赖包与可分发必要权重（附 `SHA256SUMS`、启动脚本与说明，不含平台凭据，启动禁止隐式拉取）。受限许可权重（如 AGPL 未获再分发许可）单独列出合法获取方式与目标机校验步骤，缺件绝不标为完整包。
 
-## 独立 uv 安装与远端数据通道 {#remote-inputs}
+## 独立 uv 安装与远端数据路由 {#remote-inputs}
 
 在「插件市场 → 插件 → 部署与启动」中选择「宿主机容器部署」，将运行方式设为「独立 uv 环境」。uv 隔离依赖，不隔离不可信代码。
 
-- **官方自动取包**：选择部署节点和运行设备。SSH 安装还要核对指纹、填写一次性凭据，再点「预检远端并匹配插件包」。匹配成功后直接安装，不用填写目录或摘要。切换目标、设备或重试后，以新匹配结果为准。若目录没有对应系统、架构、设备和 Python 版本的可下载包，请核对提示或等待发布方补齐。
-- **目标机受控目录**：填写目标机已有的官方插件包绝对路径。目录必须位于该部署节点允许的根目录内。SSH 安装读取远端目录，不读取浏览器所在机器或中转机的同名路径。
+- **官方自动取包**：选择部署节点（本机 Runner 或已配对远端节点）和运行设备，远端节点直接复用已配对密钥预检目标架构并匹配插件包，无需重复填写密码、私钥、目录或摘要。切换目标、设备或重试后，以新匹配结果为准。若目录没有对应系统、架构、设备和 Python 版本的可下载包，请核对提示或等待发布方补齐。
+- **目标机受控目录**：填写目标机已有的官方插件包绝对路径。目录必须位于该部署节点允许的根目录内。远端安装读取目标机目录，不读取浏览器所在机器或中转机的同名路径。
 
-安装使用的 SSH 连接会关闭。若远端模型能直连对象存储，在「插件市场 → 插件 → 远端推理数据通道」中选择对应实例，保存目标可达的存储地址。「分开探测路径」分别显示推理服务和输入回程。直连探测从平台检查存储入口，不能代替目标机读图。请用实际图片试跑。
+安装完成后，平台在推理模型或训练执行器实际运行位置自动探测对象存储预签名 URL：直连可达时直接走 `direct_url` 且不建隧道；仅在直连失败且目标属于已配对远端节点时，才自动建立随机临时端口（`0`）的受限 SSH 反向隧道并完成消费端探测验证。在「插件市场 → 插件 → 远端推理数据通道」可执行「分开探测路径」核对推理服务与输入回程状态；若受限隧道因 Runner 退出或主机指纹漂移中断，先恢复部署器或重新确认节点指纹后再次探测即可自动恢复，无须手工填写端口、TTL 或临时 SSH 凭据。
 
-若远端不能直连存储，在「配置回程或授权通道」中选择空闲端口、授权期限和认证方式，提交临时密码或私钥。等到「受限通道已连接」再试跑。只有通过 SSH 部署、仍有受管目标的实例才能授权。断开或到期后须重新授权，或显式保存直连地址。
-
-训练节点在训练器的「部署与启动」中选择「配置训练数据通道」。选择能访问该节点的在线 Runner，授权后确认控制与数据均已核验。换端口时先断开再授权，无须手动编辑槽位文件或重启训练进程。断线恢复必须在租约到期前完成。若提示无可用节点，请检查[部署器和转发权限](/ops/deploy/ml-backend-maintenance#restricted-channel)。
+训练节点在训练器的「部署与启动」中选择已配对远端节点即可复用节点密钥配置槽位与自动通道；断线恢复须在租约到期前完成。若提示无可用部署节点，请检查[部署器和转发权限](/ops/deploy/ml-backend-maintenance#restricted-channel)。
 
 ## 按需下载模型权重 {#model-weights}
 
@@ -55,7 +66,7 @@ last_reviewed: 2026-12-21
 
 1. 在插件市场打开已启动的目标实例详情，核对部署节点，再选择需要的模型和规格。请保留仍需使用的组合，本次提交会替换该实例的授权。
 2. 核对文件、预计下载量和许可。多个组合共用的文件只计一次。RapidOCR 的每组规格需要检测、方向分类和识别三个文件。使用时请遵守 Apache-2.0 并保留 PaddleOCR 归属声明。使用 YOLO 前须核实 AGPL-3.0 或适用的商业授权。不能确认使用权时不要提交。
-3. 确认许可后提交。SSH 实例需要重新提供一次性凭据。部署节点会校验文件大小和摘要，先复用缓存，再从 ModelScope 或 GitHub 下载缺少的文件。预计下载量按当前实例的文件清单计算，其他实例留下的缓存可能让实际下载量更小。
+3. 确认许可后提交。已配对远端节点实例会自动复用节点专属密钥，无需重新填写 SSH 密码或私钥（若节点已解绑或发生 `fingerprint_mismatch`，须先重新配对）。部署节点会校验文件大小和摘要，先复用缓存，再从 ModelScope 或 GitHub 下载缺少的文件。预计下载量按当前实例的文件清单计算，其他实例留下的缓存可能让实际下载量更小。
 4. 等待实例详情显示已授权的组合数、实际下载和缓存复用的文件数，再试跑所选规格。
 
 下载失败不会扩大授权。解决网络或磁盘问题后重新提交，已校验的文件可以复用。若提示实例或授权已变化，请刷新并重新选择。取消全部勾选并撤销授权会阻止平台继续使用这些组合，不会删除缓存。读取授权不等于离线再分发许可。
@@ -68,7 +79,7 @@ last_reviewed: 2026-12-21
 
 推理插件的手动检查、定时巡检与空闲自动更新统一走 `/api/v1/admin/plugin-deployments/updates/*` 与 Runner `update_inference_plugin` 同一作业锁与修订链路，详情页分开展示上游可用版本、已安装版本、实际运行版本与上次成功检查时间：
 
-- **更新策略**：默认 `notify_only`；`auto_compatible_idle` 仅在实例空闲且兼容时自动更新；`follow_dev` 不等于自动执行；`pinned` 不跟随；`external_manual` 仅提示。权限扩大、主版本不兼容、严格档审批与 SSH 重新授权均不能被定时入口绕过。
+- **更新策略**：默认 `notify_only`；`auto_compatible_idle` 仅在实例空闲且兼容时自动更新；`follow_dev` 不等于自动执行；`pinned` 不跟随；`external_manual` 仅提示。权限扩大、主版本不兼容、严格档审批以及已解绑或指纹漂移节点（`fingerprint_mismatch`）均不能被定时入口绕过。
 - **按需权重**：更新前至少授权一个模型规格。本机和 SSH 仅在权重清单相同时沿用原实例仍有效的授权。部署节点重新核验所选文件，再用已授权的规格试跑。若清单变化，请另行安装候选版本并确认授权。
 - **切流与回滚安全**：先固定原配置与候选制品，同摘要自动跳过不重复传输。双实例模式以独立端口启动候选，单卡模式先提示中断并按 `disable → quiesce → 核实退出` 替换。候选必须通过独立探活与固定样本真实推理才执行单次路由与项目绑定切换（旧任务不换版）。若样本推理失败，自动恢复旧制品并复测；若回滚复测仍失败，平台停流并置告警状态 `rollback_failed_halted` 等待人工核查。
 
@@ -96,35 +107,42 @@ export YOAO_API_KEY="<超级管理员 API 密钥>"
   "name": "LibreYOLO detection",
   "url": "http://172.17.0.1:18000",
   "manifest": {
+    "manifest_schema": "yoao-extension-manifest/v1",
+    "extension_point": "inference",
     "plugin_id": "libreyolo",
     "version": "0.1.0",
     "publisher": "实际发布者",
     "license": "实际制品许可证",
+    "protocol_version": "yoao-inference/v2",
     "artifact": "registry.example/libreyolo@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-    "sdk_compatibility": "0.1.0",
     "entrypoint": ["my-libreyolo-plugin", "serve", "--host", "0.0.0.0", "--port", "8000"],
     "capabilities": ["inference", "detection", "managed_models"],
-    "models": [
-      {
-        "id": "detect",
-        "task": "detect",
-        "is_interactive": false,
-        "supported_prompts": ["none"],
-        "supported_inputs": ["full_image", "crop"],
-        "supported_geometric_outputs": ["bbox"]
-      }
-    ],
-    "pools": { "models": { "cap": 1 } },
-    "resource": { "device": "cuda", "memory_mb": 16384, "gpu_memory_mb": 8192 },
-    "asset_manifest_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    "managed_model_compatibility": [
-      {
-        "framework": "libreyolo",
-        "format": "libreyolo-native-state-dict-1.0",
-        "runtime_device": "cuda"
-      }
-    ],
-    "allowed_asset_sources": ["https://assets.example"]
+    "resource": { "memory_mb": 16384 },
+    "extension": {
+      "execution_mode": "container",
+      "sdk_compatibility": "0.1.0",
+      "models": [
+        {
+          "id": "detect",
+          "task": "detect",
+          "is_interactive": false,
+          "supported_prompts": ["none"],
+          "supported_inputs": ["full_image", "crop"],
+          "supported_geometric_outputs": ["bbox"]
+        }
+      ],
+      "pools": { "models": { "cap": 1 } },
+      "compute": { "device": "cuda", "gpu_memory_mb": 8192 },
+      "asset_manifest_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "managed_model_compatibility": [
+        {
+          "framework": "libreyolo",
+          "format": "libreyolo-native-state-dict-1.0",
+          "runtime_device": "cuda"
+        }
+      ],
+      "allowed_asset_sources": ["https://assets.example"]
+    }
   },
   "gpu_resource_id": "gpu-worker-1",
   "physical_gpu_uuid": "GPU-12345678-1234-1234-1234-123456789abc",
@@ -166,7 +184,8 @@ yoao plugins status --state-dir ./plugin-state --json
 
 - **RapidOCR CPU 说明**：使用 `Dockerfile.cpu` 镜像，保持默认 `RAPIDOCR_POOL_CAP=3`，将 `container_port` 设为 `8005`，准备权重后直接执行 `yoao plugins install --state-dir ./rapidocr-state --yes --json`（不传 `--qualification`）。
 - **重试与故障恢复**：若请求超时或中断，先用原状态目录执行 `yoao plugins status --state-dir ./plugin-state --json`，切勿另造状态目录或直接手删容器。
-- **安装 API 与幂等性**：底层集合为 `/api/v1/admin/ml-integrations/plugins/installations`，生命周期变更需携带 `expected_revision`（安装 UUID 兼作重试幂等键）。
+- `extension.compute` 在 CPU 模式下固定 `"device": "cpu"` 且 `"gpu_memory_mb": 0`；CUDA 模式下显式绑定物理卡 UUID、显存预算与验签公钥。
+- **安装 API、凭据更新与异步移除**：底层集合为 `/api/v1/admin/ml-integrations/plugins/installations`，生命周期变更需携带 `expected_revision`（安装 UUID 兼作重试幂等键）；外部直连实例可通过 `PUT .../installations/{installation_id}/credentials` 经实时探活原地更新访问令牌；停用或暂停态下可通过 `PUT .../installations/{installation_id}/scheduling` 更新调度配额配置；统一异步移除入口为 `POST .../installations/{installation_id}/remove`（返回 `202`）、`GET .../remove-jobs` 与 `POST .../remove-jobs/{job_id}/recheck`。
 
 ## 预训练资产测量与批准
 
@@ -184,11 +203,15 @@ yoao plugins approve-assets --state-dir ./plugin-state --descriptor selections.j
 
 若历史 manifest 缺少 `models` 与 `pools` 声明，必须先完成[历史清单与本地收据迁移](./legacy-migration)。
 
-## 停用、重启、升级与卸载 {#instance-recovery}
+## 停用、重启、升级与异步移除 {#instance-recovery}
 
+- **单次确认异步移除（`uninstall` / `disconnect`）**：在插件市场抽屉「配置」标签中，受管 `container` / `uv_venv` 实例提供「卸载」，外部直连服务提供「断开」，自定义目录项提供「删除」（仅移除目录条目，绝不卸载或停止已在运行的实例）。点击「卸载」或「断开」经一次确认后提交 `POST /api/v1/admin/ml-integrations/plugins/installations/{installation_id}/remove`（返回 `202`），平台立即停止新请求派发并创建可追踪移除作业（重复提交幂等复用原活动作业，不发起第二次卸载）：
+  - 后台等待在途执行排空，核对启动身份、训练发布/冻结任务依赖与资源释放后再完成清理；刷新页面仍持续展示「正在移除」与当前阶段（`queued` / `draining` / `removing`）。
+  - 外部直连服务的「断开」只停止平台派发并解除登记，不会终止外部进程。
+  - 若排空超时或远端清理结果无法确认，作业转入 `uncertain` 状态而非视作完成，界面提供「继续核对」按钮（调用 `POST /api/v1/admin/ml-integrations/plugins/remove-jobs/{job_id}/recheck`）核查最终结果并推进清理。
 - 停用阻塞新请求，但 `disabled` 不等于 `safe_to_stop`。存在追踪作用域或未决显存租约时，须先安全排空并等待租约硬期限过期，否则 `disable` 会保留原状态并返回冲突。
 - 若本机 CPU 模式的独立 uv 进程异常退出，请保留部署器状态目录，在原节点选择重启、停止或卸载。部署器须确认系统没有重启、原进程和进程组都已消失且端口空闲。平台核对当前作业、启动身份和修订后才允许继续。端点超时本身不能证明进程已退出。此路径不适用于 GPU 或 SSH 实例。
-- SSH 启动后失联，先刷新插件市场，核对实例、修订和主机指纹。「查看日志」和「更新预授权核验」只读，不会恢复流量或解除核查。要接收请求，选择「恢复并启用远程实例」并重新授权。部署器核对原作业与远端进程，不会另起一个实例。只需清理时，选择停止或卸载。
+- 远端 SSH 实例启动后失联，先刷新插件市场，核对实例、修订、节点配对状态和主机指纹。「查看日志」只读，不会恢复流量或解除核查。要接收请求，选择「恢复并启用远程实例」（自动复用已配对节点密钥；若主机指纹漂移或已解绑，须先重新配对）。部署器核对原作业与远端进程，不会另起一个实例。只需清理时，选择停止或卸载。
 - 若启动身份不匹配，请保留状态目录并核查目标机。CUDA 设备、驱动或镜像变更后，须重新通过资格核验。若本机容器重启回包丢失，在原节点重启部署器，或使用原状态目录重试 `restart`。
 - **本机 GPU 容器跨宿主机重启无人值守恢复与三态治理**：通过独立节点配对（`/api/v1/admin/plugin-deployments/nodes/pair`）托管的本机容器插件会记录持久化期望状态（`desired_state`: `running` / `stopped`、`intent_revision`）与宿主机内核启动标识（`host_boot_id`）。宿主机整机重启后，部署节点自动识别已退出的 `desired_state = "running"` 实例，越过旧 GPU 令牌有效期围栏（`token_expiry_high_water`）提交 `host_reboot` 离线终止证明，原位重建候选容器并按恢复前快照精确还原服务池开关与成员接流状态；宿主机 NVIDIA 驱动版本变化时对同镜像自动重跑 `qualify`。管理员手动停止的实例保持 `desired_state = "stopped"`，重启后不会被自动拉起。单实例退避（5 秒起步、上限 5 分钟、15 分钟最多 5 次）或人工核查阻塞仅锁定该实例及其 GPU/端口，不阻塞同节点其他 GPU 实例及只读日志查看。
 - **存量缺少历史 `host_boot_id` 实例的一次性接管**：升级前已存在的离线容器因缺少历史 `host_boot_id`，默认阻塞无人值守自动恢复。在插件市场实例详情页点击「只读预检存量接管」（`GET /api/v1/admin/plugin-deployments/installations/{id}/legacy-takeover-preflight`）确认原容器非运行、启动与退出时间早于当前内核启动时刻、原容器 cgroup 零存活进程且目标端口空闲后，由超级管理员发起一次性受审计接管（`POST /api/v1/admin/plugin-deployments/installations/{id}/legacy-host-reboot-takeover`）并在新代次写入正式 `host_boot_id` 基线。
@@ -226,9 +249,9 @@ yoao plugins upgrade --from-state ./plugin-state --state-dir ./new-state \
 
 如果更新在切换项目绑定时失去连接，请保留两个实例和原部署节点的状态目录。不要手动删除容器、停止进程或重新提交更新。平台未确认切流结果时，节点会阻止再次更新或卸载，手动确认也不能解除这项限制。
 
-恢复平台连接后，在原节点重启部署器。部署器按原作业核对两个安装 ID 和项目绑定，不会重复切流。若切流已提交，新请求发往新实例，已开始的请求仍由旧实例处理。等旧请求结束后再退役旧实例。SSH 节点需要重新授权才能操作远端实例。只有平台确认切流已终止且候选没有项目引用，才可清理候选。
+恢复平台连接后，在原节点重启部署器。部署器按原作业核对两个安装 ID 和项目绑定，不会重复切流。若切流已提交，新请求发往新实例，已开始的请求仍由旧实例处理。等旧请求结束后再退役旧实例。远端节点处于已配对且指纹一致状态时可直接复用配对密钥执行核查与清理（指纹漂移或解绑后须先重新配对）。只有平台确认切流已终止且候选没有项目引用，才可清理候选。
 
-SSH 切流已提交且管理员完成核查后，更新详情显示切流已完成。原作业仍保留中断或失败记录。旧实例是否退役，请核对重新授权后的卸载作业。
+远端切流已提交且管理员完成核查后，更新详情显示切流已完成。原作业仍保留中断或失败记录。旧实例是否退役，请核对核查后的卸载作业。
 
 ## 相关页面
 

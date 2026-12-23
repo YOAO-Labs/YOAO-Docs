@@ -12,7 +12,7 @@ last_reviewed: 2026-11-27
 
 ## 直连档：注册 HTTP 服务并预测 {#direct-registration}
 
-1. **绑定可达接口**：`yoao-plugin dev` 固定监听 `127.0.0.1`（全局注册表拒绝环回地址）。直连部署改用 `serve` 绑定平台 API、Inference owner 与执行 worker 可达的私网地址或内部容器 DNS（跨不可信网络用 HTTPS）。
+1. **绑定可达接口**：`yoao-plugin dev` 仅监听 `127.0.0.1`。跨主机或容器时，用 `serve` 绑定平台 API、推理服务和执行进程都能访问的私网地址。
 2. **放行平台图片主机**：项目任务传短期签名 URL，`DetectionConfig.allowed_image_hosts` 默认为空。向管理员获取签名使用的对象存储主机名（仅主机，无协议 / 端口 / 路径），显式加入白名单，切勿改写签名 URL 或给模型 S3 密钥：
 
    ```bash
@@ -22,8 +22,7 @@ last_reviewed: 2026-11-27
      --host "$PRIVATE_BIND_IP" --port 8000 --image-host "$STORAGE_HOSTNAME"
    ```
 
-3. **超管注册并启用全局池**：在「模型市场 → 注册管理 → 实例」填入可达 URL 与**手动 Token**（服务端 token 文件值，非平台 API Key），保存后执行健康检查确认 `/setup` 模型目录正常，再于「服务池」确认启用（池未启用时项目绑定返回 `409 ml_backend_pool_not_enabled`）。
-   - 若服务池使用 `enforce` 路由：服务须采用同代 `yoao-protocol-v2` wheel，启动时注入 `AAP_ROUTE_REGISTRY_ID` 与 `ROUTE_CONTROL_TOKEN_FILE`，并由运维完成[路由连续性绑定](/api/guides/inference-runtime#route-continuity)。
+3. **连接服务**：在「插件市场 → 连接已有服务」输入地址。对端要求认证或平台采用严格策略时，填写服务自己的访问令牌，不要填平台 API Key。独立服务通过 SDK 报告插件身份和启动标识，不要注入 `ROUTE_REGISTRY_ID`。已由平台管理的实例请从原安装启用项目。
 4. **项目负责人启用并验证**：在「项目设置 → 模型服务」启用该服务池，调用 `POST /api/v1/projects/{project_id}/ml-backends/{backend_id}/predict-test?task_id={task_id}`（传**实例 ID** 非池 ID）核对返回框，再执行[项目预标注](/user-guide/projects/ai-preannotate)。
 
 > **直连边界**：手动 Token 不授予平台启停外部进程权力，也不产生镜像来源、GPU 驻留或签名准入证明。详见[模型服务接入、路由与认证](/dev/concepts/ml-backend-routing-and-auth)。
@@ -36,7 +35,7 @@ last_reviewed: 2026-11-27
 
 ## Step 1：跑通 echo 示例
 
-> 以下 echo 与 OCR 片段仅作协议教学，权威字段定义见 [Inference Protocol v2](./inference-v2)。前提：Python `>=3.10` 且本地平台已跑通（见[本地开发](/dev/tutorials/local-dev)）。
+> 以下 echo 与 OCR 片段只演示请求与结果格式，不能作为可直连的服务。实际接入请使用[推理插件 SDK](../sdk/inference-quickstart)提供的身份、健康检查和认证能力。权威字段定义见 [Inference Protocol v2](./inference-v2)。前提：Python `>=3.10` 且本地平台已跑通（见[本地开发](/dev/tutorials/local-dev)）。
 
 echo 示例位于 `examples/ml-backend/echo-ml-backend/`（仅依赖 `fastapi` + `pydantic`），对任意输入返回固定 demo bbox：
 
@@ -152,7 +151,7 @@ async def predict(req: PredictRequest):
 
 | 端点            | 一句话职责                                               | 协议章节  |
 | --------------- | -------------------------------------------------------- | --------- |
-| `GET /health`   | 返回 200 = 在线（平台只看状态码）                        | §1        |
+| `GET /health`   | 返回运行状态、启动标识和健康挑战回显 | §1 |
 | `GET /setup`    | 自描述能力：协议版本、模型目录、支持的 prompt / 几何输出 | §4 / §4.1 |
 | `POST /predict` | 接 `tasks[]`，逐 task 回 `result[]` 标注数组             | §2 / §3   |
 
@@ -202,8 +201,7 @@ async def setup():
     return {
         "name": "my-ocr-backend",
         "version": "0.1.0",
-        "protocol_version": "2.1",
-        "compat_protocol_versions": ["2.0"],
+        "protocol_version": "2.2",
         "model_version": "paddleocr-2.x",
         "is_interactive": False,
         "models": [
@@ -262,15 +260,15 @@ async def predict(req: PredictRequest):
 
 ## Step 5：连接平台
 
-按[直连注册](#direct-registration)部署、注册、启用并触发推理。echo 示例不要求认证，**仅限隔离的协议教学环境**可选 None；固定 demo 框不能用于验证真实模型。项目绑定细节见[启用模型服务](/user-guide/projects/ml-backends)，超管操作见[模型服务注册](/user-guide/superadmin/ml-backend-registry)。
+请用已实现身份和健康检查的插件，按[直连注册](#direct-registration)部署、连接并在项目中验证真实预测。项目绑定细节见[启用模型服务](/user-guide/projects/ml-backends)，超管操作见[模型服务注册](/user-guide/superadmin/ml-backend-registry)。
 
 ## 接入 checklist {#integration-checklist}
 
-- [ ] `/health` 返回 200
-- [ ] `/setup` 声明 `protocol_version: "2.1"` 与 `compat_protocol_versions: ["2.0"]`
+- [ ] `/health` 返回 200，回显健康挑战并报告当前进程的 `residency.boot_id`
+- [ ] `/setup` 声明 `protocol_version: "2.2"`、`plugin_identity`、实际设备、并发池和模型能力
 - [ ] `/predict` 批量 schema 与[批量预测合同](./inference-v2#_2-1-批量预测-同步)对齐，至少回填 `task` + `result`
 - [ ] 如声明 `is_interactive=True`，`/predict` 也接受[交互请求](./inference-v2#_2-2-交互式预测)
-- [ ] `/predict.context.model_variants` 支持通用 axis dict；旧字段仅作为兼容期 normalize
+- [ ] `/predict.context.model_variants` 使用通用轴字典
 - [ ] `/setup.params` 给阈值/数量/简化容差等字段标 `x-platform-role`
 - [ ] 每条 result 的 `type` 与项目类型匹配（image-det 项目至少要有 `rectanglelabels`）
 - [ ] 非法 variant 返回 422；模型暂不可用返回 503 + `Retry-After`（见[错误响应](./inference-v2#_6-错误响应约定)）

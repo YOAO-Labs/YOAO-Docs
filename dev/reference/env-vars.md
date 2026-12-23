@@ -82,30 +82,23 @@ last_reviewed: 2026-12-22
 | `MINIO_TRAINING_BUCKET` | `training` | Immutable training datasets, model artifacts and SHA256 base-model assets; no automatic expiration. Bucket names are scoped to one endpoint/environment; node caches are prepared independently. |
 | `MINIO_INPUTS_BUCKET` | `accepted-inputs` | 已受理的不可变输入对象使用独立启用版本控制的桶，不配置自动过期。 |
 
-## 项目受控训练，默认关闭。API 与独立 executor 使用同一随机凭据（至少 32 字符）。
+## 项目受控训练默认关闭。API 分域签发训练与预览租约，监督器使用节点登记时发放的槽位凭据。
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `TRAINING_ENABLED` | `false` | default worker 同步以下开关、凭据、资源与目录；更改后需重新创建该服务。 |
-| `TRAINING_EXECUTOR_TOKEN` | `—` | — |
-| `TRAINING_LEASE_SIGNING_KEY` | `—` | 服务端独立租约校验密钥（与节点认证凭据分离；支持 version:key 逗号轮换，旧版本仅验证在途任务）。 |
-| `TRAINING_LEASE_SIGNING_KEY_FILE` | `—` | — |
-| `TRAINING_PREVIEW_LEASE_SIGNING_KEY` | `—` | — |
-| `TRAINING_PREVIEW_LEASE_SIGNING_KEY_FILE` | `—` | — |
+| `TRAINING_ENABLED` | `false` | — |
 | `TRAINING_NODE_ID` | `local` | — |
 | `TRAINING_GPU_UUID` | `—` | — |
 | `TRAINING_GPU_UUIDS` | `—` | — |
 | `TRAINING_CPU_SLOTS` | `0` | — |
 | `TRAINING_HEARTBEAT_TIMEOUT_SECONDS` | `60` | Trainer plugins are registered, qualified, and enabled through the platform admin API (yoao_learning_v1.trainer_plugins) rather than a static catalog JSON env var. |
 | `TRAINING_API_URL` | `http://127.0.0.1:8000/api/v1/internal/training` | 宿主训练由已打包的 python -m training_executor.worker 按槽直接运行（不再分发训练桥接容器与 TRAINING_IMAGE* 必填项）。 |
-| `TRAINING_EXECUTOR_TOKEN_FILE` | `—` | — |
 | `TRAINING_MODELS_PATH` | `./training/models` | Executor /models and YOLO Backend /model-assets share this read-only host directory only on the same host. On different hosts, prepare separate local directories from the same authoritative bucket. |
 | `TRAINING_ENABLE_EMBEDDED_PREVIEW` | `1` | 多槽同机部署时仅在明确指定的单个槽设为 1，其余槽设为 0，避免重复内嵌 CPU 预览线程。 |
 | `TRAINING_DEVICE_KIND` | `gpu` | — |
 | `TRAINING_CPU_SLOT` | `0` | — |
 | `TRAINING_CONTAINER_RUNTIME` | `docker` | — |
-| `TRAINING_LOCAL_PLUGINS_JSON` | `—` | — |
-| `TRAINING_LOCAL_PLUGINS_FILE` | `—` | — |
+| `TRAINING_LOCAL_PLUGIN_ROOTS` | `—` | 可选：训练执行器动态扫描本地训练器包的根目录列表（冒号分隔，留空自动扫描数据目录下的 trainer-plugins）。 |
 
 ## 超大图 Image Pyramid
 
@@ -208,18 +201,13 @@ last_reviewed: 2026-12-22
 |---|---|---|
 | `YOLO_DEVICE` | `cuda:0` | — |
 | `YOLO_MODEL_POOL_CAP` | `2` | — |
-| `YOLO_MANAGED_MODELS_TOKEN` | `—` | Optional manual override. Empty uses the system-managed per-service credential. Existing manual credentials are never overwritten; use the same Token in its registry. |
-| `ML_MANAGED_AUTH_DIR` | `./data/inference-auth` | Private credentials are created only for deployment-owned trust-map entries. |
-| `ML_MANAGED_BACKEND_URLS` | `—` | Credential trust map, not discovery. SAM requires an explicit mapping; unrelated defaults remain. |
-| `ML_MANAGED_BACKEND_URLS` | `{"gsam2":"http://172.17.0.1:8001","sam3":"http://172.17.0.1:8002","yolo":"http://172.17.0.1:8003","onnxtools":"http://172.17.0.1:8004","rapidocr":"http://172.17.0.1:8005"}` | — |
 | `ML_BACKEND_OPERATIONS_DIR` | `./data/backend-manager` | Restricted local operation queue; the separate host runner owns Docker access. |
 | `YOAO_RUNTIME_CONFIG` | `—` | Shared host runtime startup config JSON consumed by yoao-host.py, yoao-init.py, runtime_manifest, and local plugin-deployer-runner.py. |
+| `YOAO_MASTER_KEY` | `—` | Root master key (only mounted to trusted api service; never mounted to plugins, general workers, or remote nodes). Leave both unset on new installations. For an external key, set exactly one and retain it separately. |
+| `YOAO_MASTER_KEY_FILE` | `—` | — |
+| `YOAO_DATA_DIR` | `./data` | Persistent data root. Host: master.key; production and LAN Compose: plugin-keys/master.key (0600). Only the API gets the root. Launchers supply each consumer with its own read-only files. |
 | `PLUGIN_DEPLOY_OPERATIONS_DIR` | `./data/plugin-deployer` | Restricted plugin deployment queue shared by API and host-side plugin-deployer-runner.py. |
-| `PLUGIN_SCHEDULE_CAPABILITY_DIR` | `—` | Compose and yoao-host set these per process. The API owns both directories. Mount only the matching directory read-only in each consumer, neither in Beat. |
-| `PLUGIN_CHANNEL_CAPABILITY_DIR` | `—` | — |
 | `PLUGIN_CONTROL_API_URL` | `—` | Consumers only: internal API origin, without /api/v1. Leave empty on the API. |
-| `PLUGIN_DEPLOYER_RUNNER_TOKEN` | `—` | Scoped bearer token shared exclusively by API and the authorized local plugin deployer. |
-| `PLUGIN_DEPLOYER_RUNNER_TOKEN_FILE` | `—` | — |
 | `PLUGIN_DEPLOYER_DEPLOYMENT_NAME` | `local` | — |
 | `PLUGIN_DEPLOYER_DOCKER_NETWORK` | `yoao-plugins` | — |
 | `PLUGIN_DEPLOYER_ALLOWED_IMAGE_HOSTS` | `ghcr.io,docker.io` | — |
@@ -625,26 +613,13 @@ last_reviewed: 2026-12-22
 | `NOTIFICATION_PUBLICATION_TOKEN` | `—` | — |
 | `NOTIFICATION_PUBLICATION_TOKEN_FILE` | `—` | — |
 | `NOTIFICATION_PUBLISH_API_TOKEN_FILE` | `—` | overlay 宿主 secret：同一个即时发布 bearer，挂载到 publisher 和所需调用进程。 |
-| `NOTIFICATION_CHANNEL_ENCRYPTION_KEY` | `—` | 外部通知通道插件：Bearer 令牌 Fernet 加密密钥（与 SECRET_KEY 独立；值／文件二选一；支持逗号分隔多密钥轮换）。 |
-| `NOTIFICATION_CHANNEL_ENCRYPTION_KEY_FILE` | `—` | — |
-| `NOTIFICATION_CHANNEL_HOST_ALLOWLIST` | `—` | 外部通知通道 SSRF 允许列表：私网主机的域名/IP/CIDR（留空仅允许公网 HTTPS）。 |
-| `NOTIFICATION_CHANNEL_ALLOW_INSECURE_HTTP_HOSTS` | `—` | 外部通知通道允许明文 http:// 的私网主机列表（仅限私网/容器网，留空强制 HTTPS）。 |
-| `PERSONAL_NOTIFICATION_EGRESS_HOST_ALLOWLIST` | `—` | 个人免部署自定义 Webhook / 自建 Bark 公网域名白名单（仅限公网 HTTPS，禁止私网与回环地址；留空拒绝自定义域名）。 |
 | `NOTIFICATION_CHANNEL_DELIVERY_DATABASE_URL` | `—` | 可选：专用外部通知投递受限数据库账号（yoao_notification_channel_delivery_client）DSN。 |
 | `NOTIFICATION_CHANNEL_DELIVERY_DATABASE_URL_FILE` | `—` | — |
 | `NOTIFICATION_CHANNEL_VERIFY_RATE_LIMIT_PER_MINUTE` | `5` | 每用户每通道 verify-address 限流上限（次/分钟，1..60）与 Beat 扫描间隔（秒，2..300）。 |
 | `NOTIFICATION_CHANNEL_SWEEP_INTERVAL_SECONDS` | `10` | — |
-| `FORMAT_ADAPTER_ENCRYPTION_KEY` | `—` | 外部格式适配器插件：Bearer 令牌 Fernet 加密密钥（与 SECRET_KEY 独立；值／文件二选一；支持逗号分隔多密钥轮换）。 |
-| `FORMAT_ADAPTER_ENCRYPTION_KEY_FILE` | `—` | — |
-| `INFERENCE_PLUGIN_ENCRYPTION_KEY` | `—` | 推理插件凭据静态加密密钥（与 SECRET_KEY 独立；值／文件二选一；支持逗号分隔多密钥轮换；仅注入推理消费者）。 |
-| `INFERENCE_PLUGIN_ENCRYPTION_KEY_FILE` | `—` | — |
-| `PLUGIN_SECURITY_PROFILE` | `strict` | 部署级插件安全档位（strict | lan）；未配置一律 strict，未知值拒绝启动。 仅当 PLUGIN_SECURITY_PROFILE=lan 且 PLUGIN_LAN_POLICY_ENABLED=true 时生效局域网推理放宽策略 （超管连接私网/本机 HTTP 推理服务免配白名单；格式适配器、通知、个人 Webhook 与目录源不随之放宽）。 存量升级即使已写 PLUGIN_SECURITY_PROFILE=lan，未显式开启 PLUGIN_LAN_POLICY_ENABLED=true 仍按严格模式执行。 |
-| `PLUGIN_LAN_POLICY_ENABLED` | `false` | — |
-| `FORMAT_ADAPTER_HOST_ALLOWLIST` | `—` | 外部格式适配器 SSRF 允许列表：私网主机的域名/IP/CIDR（留空仅允许公网 HTTPS）。 |
-| `FORMAT_ADAPTER_ALLOW_INSECURE_HTTP_HOSTS` | `—` | 外部格式适配器允许明文 http:// 的私网主机列表（仅限私网/容器网，留空强制 HTTPS）。 |
-| `INFERENCE_PLUGIN_PRIVATE_HOST_ALLOWLIST` | `—` | 直连推理插件 SSRF 私网允许列表：私网主机的域名/IP/CIDR（留空拒绝私网地址）。 |
-| `INFERENCE_PLUGIN_LOOPBACK_HOST_ALLOWLIST` | `—` | 直连推理插件本地回环允许列表（仅裸机 venv/conda 本地直连或本地验收时显式配置，如 127.0.0.1,::1,localhost）。 |
-| `PLUGIN_CATALOG_SOURCE_HOST_ALLOWLIST` | `—` | 第三方插件市场 URL 清单预检允许列表：放行内网 Git 仓库或清单源主机（留空仅允许公网 HTTPS）。 |
+| `YOAO_EDITION` | `team` | 运行版本模式（team | personal）；默认 team。team 下项目显式启用已就绪推理服务；personal 下兼容且活跃的服务按需自动对项目可用（显式停用仍生效）。 |
+| `PLUGIN_SECURITY_PROFILE` | `default` | 部署级插件安全档位（default | strict）；默认 default，仅需多租户或公网高隔离时显式设为 strict。 |
+| `TRUSTED_INTERNAL_NETWORKS` | `—` | 仅在 PLUGIN_SECURITY_PROFILE=strict 时生效：受信任内网 CIDR/主机列表（逗号分隔或 JSON 数组）。 |
 | `PLUGIN_OFFICIAL_CATALOG_REPO` | `YOAO-Labs/YOAO-Plugins` | 官方插件目录远端同步源（owner/repo 或 https://github.com/owner/repo）与默认引用（分支/标签/提交）。 |
 | `PLUGIN_OFFICIAL_CATALOG_REF` | `main` | — |
 | `PLUGIN_CATALOG_CACHE_DIR` | `—` | 官方插件目录本地原子缓存目录（留空默认 $XDG_CACHE_HOME/ai-annotation-platform/plugin-catalog，未设置则回退 ~/.cache/ai-annotation-platform/plugin-catalog；相对路径按仓库根目录解析）。 |
@@ -996,13 +971,12 @@ last_reviewed: 2026-12-22
 | `INFERENCE_RUNTIME_GPU_ENDPOINT_HEALTH_OBSERVATION_DATABASE_URL_FILE` | `—` | — |
 | `INFERENCE_RUNTIME_GPU_ENDPOINT_GPU_CONTROL_DATABASE_URL_FILE` | `—` | — |
 
-## Model process route controller; use the Registry's configured bearer.
+## Plugin process runtime credential file; single source for /setup, /predict, /control/*, and /v1/yoao-routing/*.
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `ROUTE_CONTROL_TOKEN` | `—` | 值／文件恰好选择一项。旧名 AAP_ROUTE_CONTROL_TOKEN(_FILE) 与 AAP_ROUTE_REGISTRY_ID 任一非空时后端拒绝启动， 错误只报告旧键名，不输出值；迁移时删除旧键而不是保留双写。 |
-| `ROUTE_CONTROL_TOKEN_FILE` | `—` | — |
-| `ROUTE_REGISTRY_ID` | `—` | 路由注册表实例身份；与已安装插件制品共用。旧名 AAP_ROUTE_REGISTRY_ID 非空时拒绝启动。 |
+| `YOAO_PLUGIN_TOKEN_FILE` | `—` | Unset on loopback allows tokenless local development; unset on non-loopback fails closed. |
+| `ROUTE_REGISTRY_ID` | `—` | Route registry instance identity shared with installed plugin artifacts. |
 
 ## Audit 默认由 maintenance worker + Beat 调度；以下为显式运维 CLI 和管理员只读选项
 

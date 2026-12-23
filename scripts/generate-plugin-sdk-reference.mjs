@@ -16,16 +16,15 @@ const EXTRA_NOTES = {
     "`DetectionProvider` / `create_detection_app` 作者接口与 `dev` / `check` / `build` 命令",
   mask: "`yoao_plugin_sdk.inference.mask_utils`（掩码转多边形、COCO RLE、交互提示适配）",
   qualification: "`yoao_plugin_sdk.inference.runtime.qualification_http`（环回准入验证辅助）",
-  notification: "`yoao_plugin_sdk.notification` 配合异步 HTTP 客户端测试与服务",
   trainer: "声明训练器扩展点依赖边界",
   format: "声明格式适配器扩展点依赖边界",
 };
 
 const JS_EXPORT_GROUPS = [
   {
-    category: "清单与推理常量",
+    category: "清单与协议常量",
     from: "./manifest.mjs",
-    desc: "校验 `yoao-extension-manifest/v1` 五类扩展点清单（含推理 `container`/`direct` 模式）",
+    desc: "校验 `yoao-extension-manifest/v1` 四类扩展点清单（含 `yoao-format-adapter/stdio-v1` 与推理 `container`/`uv_venv`/`direct` 模式）",
   },
   {
     category: "声明式主题",
@@ -87,11 +86,11 @@ function renderPythonSection() {
     "",
     `- **包名**：\`${pkgName}\`（当前版本 \`${version}\`，Python \`${requiresPython}\`，License：MIT）`,
     `- **基础依赖**：仅 ${baseDepList}，不锁定 PyTorch、TorchVision 或 OpenCV 版本`,
-    `- **CLI 入口**：\`${cliEntry}\`（基础命令：\`version\`、\`validate\`、\`init\`、\`trainer check\`；推理 extra 增加 \`dev\`、\`check\`、\`build\`）`,
+    `- **CLI 入口**：\`${cliEntry}\`（基础命令：\`version\`、\`validate\`、\`init\`、\`format check\`、\`trainer check\`；推理 extra 增加 \`dev\`、\`check\`、\`build\`）`,
     "",
     "| Extra | 运行时依赖 | 适用场景与主要命名空间 |",
     "| --- | --- | --- |",
-    `| 基础包（无 extra） | ${baseDepList} | \`yoao_plugin_sdk.{manifest,auth,cli,inference,trainer,notification,format_adapter}\` |`,
+    `| 基础包（无 extra） | ${baseDepList} | \`yoao_plugin_sdk.{manifest,auth,cli,inference,trainer,format_adapter}\` |`,
   ];
 
   for (const ex of extras) {

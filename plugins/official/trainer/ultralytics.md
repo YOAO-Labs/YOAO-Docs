@@ -3,7 +3,7 @@ title: Ultralytics 训练器插件
 audience: [project_admin, super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-22
 ---
 
 # Ultralytics 训练器插件
@@ -11,7 +11,7 @@ last_reviewed: 2026-11-27
 官方插件 `yoao.trainer.ultralytics`（`YOAO-Plugins/plugins/trainer/ultralytics/`，协议 `yoao-trainer/v1`）支持用冻结标注训练 YOLOv8 / YOLO11 / YOLO26（`n/s/m/l/x`）的图片目标检测与实例分割模型。
 
 - **隔离与运行时**：由 `training-supervisor` 按管理员批准的 `@sha256:...` 镜像摘要启动一次性断网非 root 容器（`ultralytics==8.4.183`、`torch==2.14.1+cu132`、`torchvision==0.29.1+cu132`），退出即回收显存；同一物理 GPU UUID 串行执行（多卡配 `TRAINING_GPU_UUIDS`）。
-- **准入**：须经 `/api/v1/admin/trainer-plugins` 或 `yoao plugins trainer` 完成注册、资格核验与启用，且节点只读目录备妥 SHA-256 匹配的基础权重。上游参考：[README](https://github.com/ultralytics/ultralytics/blob/v8.4.183/README.md) · [`default.yaml`](https://github.com/ultralytics/ultralytics/blob/v8.4.183/ultralytics/cfg/default.yaml)。
+- **准入**：在插件市场或 `POST /api/v1/admin/trainer-plugins/trials` 选择不可变镜像摘要（或在线节点发现的本地训练器包），由在线执行器自动完成 `describe`、`validate-config` 与只读固定样本 `train` 试训核验并启用（详见[训练器插件自动核验与启用](/plugins/manage/trainer-install)），且节点只读目录备妥 SHA-256 匹配的基础权重。上游参考：[README](https://github.com/ultralytics/ultralytics/blob/v8.4.183/README.md) · [`default.yaml`](https://github.com/ultralytics/ultralytics/blob/v8.4.183/ultralytics/cfg/default.yaml)。
 
 ## 支持的模型与任务
 
