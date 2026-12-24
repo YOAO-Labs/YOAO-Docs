@@ -4,7 +4,7 @@ description: yoao-sam3-plugin 的 PCS 检测分割、PVS 视频跟踪、门控�
 audience: [super_admin, project_admin, dev]
 type: reference
 status: stable
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-24
 ---
 
 # SAM3 推理插件
@@ -22,6 +22,7 @@ last_reviewed: 2026-11-27
 | `sam3-video-tracker` | `tracker` | `composite`（SAM 3.1 Multiplex） | `text` | `video` | `bbox`、`polygon`、`mask` | `checkpoints/sam3.1_multiplex.pt` |
 
 - 五个模型统一使用 `model_variant=sam3`；BPE 词表内置于上游 `sam3` 包中。
+- `/setup.ui_modes[]` 默认提供 `sam3-box-polygon` 交互预设（指向 `sam3-interactive-seg`，`prompt_family="interactive_box"`，`default_output_geometry="polygon"`，`default_params={"simplify_tolerance": 1.5}`，图标 `host:smart-box`）。
 - PVS 持久化会话上下文绑定对应模型池条目，空闲卸载、驱逐或终态排空时立即释放。
 
 ## 模型权重与资产

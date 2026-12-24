@@ -148,6 +148,27 @@ last_reviewed: 2026-12-24
   - `x-ui-widget`：`slider`（需有限 `minimum` 与 `maximum`）、`segmented`（需非空 `enum`）、`select`（需非空 `enum`）、`switch`（需 `boolean`）；缺失、未知或与字段类型不匹配时回退基础控件，保留原有可编辑性。
   - 这些提示仅控制工作台展示布局，不改变请求合法性、必填约束、`exemplar` 独立阈值会话或按后端的参数偏好存储。服务池能力指纹仅在参数 Schema 注解位置排除 `x-ui-*`（不剥离 `properties` 下的真实参数名、`default`/`const`/`enum`/`examples` 中的数据值或变体键），增删展示提示不导致已有服务池失配。
 
+- **可执行交互预设（`ui_modes[]`）与能力约束**：
+  - `/setup` 可选声明 `ui_modes[]`（单后端最多 16 条，严格类型 `InferenceUiModeV1`，禁止额外字段）。数组超限时拒绝整组模式；单条非法或 `id` 重复时仅排除对应条目，并生成结构化 `CapabilityWarning`（`warnings[]`），不阻断普通模型能力。
+  - 平台对 `/setup`、`/capabilities`、`POST /capabilities/refresh` 与健康快照复用同一份规范化结果：`/setup` 保留原始 `params` Schema、`labels` 及其他合法字段，仅将 `ui_modes` 与 `warnings` 替换为规范化后的受控结果。
+  - **执行条件**：每条模式必须指向同一响应中明确声明的 `models[].id`，满足 `task == "interactive_seg"` 且 `is_interactive == true`，并同时具备所声明 `prompt_family`（仅支持 `point`、`interactive_box`、`scribble`、`exemplar`）、对应必需输入（`point` 需 `point_prompt`，`interactive_box` 需 `bbox_prompt`，`scribble` 需 `scribble_prompt`、`mask_prompt` 与原生 `mask` 输出，`exemplar` 遵循现有示例召回能力）与输出几何（`default_output_geometry` 仅支持 `polygon`、`mask`）。`text` 走批量路径，`ocr`、跟踪器（`tracker`）与 3D 模型不进入本次交互预设契约。
+  - **默认参数（`default_params`）**：仅接受目标模型有效 `params.properties` 中可编辑且满足类型、枚举与范围约束的值；禁止覆盖模型变体（`model_variant`/`variants`/`model_variants`/`sam_variant`/`dino_variant`）、模型身份、提示类型、输入来源、输出几何、会话凭据或 `exemplar` 专属阈值（`score_threshold`）。
+  - **图标与服务池指纹隔离**：`icon.kind == "host"` 仅接受平台内置 `WorkbenchToolIconId`；`icon.kind == "plugin_svg"` 仅允许已安装（非直连）插件引用平台可核对为当前安装制品所有的已清洗单色 SVG，由平台解析为同源 `icon_url`（不接受上游任意 URL）。`ui_modes[]` 属于请求构造提示，不参与服务池能力指纹计算，增删或调整展示字段不触发服务池失配。
+
+```json
+{
+  "id": "sam3-box-polygon",
+  "label": "框选分割",
+  "description": "拖框生成多边形候选",
+  "prompt_family": "interactive_box",
+  "model_id": "sam3-interactive-seg",
+  "default_params": { "simplify_tolerance": 1.5 },
+  "default_output_geometry": "polygon",
+  "icon": { "kind": "host", "id": "smart-box" },
+  "suggested_hotkey": null
+}
+```
+
 | `task` | 几何输出（`supported_geometric_outputs`） | result type |
 | --- | --- | --- |
 | `detect` / `obb` | `bbox` / `rotated_bbox` | `rectanglelabels`（OBB 带 `rotation`） |

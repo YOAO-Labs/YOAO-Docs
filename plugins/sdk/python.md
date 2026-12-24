@@ -4,7 +4,7 @@ description: yoao-plugin-sdk 的模块架构、6 个可选 extra、安装方式�
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-24
 ---
 
 # Python SDK 参考（`yoao-plugin-sdk`）
@@ -63,6 +63,7 @@ last_reviewed: 2026-12-22
 
 ### 4. 推理创作接口与共享运行时
 
+- `yoao_plugin_sdk.inference.ui_modes`（基础包可用，无额外运行时依赖，顶层 `yoao_plugin_sdk.inference` 与 `yoao_plugin_sdk.inference.runtime` 同步导出）：`InferenceUiModeV1`、`HostToolIconV1`、`PluginSvgIconV1`、`validate_ui_modes`、`WORKBENCH_TOOL_ICON_IDS`、`MAX_UI_MODES_PER_BACKEND`，与平台共享契约保持 JSON Schema 一致
 - `yoao_plugin_sdk.inference.authoring`（由 `[inference]` 提供，顶层 `yoao_plugin_sdk.inference` 延迟导出）：`Detection`、`DetectionConfig`、`DetectionModel`、`DetectionProvider`、`create_detection_app`、`load_manifest`
 - `yoao_plugin_sdk.inference.runtime`（由 `[inference-runtime]` 提供）：`ManagedLruPool`、`TrackerSessionManager`、`ManagedGpuLifecycle`、`perf_hud`（`NvmlPerfHudCollector` 实测 NVML 物理 GPU / MIG UUID 与进程所属 Linux cgroup CPU/内存采样；缺少 Python NVML 绑定时支持显式传入 `allow_nvidia_smi_fallback=True` 按绑定 UUID/索引回退至 `nvidia-smi` 采样）、`plugin_service`、`backend_auth` 等
 - `yoao_plugin_sdk.inference.mask_utils`（由 `[mask]` 提供）：`mask_to_polygon`、`mask_to_multi_polygon`、`mask_to_preview_polygon`、`normalize_coords`、`encode_coco_rle`、`decode_coco_rle`、`validate_coco_rle`

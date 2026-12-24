@@ -2,7 +2,7 @@
 audience: [dev, ops]
 type: reference
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-24
 ---
 
 # ML Backend
@@ -106,7 +106,7 @@ GET  /api/v1/projects/:id/ml-backends/:bid/setup
 
 ### 项目能力快照
 
-复探 `/setup`（30s 缓存）由 `extract_capabilities` 派生 `models[]`/`infra`/`modalities` 及顶层兼容扁平并集（老 v1 合成 `id="default"` 单模型；非阻断 `warnings[]` 报告词表漂移；不可达返 `502`）。
+复探 `/setup`（30s 缓存）并复用同一规范化路径派生 `models[]`、`ui_modes[]`、`infra`、`modalities` 及顶层兼容扁平并集（老 v1 合成 `id="default"` 单模型；非阻断 `warnings[]` 报告词表漂移与被排除的 `ui_modes[]` 诊断；不可达返 `502`）。`/setup`、`/capabilities`、`POST /capabilities/refresh` 与健康快照返回一致的受控 `ui_modes[]` 与 `warnings[]`，其中 `/setup` 继续保留上游原始 `params` Schema 及其他合法字段；对于声明 `icon.kind="plugin_svg"` 的已安装插件模式，由平台核对制品所有权与单色 SVG 约束后补充同源 `icon_url`。
 
 ### 协议能力目录端点
 
