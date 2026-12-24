@@ -31,7 +31,7 @@ last_reviewed: 2026-12-22
 | `capabilities` | 是 | 非空去重数组（1..16 项），限对应扩展点允许词表 | 声明插件能力 |
 | `resource` | 条件 | `{"memory_mb": <int 16..65536>}`；`theme`、`format_adapter` 与 `direct` 推理可选 | 进程或容器内存限制 |
 | `extension` | 否 | JSON 对象 | 扩展点专属元数据，见下文 |
-| `icon` | 否 | 相对路径（`.svg` / `.png` / `.webp`，<= 128 字符，禁止路径穿越） | 插件市场展示用图标资源，远端同步时校验大小与安全边界 |
+| `icon` | 否 | 规范包内相对路径（仅 `.png` / `.webp` / `.svg`，<= 128 字符，禁止绝对路径、URL、路径穿越与符号链接越界） | 随包/制品交付的品牌图标（原始字节 <= 64 KiB），由平台清洗并按内容 SHA-256 托管为 `/api/v1/plugins/icons/{sha256}.{ext}`；不按目录 `icon.*` 文件名猜测 |
 | `artifact` | 否 | 含 `@sha256:[0-9a-f]{64}` 的 OCI 引用 | 仅由管理员绑定镜像摘要时使用；`direct`/`uv_venv` 推理与 `format_adapter` 禁止携带 |
 
 ## 扩展点与能力映射
@@ -71,8 +71,11 @@ last_reviewed: 2026-12-22
 
 ## 容器镜像标签约定
 
-构建生产 OCI 镜像时，须在 Dockerfile 中以单行紧凑 JSON 声明与 `manifest.json` 字节一致的镜像标签，方便 `yoao plugins inspect-image` 读取校验：
+构建生产 OCI 镜像时，须在 Dockerfile 中以单行紧凑 JSON 声明与 `manifest.json` 字节一致的镜像标签，方便 `yoao plugins inspect-image` 读取校验；声明了 `icon` 的镜像同时在 `LABEL io.yoao.plugin.icon` 写入图标原始字节的 Base64 并随包打包对应图标文件：
 
 ```dockerfile
-LABEL io.yoao.plugin.manifest='{"manifest_schema":"yoao-extension-manifest/v1",...}'
+LABEL io.yoao.plugin.manifest='{"manifest_schema":"yoao-extension-manifest/v1",...,"icon":"icon.svg"}'
+LABEL io.yoao.plugin.icon='<base64-of-icon-bytes>'
 ```
+
+平台侧通过禁用 DTD 与外部实体的 XML 解析器对 SVG 执行元素/属性白名单清洗（拒绝脚本、事件处理器、样式、`foreignObject`、`image`、外链与 `url()`），对 PNG/WebP 校验魔数、结构与后缀一致性（<= 64 KiB），并以清洗后响应字节的 SHA-256 托管于 `GET /api/v1/plugins/icons/{sha256}.{ext}`（`Cache-Control: public, max-age=31536000, immutable`、`X-Content-Type-Options: nosniff`、`Content-Security-Policy: default-src 'none'; sandbox`）。各域安装记录按制品身份持久化 `icon_url`，不随最新目录漂移；无包文件的直连推理实例统一回退分类图标。

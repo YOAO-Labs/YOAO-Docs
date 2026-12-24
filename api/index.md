@@ -28,7 +28,7 @@ last_reviewed: 2026-12-07
 
 ### 超管模型服务运维与插件资产契约要点
 
-- **单一插件清单与统一推理认证**：所有插件统一使用 `manifest.json`（`yoao-extension-manifest/v1`），推理服务统一通过单一 `direct_plugin` 路径接入（`auth_method` 为 `none` 或 `token`；插件仅读取 `YOAO_PLUGIN_TOKEN_FILE`）。`YOAO_MASTER_KEY` 仅挂载给 `api` 并按 HKDF 派生凭据，系统设置不再维护插件出网白名单（由 `PLUGIN_SECURITY_PROFILE` 控制 `default` / `strict` 策略）。
+- **单一插件清单与统一推理认证**：所有插件统一使用 `manifest.json`（`yoao-extension-manifest/v1`），四类扩展点统一支持可选包内相对 `icon` 路径，由平台清洗后通过 `GET /api/v1/plugins/icons/{sha256}.{ext}` 托管（部署器/管理员可通过 `POST /api/v1/admin/plugins/icons` 清洗发布包内图标）；目录、安装状态、可管理实例与各域管理投影统一返回 `icon_url`（替代旧版内联 `icon_data_url`）。推理服务统一通过单一 `direct_plugin` 路径接入（`auth_method` 为 `none` 或 `token`；插件仅读取 `YOAO_PLUGIN_TOKEN_FILE`）。`YOAO_MASTER_KEY` 仅挂载给 `api` 并按 HKDF 派生凭据，系统设置不再维护插件出网白名单（由 `PLUGIN_SECURITY_PROFILE` 控制 `default` / `strict` 策略）。
 - **本机维护作业**：先 `GET /api/v1/admin/ml-backend-operations/status` 取 `can_maintain` 与目标身份，再 `POST .../jobs` 传 `provider`/`expected_deployment`/`expected_runner_id`，查 `GET .../jobs/{id}`（SAM 为 `building`，独立插件为 `pulling`）。目标变化返 `409`（禁自动重试）；需先装[宿主机维护程序](/ops/deploy/ml-backend-maintenance)，API 不接任意命令或返回原始构建日志。
 - **推理插件资产与格式**：`managed_model_compatibility[].format` 为必填可空字段（`null` 表示原生无独立导出格式 checkpoint，缺字段 ≠ `null`）。`GET`/`PUT /api/v1/admin/ml-integrations/plugins/installations/{installation_id}/assets` 用预期修订提交完整替换决策（并发返 `409`），详见[安装推理插件](/plugins/manage/inference-install#可安装推理插件)。
 
