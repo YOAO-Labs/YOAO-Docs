@@ -149,6 +149,7 @@
 | POST | `/runners/paired-node-fingerprint-mismatch` |
 | POST | `/jobs` |
 | GET | `/jobs/{job_id}` |
+| POST | `/jobs/{job_id}/enable-projects` |
 | POST | `/jobs/{job_id}/acknowledge` |
 | DELETE | `/jobs/{job_id}` |
 | POST | `/jobs/prune` |
@@ -181,6 +182,7 @@
 
 | Method | Path |
 |---|---|
+| POST | `/icons` |
 | POST | `/custom-catalog` |
 | DELETE | `/custom-catalog/{catalog_id}` |
 
@@ -775,6 +777,7 @@
 | GET | `/catalog-status` |
 | GET | `/instances` |
 | POST | `/instances/{extension_point}/{instance_id}/start` |
+| GET | `/icons/{sha256}.{ext}` |
 | POST | `/inspect-url` |
 | GET | `/catalog` |
 | GET | `/custom-catalog` |
@@ -1434,4 +1437,4 @@
 
 ---
 
-_共 120 模块 / 877 路由_
+_共 120 模块 / 880 路由_
