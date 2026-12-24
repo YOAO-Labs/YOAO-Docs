@@ -3,7 +3,7 @@ title: Inference Protocol v2
 audience: [dev, ops]
 type: reference
 status: stable
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-24
 ---
 
 # Inference Protocol v2（ML Backend 协议契约）
@@ -141,6 +141,12 @@ last_reviewed: 2026-11-27
 
 - **直连服务**：使用 `protocol_version: "2.2"`，通过 `plugin_identity` 返回清单里的 `plugin_id` 和 `version`。声明实际运行设备、并发池和非空 `models[]`，不要填入受管实例的 `registry_id` 或 GPU 绑定。缺少身份或模型时无法登记。`infra`、`warmup_endpoint`、`model_metadata_endpoint` 和 `managed_lifecycle` 按实际支持的能力声明。
 - **`models[]` 条目关键字段**：`id`、`display_name`、`task`、`model_family`、`infra?`、`is_interactive`、`composition`（`atom` 默认 / `composite`，编排下游选择器仅收 `atom`）、`supported_prompts`、`supported_inputs`、`supported_geometric_outputs`、`output_attribute_types`、`output_attribute_schema`（`select/multiselect` 的 `options` 须为 `[{value,label}]`）、`supported_text_outputs`、`supported_trackers`、`text_driven_trackers`、`supported_variants`（多轴 `{key,title,variants:[{value,label,vram_gb?,tier?,recommended?}]}`）、`variant_combinations`（非笛卡尔积合法组合白名单）、`variants_shared_across_tasks`、`default_variants`（优先级：项目级 > backend > 启动 env）、`default_thresholds`、`resource_profile: {device, batchable}`、`params`（Draft-07 子集；`x-platform-role` 取 `confidence|iou|maxDet|textThreshold|simplifyTolerance|modelVariant`）。
+- **交互参数 UI 提示（`x-ui-*`）与服务池指纹隔离**：
+  - 仅在所选模型的 `models[].params.properties` 字段描述符上声明；当模型未定义非空参数时才整体回退到顶层 `params`，不合并两套同名字段。
+  - `x-ui-scope`：非空提示族字符串数组；工作台交互工具栏消费 `point`、`interactive_box`、`scribble`、`exemplar`（`text` 与 `batch` 保留给各自入口，不在交互工具栏显示；未声明表示适用所有交互提示族）。
+  - `x-ui-placement`：`primary`（放交互工具栏快捷主区）或默认 `advanced`（保留在「模型与参数」）。
+  - `x-ui-widget`：`slider`（需有限 `minimum` 与 `maximum`）、`segmented`（需非空 `enum`）、`select`（需非空 `enum`）、`switch`（需 `boolean`）；缺失、未知或与字段类型不匹配时回退基础控件，保留原有可编辑性。
+  - 这些提示仅控制工作台展示布局，不改变请求合法性、必填约束、`exemplar` 独立阈值会话或按后端的参数偏好存储。服务池能力指纹仅在参数 Schema 注解位置排除 `x-ui-*`（不剥离 `properties` 下的真实参数名、`default`/`const`/`enum`/`examples` 中的数据值或变体键），增删展示提示不导致已有服务池失配。
 
 | `task` | 几何输出（`supported_geometric_outputs`） | result type |
 | --- | --- | --- |
