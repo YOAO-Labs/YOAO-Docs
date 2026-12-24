@@ -19,7 +19,7 @@ last_reviewed: 2026-12-17
 | 清理端 `yoao_asset_cleanup_client` | 11 项清理函数（5 lane：outbox、图片垃圾、Native 保存输出回收、两类输入墓碑） | 仅 DB 签发派生 prefix List/Delete；Native lane 仅执行 Source 签发请求，无 Native 读删权 |
 | Source `yoao_asset_source_client`（Native 签名子集） | 3 项 Native 捕获能力 | 仅签发精确保存成员 / 前缀请求，不执行实际 S3 I/O |
 
-- **授权顺序**：迁移至 head → `module-data-grants.sql`（若模块库）→ `assets-grants.sql -v grant_media=1` 与 `-v grant_image=1`（见[媒体执行角色](../deploy/docker-compose#media-executor-provisioning)）。
+- **授权顺序**：迁移至 head → `pg-module-owners-grants.sql`（若模块库）→ `pg-assets-grants.sql -v grant_media=1` 与 `-v grant_image=1`（见[媒体执行角色](../deploy/docker-compose#media-executor-provisioning)）。
 - **Native 内建 S3 策略**（`infra/docker/native-source-minio-policy.json`）：仅限缓存桶 `image-pyramids/objects/*` 与 `_aap_managed/media-cache/image-pyramids/objects/*` 的精确读写删、受限 List 与桶级 `ListBucketMultipartUploads`，**显式拒绝 `AbortMultipartUpload` 与 `ListMultipartUploadParts`**；普通清理身份同时拒绝上述两前缀删除。
 - **已受理输入桶**（`MINIO_INPUTS_BUCKET` / `ASSETS_MEDIA_INPUTS_BUCKET`，默认 `accepted-inputs`）：**必须启用 versioning**，禁配桶级 lifecycle；清理仅按 `(key, versionId)` 逐版本删除（`s3:versionid` 非空非 `null`）。
 

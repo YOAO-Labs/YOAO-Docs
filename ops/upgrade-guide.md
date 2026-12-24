@@ -46,7 +46,7 @@ last_reviewed: 2026-12-24
 
 升级后用 `alembic current` 和 `alembic heads` 核对版本，再按部署重放受限角色授权并验证。基线不支持向下迁移。回退时须恢复同一停写点的数据库、对象和密钥，再启动配套的旧程序。
 
-使用 `lan-production-grants.sql` 的环境须为普通应用账号重新执行该授权脚本。确认该账号不能直接读取或删除 `public.project_task_views` 中的记录。用户仍可通过平台管理有权访问的任务视图；删除项目时，该项目的视图会一并删除。
+使用 `pg-lan-production-grants.sql` 的环境须为普通应用账号重新执行该授权脚本。确认该账号不能直接读取或删除 `public.project_task_views` 中的记录。用户仍可通过平台管理有权访问的任务视图；删除项目时，该项目的视图会一并删除。
 
 ## 关键迁移门禁
 
@@ -93,7 +93,7 @@ pnpm dev:worktree -- exec --mode dev -- sh -c \
 | 独立 Inference Registry / Health / Probe | 合并指向同一私网 `inference:8768`，各用途 bearer / 窄 SQL LOGIN / GPU Redis / 签名文件继续分离 |
 | Audit | 保持 Beat 与维护 worker（一次性 CLI 不替代定时归档） |
 
-- **迁移与恢复授权顺序**：迁移 LOGIN 跑 `alembic upgrade head` →（采用 NOLOGIN owner 的库）跑 `psql -X -v ON_ERROR_STOP=1 … -f infra/docker/module-data-grants.sql`（含九用途迁移预览依赖的 Assets owner 校验）→ 安装普通运行档与各窄角色授权。隔离新库恢复须先撤销 PUBLIC 连接与 TEMP，再 `pg_restore --no-owner --no-privileges`，然后完整重放上述授权并核对运行 LOGIN 对私表 / 列 / 分区 / MV / 序列零有效权限，以及普通账号无法开封推理后端令牌。
+- **迁移与恢复授权顺序**：迁移 LOGIN 跑 `alembic upgrade head` →（采用 NOLOGIN owner 的库）跑 `psql -X -v ON_ERROR_STOP=1 … -f infra/docker/pg-module-owners-grants.sql`（含九用途迁移预览依赖的 Assets owner 校验）→ 安装普通运行档与各窄角色授权。隔离新库恢复须先撤销 PUBLIC 连接与 TEMP，再 `pg_restore --no-owner --no-privileges`，然后完整重放上述授权并核对运行 LOGIN 对私表 / 列 / 分区 / MV / 序列零有效权限，以及普通账号无法开封推理后端令牌。
 - **保留历史 Recovery 邮件密文**：若旧内嵌 producer 由有效 JWT key 派生 Fernet key，先准备好应用仓库的 API 虚拟环境。离线操作时，将 `OLD_EFFECTIVE_JWT_FILE` 和 `RECOVERY_FERNET_FILE` 设为绝对路径，后者须是新文件。从应用仓库根目录运行下列命令，以 `0600` 创建派生密钥文件，再只读挂载给 sender 和恢复 producer。旧 JWT key 仅在导出端读取。
 
 ```bash
@@ -134,7 +134,7 @@ PY
 - **`bo0553`–`bo0554`（运行时系统设置）**：扩展 `yoao_settings_v1` 覆盖范围至 37 项运行时动态参数；无停机迁移，升级后刷新 API 与全部 Worker（后续已移除插件出网白名单，统一改由 `PLUGIN_SECURITY_PROFILE` 控制）。
 - **`bo0555`–`bo0557`（推理插件端口回收、性能统计过滤与服务池清理）**：`bo0555` 将 `ml_backend_registry (url)` 唯一索引改为排除 `retired` 插件的部分唯一索引；`bo0556` 将已退役/未启用插件移出性能统计；`bo0557` 清理历史遗留孤立插件服务池并启用活跃单实例池。
 - **`bo0573`（本机 GPU 恢复）**：保存部署节点归属、期望运行状态与恢复意图。升级插件市场时保留这些状态，不能用普通部署权限替代已配对节点的身份。
-- **`bo0574`（插件市场统一迁移）**：从 `bo0573` 一次升级。备份数据库并暂停旧版任务。旧 HTTP 格式适配器退役，删除旧端点及凭据；需要继续使用的格式请安装支持 stdio 的插件包。平台保存自定义插件目录，不再使用旧插件主机白名单。迁移不可逆，回滚必须恢复备份。迁移后按部署流程重放 `infra/docker/module-data-grants.sql` 和 `infra/docker/m2b-runtime-grants.sql`，运行 `infra/docker/ordinary-runtime-verify.sql` 后同步刷新 API、Worker 和部署进程。
+- **`bo0574`（插件市场统一迁移）**：从 `bo0573` 一次升级。备份数据库并暂停旧版任务。旧 HTTP 格式适配器退役，删除旧端点及凭据；需要继续使用的格式请安装支持 stdio 的插件包。平台保存自定义插件目录，不再使用旧插件主机白名单。迁移不可逆，回滚必须恢复备份。迁移后按部署流程重放 `infra/docker/pg-module-owners-grants.sql` 和 `infra/docker/pg-ordinary-runtime-grants.sql`，运行 `infra/docker/pg-ordinary-runtime-verify.sql` 后同步刷新 API、Worker 和部署进程。
   - **全内置组织与个人通知通道**：`bo0558` 引入 `mode = 'builtin_personal'`（8 种内置个人公网 HTTPS 通道）与每用户加密凭据；`bo0574` 将组织级通知渠道（`feishu_dm`、`dingtalk_dm`、`wecom_dm`）切换为核心内置出站驱动（`mode = 'builtin_org'`），移除旧外部 HTTP/容器部署模式及旧组织通知私网/明文 HTTP 白名单键。升级后须同步清理旧环境变量（如旧通知主机白名单）与遗留外部通知插件容器。
   - **版本按需可用性、直连凭据原地更新与异步移除作业**：在 `yoao_inference_topology_v1` 中新增支持 `YOAO_EDITION`（`team` / `personal`）按需路由校验的锁定函数、直连服务原地更新凭据函数以及持久化插件异步移除作业表与读写函数（对应 `POST /installations/{id}/remove`、`GET /remove-jobs` 与 `POST /remove-jobs/{id}/recheck`）。
   - **训练器执行器自动核验、节点范围获准本地制品与试训身份绑定**：为 `yoao_learning_v1.trainer_plugins` 新增 `approved_artifact`（节点范围本地制品身份）与 `yoao_learning_v1.trainer_trial_jobs` 新增 `artifact_identity`，新增 `yoao_learning_v1.list_approved_local_trainer_artifacts(text,text)` 并在 `/api/v1/internal/training/claim` 与 `/api/v1/internal/training/previews/claim` 响应同步 `approved_local_plugins`；同时移除手工注册/核验接口（`POST /api/v1/admin/trainer-plugins` 与 `POST /api/v1/admin/trainer-plugins/{plugin_id}/qualify`）以及静态本地训练器配置（`TRAINING_LOCAL_PLUGINS_JSON`、`TRAINING_LOCAL_PLUGINS_FILE`、`local-plugins.json`），改为在线执行器动态发现（可选 `TRAINING_LOCAL_PLUGIN_ROOTS`）与试训自动核验（`POST /api/v1/admin/trainer-plugins/trials`）。升级后请从 `.env` 与执行器启动模板移除上述废弃变量并同步更新训练执行器。

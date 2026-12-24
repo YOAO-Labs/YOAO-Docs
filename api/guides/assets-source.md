@@ -49,4 +49,4 @@ docker compose -f docker-compose.yml -f infra/compose/docker-compose.assets-sour
   python -m yoao_storage_gateway_import --healthcheck
 ```
 
-升级前先排空旧导入，再应用数据库迁移、`assets-grants.sql`（`-v grant_import=1`）并核对 maintenance relay `app.workers.dataset_import_delivery.relay_dataset_import_deliveries` 已调度（`--once` 会推进业务，非探针）。
+升级前先排空旧导入，再应用数据库迁移、`pg-assets-grants.sql`（`-v grant_import=1`）并核对 maintenance relay `app.workers.dataset_import_delivery.relay_dataset_import_deliveries` 已调度（`--once` 会推进业务，非探针）。

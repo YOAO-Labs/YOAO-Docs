@@ -30,7 +30,7 @@ last_reviewed: 2026-12-17
 
 ## 手动回收运行入口 {#mask-gc-operator}
 
-先迁移至 head 并应用 `module-data-grants.sql` 与 `labeling-grants.sql`（`-v grant_mask_gc_data=1`），准备好权限 `0700` 目录下的私有 env 与 secret 文件（`LABELING_RUNTIME_MASK_GC_DATABASE_URL_FILE`、`LABELING_RUNTIME_MASK_GC_CONTROL_TOKEN_FILE`、`MASK_CLEANUP_TOKEN_FILE`、`MASK_CLEANUP_S3_ACCESS_KEY_FILE`/`SECRET_KEY_FILE`、`MASK_CONTENT_S3_ENDPOINT_URL`/`BUCKET`）：
+先迁移至 head 并应用 `pg-module-owners-grants.sql` 与 `pg-labeling-grants.sql`（`-v grant_mask_gc_data=1`），准备好权限 `0700` 目录下的私有 env 与 secret 文件（`LABELING_RUNTIME_MASK_GC_DATABASE_URL_FILE`、`LABELING_RUNTIME_MASK_GC_CONTROL_TOKEN_FILE`、`MASK_CLEANUP_TOKEN_FILE`、`MASK_CLEANUP_S3_ACCESS_KEY_FILE`/`SECRET_KEY_FILE`、`MASK_CONTENT_S3_ENDPOINT_URL`/`BUCKET`）：
 
 ```bash
 docker compose --project-directory . --env-file "$HOME/.config/yoao/mask-gc.env" -p yoao-mask-gc \

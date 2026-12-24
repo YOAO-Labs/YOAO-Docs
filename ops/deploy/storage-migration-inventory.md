@@ -70,7 +70,7 @@ apps/api/.venv/bin/python scripts/verify_storage_source_fence.py --manifest /pri
 
 ## 绑定窗口并封存最终增量
 
-需先创建无成员 `NOINHERIT` 控制 LOGIN 并以迁移 owner 授权 `infra/docker/platform-grants.sql -v grant_storage_migration_control=1`，在本地命令进程提供 `STORAGE_MIGRATION_CONTROL_DATABASE_URL`（普通 API/Worker 不持此凭据，亦供 `cutover_storage_migration.py` 共用）。
+需先创建无成员 `NOINHERIT` 控制 LOGIN 并以迁移 owner 授权 `infra/docker/pg-platform-grants.sql -v grant_storage_migration_control=1`，在本地命令进程提供 `STORAGE_MIGRATION_CONTROL_DATABASE_URL`（普通 API/Worker 不持此凭据，亦供 `cutover_storage_migration.py` 共用）。
 
 1. 开启并 `stop` 迁移窗口，完成原生 `seal`。
 2. 选新 `--finalization-id` UUID 执行 `bind`（递增窗口修订）。

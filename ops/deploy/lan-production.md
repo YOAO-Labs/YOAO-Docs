@@ -64,20 +64,20 @@ docker compose --env-file .env.production -f docker-compose.lan-prod.yml run --r
 psql -X -v ON_ERROR_STOP=1 -U anno_prod_owner -d annotation_production \
   -v expected_database=annotation_production -v application_role=anno_prod_app \
   -v migration_role=anno_prod_owner -v asset_cleanup_role=yoao_asset_cleanup_client \
-  -f infra/docker/lan-production-grants.sql
+  -f infra/docker/pg-lan-production-grants.sql
 
 # 2. Jobs 恢复授权
 psql -X -U anno_prod_owner -d annotation_production \
   -v grant_recovery=1 -v expected_database=annotation_production \
   -v migration_role=anno_prod_owner -v application_role=anno_prod_app \
   -v dispatch_role=anno_prod_jobs_dispatch -v publication_role=anno_prod_jobs_publication \
-  -f infra/docker/jobs-grants.sql
+  -f infra/docker/pg-jobs-grants.sql
 
 # 3. Insights 日统计刷新授权（创建无成员 anno_prod_insights_refresh，配 INSIGHTS_REFRESH_DATABASE_URL_FILE）
 psql -X -v ON_ERROR_STOP=1 -U anno_prod_owner -d annotation_production \
   -v grant_insights_refresh=1 -v expected_database=annotation_production \
   -v migration_role=anno_prod_owner -v refresh_role=anno_prod_insights_refresh \
-  -f infra/docker/platform-grants.sql
+  -f infra/docker/pg-platform-grants.sql
 ```
 
 另按[媒体执行角色](./docker-compose#media-executor-provisioning)完成视频 / 图片执行 LOGIN 授权并配 `ASSETS_CELERY_{VIDEO,IMAGE}_DATABASE_URL_FILE`，然后拉起常驻服务并按[首个管理员](./docker-compose#_4-3-首个-super-admin-bootstrap-admin)初始化超管（勿跑开发 seed）：
