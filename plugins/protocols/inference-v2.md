@@ -3,7 +3,7 @@ title: Inference Protocol v2
 audience: [dev, ops]
 type: reference
 status: stable
-last_reviewed: 2026-12-24
+last_reviewed: 2026-12-25
 ---
 
 # Inference Protocol v2（ML Backend 协议契约）
@@ -154,6 +154,7 @@ last_reviewed: 2026-12-24
   - **执行条件**：每条模式必须指向同一响应中明确声明的 `models[].id`，满足 `task == "interactive_seg"` 且 `is_interactive == true`，并同时具备所声明 `prompt_family`（仅支持 `point`、`interactive_box`、`scribble`、`exemplar`）、对应必需输入（`point` 需 `point_prompt`，`interactive_box` 需 `bbox_prompt`，`scribble` 需 `scribble_prompt`、`mask_prompt` 与原生 `mask` 输出，`exemplar` 遵循现有示例召回能力）与输出几何（`default_output_geometry` 仅支持 `polygon`、`mask`）。`text` 走批量路径，`ocr`、跟踪器（`tracker`）与 3D 模型不进入本次交互预设契约。
   - **默认参数（`default_params`）**：仅接受目标模型有效 `params.properties` 中可编辑且满足类型、枚举与范围约束的值；禁止覆盖模型变体（`model_variant`/`variants`/`model_variants`/`sam_variant`/`dino_variant`）、模型身份、提示类型、输入来源、输出几何、会话凭据或 `exemplar` 专属阈值（`score_threshold`）。
   - **图标与服务池指纹隔离**：`icon.kind == "host"` 仅接受平台内置 `WorkbenchToolIconId`；`icon.kind == "plugin_svg"` 仅允许已安装（非直连）插件引用平台可核对为当前安装制品所有的已清洗单色 SVG，由平台解析为同源 `icon_url`（不接受上游任意 URL）。`ui_modes[]` 属于请求构造提示，不参与服务池能力指纹计算，增删或调整展示字段不触发服务池失配。
+  - **工作台消费语义**：工作台在 `ToolDock` 子菜单与 `InteractiveToolBar` 中按上下文筛选展示有效模式，选择时在当前项目内原子绑定 `backend_id + mode_id + model_id`、提示工具、临时参数覆盖（`default_params` 优先于用户普通偏好，退出后恢复）与有效输出几何；后端停用或不再拥有目标模型时退出预设并提示，不静默回退到首个模型或其他后端。切换预设、调整有效参数、能力失效或切项目会递增会话代次并作废在途请求与旧候选。`plugin_svg` 通过 CSS `mask-image` 与 `currentColor` 渲染并在失败时回退宿主图标；`suggested_hotkey` 仅作建议，不覆盖固定键、用户自定义绑定或冲突按键。
 
 ```json
 {
