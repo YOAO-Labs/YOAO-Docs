@@ -2,7 +2,7 @@
 audience: [dev, ops]
 type: explanation
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-24
 ---
 
 # 部署拓扑
@@ -102,9 +102,10 @@ Kubernetes 编排目前不是既定路线；如果 Compose 和服务池已无法
 - MinIO 的 `/data` 来源是 `${MINIO_DATA_DIR:-miniodata}`：默认为 `miniodata` 命名卷，也可设为宿主绝对路径的 bind mount。它包含原始媒体、派生媒体、导入导出、反馈附件与审计归档等多个 bucket。
 - Redis 当前**没有持久卷**。它不是业务系统真值，但丢失 broker、锁、限流和路由账本状态后，在途或排队作业不能假定自动恢复，应以 PostgreSQL 作业记录进行重试或对账。
 - `gsam2_*`、`sam3_*` 和 `yolo_checkpoints` 为模型权重 / 缓存卷，可重新下载但恢复时间较长。ONNXTools 与 RapidOCR 的模型是运维注入的只读目录，需保留下载源或单独备份。
-- `./data/duckdb` 本就是 bind mount；`prometheus_data`、`grafana_data` 和 `alertmanager_data` 分别保留可观测历史、看板配置和告警运行状态。
+- 基础和生产 Compose 将 `${YOAO_DATA_DIR:-./data}/analytics` 绑定到容器的 `/var/lib/yoao/analytics`。LAN 使用 `duckdb` 命名卷。同步 Worker 写入 `analytics.duckdb`，API 只读。
+- `prometheus_data`、`grafana_data` 和 `alertmanager_data` 分别保留可观测历史、看板配置和告警运行状态。
 
-`infra/compose/docker-compose.hostvols.yml` 只重定向其中明确列出的命名卷，不会迁移现有数据。当前它覆盖 PostgreSQL、MinIO、Grounded-SAM-2、SAM 3、Prometheus 和 Grafana；未列出的卷仍由 Docker 管理。切换前必须停服、复制并校验数据。
+[宿主机卷配置](/ops/deploy/docker-compose#host-volumes)中的 `DATA_ROOT` 只重定向 PostgreSQL、MinIO、Prometheus 和 Grafana 的四个命名卷，分别对应 `infra/postgres/`、`infra/minio/`、`infra/prometheus/` 和 `infra/grafana/`。它不改变平台的 `YOAO_DATA_DIR`。密钥、队列、插件和训练状态的实际位置见[宿主机与 SSH 文件位置](/ops/deploy/ml-backend-maintenance#artifact-paths)。
 
 ## 相关
 

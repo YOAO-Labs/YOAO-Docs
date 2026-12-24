@@ -17,7 +17,7 @@ last_reviewed: 2026-12-17
 
 ## 部署与范围
 
-先跑迁移、module-data owner 授权与 `infra/docker/assets-grants.sql`（`-v grant_media=1`）；常驻 Celery 与独立执行器角色见[媒体执行角色](/ops/deploy/docker-compose#media-executor-provisioning)。`infra/compose/docker-compose.assets-media.yml` 提供 `assets-video-executor`、`assets-image-executor`、`assets-media-control` 三个 profile：切 `split` 前须停旧领取并确认在途排空（独立容器拒绝 `celery` 值）。常驻 Celery 专用窄 LOGIN 由 `ASSETS_CELERY_VIDEO_DATABASE_URL[_FILE]` / `ASSETS_CELERY_IMAGE_DATABASE_URL[_FILE]` 提供（API/Beat 不挂载）。
+先跑迁移、`pg-module-owners-grants.sql` 授权与 `infra/docker/pg-assets-grants.sql`（`-v grant_media=1`）；常驻 Celery 与独立执行器角色见[媒体执行角色](/ops/deploy/docker-compose#media-executor-provisioning)。`infra/compose/docker-compose.assets-media.yml` 提供 `assets-video-executor`、`assets-image-executor`、`assets-media-control` 三个 profile：切 `split` 前须停旧领取并确认在途排空（独立容器拒绝 `celery` 值）。常驻 Celery 专用窄 LOGIN 由 `ASSETS_CELERY_VIDEO_DATABASE_URL[_FILE]` / `ASSETS_CELERY_IMAGE_DATABASE_URL[_FILE]` 提供（API/Beat 不挂载）。
 
 ```bash
 docker compose -f docker-compose.yml -f infra/compose/docker-compose.assets-media.yml \

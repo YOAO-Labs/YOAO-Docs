@@ -3,7 +3,7 @@ title: 独立工作树开发环境
 audience: [dev]
 type: how-to
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-24
 ---
 
 # 独立工作树开发环境
@@ -33,7 +33,8 @@ pnpm dev:worktree -- up --with-worker
 | MinIO           | 共享实例十个带归属标签 bucket（`MINIO_INPUTS_BUCKET` 独立启用 versioning；`test`/`e2e` 另为 `MINIO_IMPORT_BUCKET` 启用 versioning；均不推广到 `media-cache`） |
 | API / Web       | 自动分配空闲端口（端口锁在 `~/.cache/aap-dev-ports`），媒体统一走同源 Vite `/minio` |
 | Celery          | `--with-worker` 启普通（`default,media,cleanup,audit,export,image-pyramid,ml.cpu`）、维护（`maintenance`）与 Jobs 恢复（`jobs.recovery`）worker；代码修改后须重启 |
-| DuckDB / 临时盘 | 当前工作树、当前模式独立目录                                                        |
+| 运行数据与缓存 | 在当前工作树的模式目录下，`YOAO_DATA_DIR` 指向 `data/yoao/`，`YOAO_CACHE_DIR` 指向 `cache/yoao/`，临时目录为 `tmp/`。 |
+| DuckDB 与队列 | 分析库在 `data/yoao/analytics/analytics.duckdb`。部署与维护队列从当前数据根的 `control/` 派生，不继承主检出的自定义队列和插件目录缓存。 |
 
 - **身份与凭据**：`.worktree/identity.json` 保存稳定 ID；受限运行账号 `yoao_wt_<id>_<mode>_app` 及两个 Jobs 账号凭据存于 `0600` 文件（`runtime-credentials.json`、`jobs-{dispatch,publication}-credentials.json`）。**切勿复制、软链或删除 `.worktree/`**；损坏或归属不匹配时拒绝自动接管（旧 `aap` 命名环境须用匹配旧工具退役）。
 - **最小权限注入**：前端仅获公开配置；API/普通 worker 经匿名管道拿受限运行连接并清空迁移/Identity/Inference 专用连接变量。进程身份同时校验 Linux `boot_id`、`/proc/<pid>/stat` `start_ticks`、工作树范围与命令摘要（不以 `ps lstart` 判身份）。

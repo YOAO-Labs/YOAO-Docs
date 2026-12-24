@@ -2,7 +2,7 @@
 audience: [ops, super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-24
 ---
 
 # 本机 ML 服务维护
@@ -34,11 +34,11 @@ apps/api/.venv/bin/python scripts/ops/ml-backend-runner.py \
   --project ai-annotation-platform \
   --compose-file /srv/ai-annotation-platform/docker-compose.yml \
   --compose-file /srv/ai-annotation-platform/docker-compose.ml.yml \
-  --operations-dir /srv/ai-annotation-platform/data/backend-manager
+  --operations-dir /srv/ai-annotation-platform/data/control/backend-manager
 ```
 
 - **Compose 文件列表必须与容器标签完全一致**：生产加传 `--compose-file .../docker-compose.prod.yml`，并按实际启用服务逐一传入 `docker-compose.ml-{gsam2,sam3,yolo,onnxtools,rapidocr}.yml`。程序固定读取生产 `.env.production` 或开发 `.env`，不支持任意 Compose 文件或临时命令。
-- **队列目录**：API 的 `ML_BACKEND_OPERATIONS_DIR` 与 runner 的 `--operations-dir` 指向同一私有目录（容器 API 通过读写 bind 挂载；worker 不读），目录 `0700`、文件 `0600`，非 root API 与 runner 使用同一 UID。
+- **队列目录**：默认使用 `<YOAO_DATA_DIR>/control/backend-manager/`。生产 Compose 把宿主目录挂到 API 容器的 `/var/lib/yoao/control/backend-manager`。若通过 `ML_BACKEND_OPERATIONS_DIR` 改了宿主目录，给 Runner 的 `--operations-dir` 传同一宿主路径，不要传容器路径。目录权限设为 `0700`，文件设为 `0600`。非 root API 与 Runner 使用同一 UID。
 - **常驻运行**：安装为 systemd 服务，设固定部署用户、`WorkingDirectory`、`UMask=0077` 及 `KillMode=process`（防停 runner 时误杀等待优雅退出的 Docker 客户端）；仅允许单实例持维护锁，维护期间勿停 runner。
 
 ## 安全校验与执行流程
@@ -60,7 +60,7 @@ Compose 只把部署队列挂载给 API。Runner 通过 HTTP 领取作业。使�
 升级已有部署：
 
 1. 先停 Beat，再等旧 Worker 结束当前任务并停止。暂停提交部署作业。保留原 Compose 项目名、`plugin_control_state` 卷和 Runner 的状态目录。不要复制出另一份可写队列，也不要执行 `down -v`。
-2. 启动 API，核对未决作业 ID、安装 ID、更新策略和数据通道代次。新装无需手配根密钥。Host 将 `master.key` 保存在 `<YOAO_DATA_DIR>/master.key`，生产和 LAN Compose 保存在宿主机的 `<YOAO_DATA_DIR>/plugin-keys/master.key`。已有环境须使用原密钥，先核对数据库指纹再启动消费者。
+2. 用原根密钥启动 API，核对数据库指纹、未决作业 ID、安装 ID、更新策略和数据通道代次。密钥缺失或指纹不符时，先[恢复配套备份](../upgrade-guide#master-key-cutover)，不要启动消费者。
 3. 重建 Worker 并最后启动 Beat。检查 `default` 队列的更新任务能返回检查数量，批量推理能读取已授权样本。回退时也要先停止消费者。
 
 默认 Worker 只读调度凭据和通知解密密钥；GPU 与 CPU 推理 Worker 只读输入通道凭据；独立 Inference 只读推理解密密钥。Beat 不接收插件凭据。非 root 部署器只读自己的部署凭据。调度、通道和部署进程通过 `PLUGIN_CONTROL_API_URL` 访问 API（如 `http://api:8000`，不含 `/api/v1`）。不要给 Beat 或 API 设置这个地址。权限不足时检查启动账号、挂载和命名空间，不要共享整个派生目录。
@@ -69,28 +69,45 @@ Compose 只把部署队列挂载给 API。Runner 通过 HTTP 领取作业。使�
 
 本页 `scripts/ops/ml-backend-runner.py` 仅负责维护本机 Compose 中固定的五个官方 ML 服务。若需在[插件市场](/plugins/manage/)对任意节点执行推理、训练器或第三方格式适配器容器部署、受控镜像构建与启停退役，请在目标宿主机运行独立的 `scripts/ops/plugin-deployer-runner.py`：
 
-- **本地队列模式**：设置 API 的 `PLUGIN_DEPLOY_OPERATIONS_DIR` 并以 `--transport local --operations-dir ...` 启动。
+- **本地队列模式**：同机 API 和部署器默认共享 `<YOAO_DATA_DIR>/control/plugin-deployer/`。自定义时，把 API 的 `PLUGIN_DEPLOY_OPERATIONS_DIR` 和部署器的 `--transport local --operations-dir <目录>` 指向同一私有目录。不要与维护程序的 `control/backend-manager/` 混用。
 - **远程多节点模式（推荐跨主机 GPU 节点）**：使用 `--transport http`（或用 `scripts/ops/bootstrap-remote-deployer.sh` 引导），无需共享目录或 `apps/api`。按 `--deployment-name` 隔离注册并显式绑定 `--allowed-image-hosts`、非 `host` 的 `--docker-network`、`--allowed-ports`、`--endpoint-host` 与 `0600` 权限 `--token-file`。构建镜像时另配置 `--allowed-build-roots`、`--allowed-git-hosts` 与 `--build-push-registries`。官方 uv 自动取包不要求配置根目录，手动选目录时须配置 `--allowed-build-roots`。
-- 遇中断锁定时核实宿主机容器状态后，使用 `--acknowledge-job <任务 UUID>` 或调用 `POST /api/v1/admin/plugin-deployments/jobs/{job_id}/acknowledge` 解除节点锁定。
+- SSH 作业在启动阶段中断且找不到匹配的收据时，重启部署器不会解除 `requires_inspection`。先核对原作业、安装 ID 和目标机进程，再按[恢复或清理步骤](/plugins/manage/inference-install#instance-recovery)处理。只有确认没有遗留实例或资源占用后，才可用 `--acknowledge-job <任务 UUID>` 或 `POST /api/v1/admin/plugin-deployments/jobs/{job_id}/acknowledge` 解除锁定。
 
 ## 宿主机与 SSH 端点的文件位置 {#artifact-paths}
 
 从实例详情取得安装 ID，先区分部署器所在主机与实际运行插件的主机。HTTP 部署器的状态保存在运行它的节点上。通过 SSH 部署时，两端分别保存控制记录和运行文件。地址直连不会接管外部服务的目录。
 
+### 先确定数据根和缓存根
+
+| 运行方式 | 数据根 `YOAO_DATA_DIR` |
+| --- | --- |
+| 源码开发 | 默认是仓库根目录下的 `./data`。 |
+| 生产和 LAN Compose | 宿主机默认 `./data`。API 容器内固定为 `/var/lib/yoao`，按子目录分别挂载，不挂整个宿主数据根。 |
+| 裸机 Host | `YOAO_RUNTIME_CONFIG` 中的 `data_dir`。程序、缓存和临时文件分别使用 `program_dir`、`cache_dir`、`tmp_dir`。 |
+| 独立启动的部署器 | 优先使用 `YOAO_DATA_DIR`，未设置时取 `$XDG_DATA_HOME/yoao` 或 `~/.local/share/yoao`。 |
+
+`YOAO_CACHE_DIR` 只放可重新获取的缓存，默认是 `$XDG_CACHE_HOME/yoao` 或 `~/.cache/yoao`。裸机 Host 使用配置中的 `cache_dir`。官方插件目录快照在 `plugin-catalog/`，可用 `PLUGIN_CATALOG_CACHE_DIR` 单独指定。演示素材在 `seed-assets/` 和 `nuscenes-mini/`，Host 的 uv 缓存在 `uv/`。**不要把插件收据、在用权重或训练状态当作可丢弃缓存。**
+
 ### 平台宿主机
 
-| 形态 | 持久文件和挂载 |
-| --- | --- |
-| 基础 Compose | `pgdata` → PostgreSQL `/var/lib/postgresql/data`，`miniodata` 或 `MINIO_DATA_DIR` → MinIO `/data`，`./data/duckdb` → `/var/lib/duckdb`。`DATA_ROOT` 只影响 [Compose 部署](./docker-compose)中 `docker-compose.hostvols.yml` 列出的卷，不能重定向独立的绑定挂载。 |
-| 生产和 LAN Compose | `${YOAO_DATA_DIR:-./data}/plugin-keys/master.key` → API `/var/lib/yoao/master.key`，外管密钥按[密钥备份规则](../upgrade-guide#master-key-cutover)处理。`plugin_control_state` → API `/var/lib/yoao-plugin-control`，保存部署队列和控制状态。 |
-| LAN 独立项目 | 复用的数据库和对象存储在各自服务端。`redis_data`、`duckdb`、`beat_data`、`caddy_data` 和 `caddy_config` 是本项目命名卷。另行保护 `AAP_PRODUCTION_STATE_DIR` 下的私有配置及凭据。 |
-| 裸机 Host | `YOAO_RUNTIME_CONFIG` 指定 `program_dir`、`data_dir`、`cache_dir` 和 `tmp_dir`。`data_dir` 下保留 `master.key`、`derived-capabilities/`、`host/`、`plugin-deploy-operations/`、`plugin-packages/` 和 `plugin-deployer/state/`。目录快照默认在 `<cache_dir>/plugin-catalog/`，uv 下载缓存位于 `<cache_dir>/uv/`。 |
+下表的相对路径从数据根起算。命名卷由 Docker 管理，不对应同名宿主目录。
 
-命名卷不等于宿主机绝对路径。在 Docker 所在主机运行 `docker inspect --format '{{json .Mounts}}' <容器名>`，核对 `Type`、`Source` 和 `Destination`。不要打印完整环境或凭据。备份数据库时同时保留[对象存储及原件版本](./storage-recovery)，不要把整个 MinIO 目录当成可清理缓存。
+| 内容 | 默认位置与权限 |
+| --- | --- |
+| 根密钥 | `keys/master.key`（`0600`），指纹文件为 `keys/master.key.fingerprint`。生产和 LAN Compose 只把 `keys/` 挂给 API。外管密钥见[配套备份与恢复](../upgrade-guide#master-key-cutover)。 |
+| 角色凭据 | `capabilities/` 下按 `schedule`、`channel`、`notification`、`inference`、`deployer` 分开。部署器读取 `capabilities/deployer/deployer-runner.cap`。Compose 用独立卷分发其余角色的凭据。 |
+| 插件部署队列 | `control/plugin-deployer/`。生产和 LAN Compose 用 `plugin_control_state` 卷挂到 API 的 `/var/lib/yoao/control/plugin-deployer`，宿主部署器通过 HTTP 领取作业。 |
+| 分析库 | `analytics/analytics.duckdb`。生产 Compose 绑定宿主 `analytics/`，LAN 用 `duckdb` 卷。两者都挂到 `/var/lib/yoao/analytics`，同步 Worker 可写，API 只读。 |
+| 本机训练 | `training/` 保存槽位配置、令牌和运行状态。生产和 LAN Compose 把它挂到 API 的 `/var/lib/yoao/training`。 |
+| 裸机 Host | `secrets/` 保存服务凭据。`host/logs/` 存日志，`host/tool-bin/` 存工具入口，只有 Beat 在 `host/celery/` 写入 `beat-schedule`。 |
+
+在 Docker 宿主机运行 <code v-pre>docker inspect --format '{{json .Mounts}}' &lt;容器名&gt;</code>，核对 `Type`、`Source`、`Destination` 和 `RW`。不要打印完整环境。
+
+`DATA_ROOT` 仅控制 [hostvols 指定的基础设施卷](./docker-compose#host-volumes)。LAN 部署还需保护 `AAP_PRODUCTION_STATE_DIR` 和 `caddy_data` 等独立卷。备份数据库时同时保留[对象存储及原件版本](./storage-recovery)。
 
 ### 部署器和插件实例
 
-`<状态根>` 取部署器的 `--state-root` 或 `PLUGIN_DEPLOYER_STATE_ROOT`。裸机 Host 默认 `<data_dir>/plugin-deployer/state`。不带运行配置的初始化器默认 `<YOAO_DATA_DIR>/plugin-deployer-state`。直接运行脚本且未指定目录时，默认 `~/.local/state/yoao-plugin-deployer/state`。
+`<状态根>` 默认是部署器所在机器的 `<YOAO_DATA_DIR>/plugins/state/`。独立运行时，`--state-root` 优先于 `PLUGIN_DEPLOYER_STATE_ROOT`。默认允许读取的本地构建包目录是状态根同级的 `packages/`，可用 `--allowed-build-roots` 限定其他目录。
 
 | 运行位置 | 路径与内容 |
 | --- | --- |
@@ -98,14 +115,22 @@ Compose 只把部署队列挂载给 API。Runner 通过 HTTP 领取作业。使�
 | 本机独立 Python | `<状态根>/uv-<12位随机串>/` 内有 `receipt.json`、`venv/`、`data/` 和 `logs/plugin.log`。用收据核对安装 ID，不能把随机目录名当作安装 ID。 |
 | 本机共享制品 | `<状态根>/artifact-cache/` 保存 `index.json`、`blobs/sha256/<摘要>` 和 `uv-packages/<摘要>.archive` 及同名 `.unpacked` 目录。手动指定的包仍在获准的原路径。 |
 | SSH 安装的控制端 | `<状态根>/<安装 ID>/receipt.json` 记录安装状态，`<状态根>/ssh-targets/<安装 ID>.json` 记录目标。 |
-| SSH 目标机 | 以 SSH 登录账号的 `~/.local/state/yoao-remote-plugins/` 为根。`<安装 ID>/` 下有 `launch-meta.json` 和 `data/`。容器使用 `container.env`，镜像归远端 Docker；独立 Python 使用 `venv/`、`logs/plugin.log` 和 `pid`。 |
-| SSH 目标机共享制品 | 同一根下 `packages/<摘要>.archive` 和 `.unpacked` 是包及解包目录，`.weight-cache/` 是权重缓存。实例使用的权重位于 `<安装 ID>/data/models/`。 |
+| SSH 目标机 | 在 SSH 登录账号的 `~/.local/share/yoao/plugins/instances/<安装 ID>/` 下查 `launch-meta.json` 和 `data/`。容器使用 `container.env`，镜像归远端 Docker。独立 Python 使用 `venv/`、`logs/plugin.log` 和 `pid`。 |
+| SSH 目标机共享制品 | `~/.local/share/yoao/plugins/packages/` 保存安装包与解包目录，`~/.local/share/yoao/plugins/weights/` 保存共享权重。实例实际使用的权重在 `instances/<安装 ID>/data/models/`。 |
 
 配对公钥写入目标账号的 `~/.ssh/authorized_keys`，私钥由平台加密保存。不要复制平台根密钥到 SSH 目标机。升级时保留两端收据、安装目录和队列。共享缓存中的包和权重可能仍被其他安装引用，应走卸载流程释放引用，不能直接清空。
 
-### SSH 训练节点
+### 训练节点与槽位 {#ssh-训练节点}
 
-执行器从目标机已有的 `<仓库>/apps/training-executor/.venv` 启动。`TRAINING_NODE_REMOTE_REPO_ROOT` 可指定首选仓库，其他候选为 `/opt/yoao`、`~/.local/share/yoao` 和 `~/yoao`。用户服务位于 `~/.config/systemd/user/`，槽位的 `.env` 和 `.token` 在 `~/.config/yoao-training-slots/<节点>/`。运行状态以槽位的 `TRAINING_STATE_DIR` 为准，默认根是 `/var/lib/yoao-training-executor`。
+查看槽位的 `TRAINING_STATE_DIR` 确认实际运行目录。每个槽位使用独立目录。重启时沿用原目录，不要删除锁文件或把多个槽位指向同一目录。
+
+| 配置方式 | 槽位 `.env` 和 `.token` | 默认状态根 |
+| --- | --- | --- |
+| 本机自动配置 | `<YOAO_DATA_DIR>/training/slots/<节点>/` | `<YOAO_DATA_DIR>/training/state/` |
+| SSH 自动配置 | `~/.local/share/yoao/training/slots/<节点>/` | `/var/lib/yoao/training/state/`，无权创建时使用 `~/.local/share/yoao/training/state/` |
+| 手动安装命令 | `/var/lib/yoao/training/slots/` | `/var/lib/yoao/training/state/` |
+
+SSH 执行器从目标机已有的 `<仓库>/apps/training-executor/.venv` 启动。`TRAINING_NODE_REMOTE_REPO_ROOT` 可指定首选仓库，其他候选为 `/opt/yoao`、`~/.local/share/yoao` 和 `~/yoao`。用户服务位于 `~/.config/systemd/user/`。
 
 训练冻结包和正式产物属于 `training` 用途绑定的对象存储，不能仅备份槽位目录。只读 SFTP 来源和[站点 Agent](./site-agents)不使用 SSH 插件安装目录，原件由来源方保管。
 

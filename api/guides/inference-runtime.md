@@ -24,7 +24,7 @@ last_reviewed: 2026-12-17
 | 后端控制 | `INFERENCE_BACKEND_CONTROL_URL` / `_TOKEN(_FILE)` | `/v1/backends/control` |
 | GPU 权威 | `INFERENCE_GPU_URL` / `_TOKEN(_FILE)` | `/internal/inference/gpu/v1/*` |
 
-- **专用 PostgreSQL LOGIN**：先跑迁移、`module-data-grants.sql`、`lan-production-grants.sql`，再按 `infra/docker/inference-grants.sql` 各分节（`-v grant_<cap>=1` / `-v grant_owner=1`）为 18 个闭合 profile 授权（含 `setup`/`health_observation`/`execution`/`gpu_authority`/`gpu_collector` 等，拒绝超级权限、表/序列访问或合账号）。
+- **专用 PostgreSQL LOGIN**：先跑迁移、`pg-module-owners-grants.sql`、`pg-lan-production-grants.sql`，再按 `infra/docker/pg-inference-grants.sql` 各分节（`-v grant_<cap>=1` / `-v grant_owner=1`）为 18 个闭合 profile 授权（含 `setup`/`health_observation`/`execution`/`gpu_authority`/`gpu_collector` 等，拒绝超级权限、表/序列访问或合账号）。
 
 ## 启动私有 HTTP Runtime {#inference-compose}
 
@@ -64,7 +64,7 @@ Workspace 仅传 `registry_id`、`probe_subject`、timeout 与 `CapabilityLimits
 
 ### 离线视频恢复 operator
 
-`yoao-video-restore`（需 `infra/docker/inference-grants.sql -v grant_video_restore=1` 授予 `yoao_video_restore_operator_client` 专用 `video_restore_step`）在备份恢复后原子轮换视频执行权：
+`yoao-video-restore`（需 `infra/docker/pg-inference-grants.sql -v grant_video_restore=1` 授予 `yoao_video_restore_operator_client` 专用 `video_restore_step`）在备份恢复后原子轮换视频执行权：
 
 ```bash
 yoao-video-restore --database-url-file /secure/restore-dsn --inspect

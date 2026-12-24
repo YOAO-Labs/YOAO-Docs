@@ -2,7 +2,7 @@
 audience: [dev, ops, super_admin]
 type: explanation
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-24
 ---
 
 # 模型服务接入、路由与认证
@@ -75,7 +75,7 @@ flowchart TD
 - **插件认证**：只有受平台监督、仅监听回环地址的本机插件可省略令牌。容器和远端实例由平台单独注入 `YOAO_PLUGIN_TOKEN_FILE`，显式指定的文件无效时拒绝启动。`/health` 公开不代表 `/setup` 或 `/predict` 可以匿名访问。
 - **平台侧认证与加密**：在 `PLUGIN_SECURITY_PROFILE=default` 档位下支持可选 Bearer 令牌（`auth_method=none` 或 `token`）；在 `strict` 档位下强制要求 Bearer 令牌。已保存的推理 Token 由 `api` 从根密钥 `YOAO_MASTER_KEY` 经 HKDF-SHA256 派生的 `inference_credentials` Fernet 子密钥静态加密存储。
 - **访问和管理分开**：直连令牌只用于访问服务。平台先核实插件身份与启动标识，拒绝把已经绑定注册 ID 或受管 GPU 的实例再次登记。预测前核对当前进程，不为直连创建受管路由密钥。服务换进程后，停用并重新启用连接以确认新进程；断开仅停止派发，不终止对端进程。
-- **持久化与恢复**：新装无需手配根密钥。Host 将 `master.key` 保存在 `<YOAO_DATA_DIR>/master.key`，生产和 LAN Compose 保存在宿主机的 `<YOAO_DATA_DIR>/plugin-keys/master.key`。外管时在 API 端二选一设置 `YOAO_MASTER_KEY` 或 `YOAO_MASTER_KEY_FILE`。启动时校验数据库指纹，缺失或不匹配时先恢复同批备份。
+- **持久化与恢复**：新装自动生成 `<YOAO_DATA_DIR>/keys/master.key`。仅 API 可读根密钥，其他进程只读取 `capabilities/` 下分配给自己角色的文件。外管时在 API 端二选一设置 `YOAO_MASTER_KEY` 或 `YOAO_MASTER_KEY_FILE`。启动时校验数据库指纹，密钥缺失或指纹不匹配时先恢复同批备份。
 - **编辑与轮换**：外部直连实例可通过 `PUT /api/v1/admin/ml-integrations/plugins/installations/{id}/credentials` 原地更新访问凭据（先向目标服务实时探活验证，失败不覆盖现值）；留空编辑 `token` 保留原加密值（不关闭认证）；轮换插件令牌时须两端同步更新 `YOAO_PLUGIN_TOKEN_FILE` 与注册表 Token 后重验健康（见[本机 ML 服务维护](../../ops/deploy/ml-backend-maintenance)）。
 
 ## 常见状态排查

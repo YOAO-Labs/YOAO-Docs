@@ -3,7 +3,7 @@ title: 本地开发环境搭建
 audience: [dev]
 type: tutorial
 status: stable
-last_reviewed: 2026-10-19
+last_reviewed: 2026-12-24
 ---
 
 # 本地开发
@@ -67,7 +67,11 @@ docker compose ps celery-worker celery-worker-gpu celery-worker-cpu celery-worke
 (cd apps/api && uv run python scripts/seed.py)
 ```
 
-首次下载 ~4 GB nuScenes mini 至 `~/.cache/ai-annotation-platform/nuscenes-mini`（视频示例加 `--video <path>`）。默认演示账号 `admin`/`pm`/`qa`/`anno`/`anno2`/`anno3`/`viewer` 初始密码 `123456`（重跑不重置已有账号或覆盖人工标注）。
+首次运行会下载约 4 GB 的 nuScenes mini 到 `<YOAO_CACHE_DIR>/nuscenes-mini/`。缓存根未配置时，使用 `$XDG_CACHE_HOME/yoao` 或 `~/.cache/yoao`。要让测试 API 复用已下载的点云帧，给 API 和 `seed.py` 配置相同的缓存根。视频示例可加 `--video <path>`。
+
+源码开发的持久数据默认在仓库根目录的 `./data/`。修改 `YOAO_DATA_DIR` 时，密钥、部署队列、训练状态和 DuckDB 的默认路径会随之改变。不要把数据根当作缓存清空。使用 `pnpm dev:worktree` 时，启动器会[为每种模式设置独立目录](../how-to/worktree-environments#首次启动与资源隔离)。
+
+默认演示账号 `admin`/`pm`/`qa`/`anno`/`anno2`/`anno3`/`viewer` 初始密码 `123456`（重跑不重置已有账号或覆盖人工标注）。
 
 ## 在线学习与训练执行器联调（可选）
 
@@ -83,7 +87,7 @@ docker compose ps celery-worker celery-worker-gpu celery-worker-cpu celery-worke
 (cd apps/api && PYTHONPATH=. uv run python scripts/seed.py --profile online-training)
 ```
 
-默认缓存归档于 `~/.cache/ai-annotation-platform/seed-assets`（支持 `--cache-dir`、`--offline`、`--asset-dir` 需同时含 `coco8/` 与 `coco8-seg/`）。完整验收见[实例分割在线学习验收](../how-to/validate-segmentation-online-learning)。
+素材缓存默认在 `<YOAO_CACHE_DIR>/seed-assets/`。`--cache-dir` 直接指定素材缓存目录，`--offline` 禁止下载。若使用 `--asset-dir`，目录中须同时包含 `coco8/` 和 `coco8-seg/`。完整验收见[实例分割在线学习验收](../how-to/validate-segmentation-online-learning)。
 
 ## 常用开发与迁移命令
 

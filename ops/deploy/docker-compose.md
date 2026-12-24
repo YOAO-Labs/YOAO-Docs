@@ -3,7 +3,7 @@ title: 生产部署（Docker Compose）
 audience: [ops]
 type: how-to
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-24
 ---
 
 # 生产部署（Docker Compose）
@@ -34,7 +34,7 @@ last_reviewed: 2026-12-22
 ```bash
 psql -X "$MIGRATION_PSQL_URL" -v expected_database="$DB_NAME" \
   -v assets_source_saved_io_login="$SAVED_IO_LOGIN" \
-  -f infra/docker/source-channel-saved-io-grants.sql
+  -f infra/docker/pg-assets-source-saved-io-grants.sql
 ```
 
 - 普通调用方经私网 `ASSETS_SOURCE_URL` 访问，仅挂载所需作用域令牌（宿主 `ASSETS_SOURCE_CLIENT_{READ,WRITE,CLEANUP,CONNECTIONS}_TOKEN_FILE` → 容器 `ASSETS_SOURCE_SAVED_IO_*` / `ASSETS_SOURCE_CONNECTIONS_TOKEN_FILE`）；Source 独占 `ASSETS_SOURCE_SAVED_IO_DATABASE_URL[_FILE]`、连接器加密 key、主机白名单与 SFTP 公钥。`ASSETS_SOURCE_SAVED_IO_CUTOVER_TOKEN[_FILE]` 仅给 Source 与获准 CLI（明文与 `_FILE` 二选一，未选变量须移除）。
@@ -86,7 +86,8 @@ import 桶已移除应用自动创建的 7 天规则（已登记预标输入由�
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
 | `ENVIRONMENT` **必填** | `development` | `development / staging / production` |
-| `YOAO_MASTER_KEY` / `YOAO_MASTER_KEY_FILE` / `YOAO_DATA_DIR` | 自动生成 / `./data` | 新装无需填密钥。保留宿主机 `<YOAO_DATA_DIR>/plugin-keys/master.key`，仅 API 可读。外管时只填密钥或文件路径之一，单独保管原件。参见[配套备份与恢复](/ops/upgrade-guide#master-key-cutover)。 |
+| `YOAO_DATA_DIR` | `./data` | 宿主机持久数据根。API 容器内固定为 `/var/lib/yoao`。`keys/`、`training/`、`analytics/` 等分别挂载，详见[目录与挂载表](./ml-backend-maintenance#artifact-paths)。 |
+| `YOAO_MASTER_KEY` / `YOAO_MASTER_KEY_FILE` | 留空 | 新装自动生成 `<YOAO_DATA_DIR>/keys/master.key`，仅 API 可读。外管时只填密钥或文件路径之一，单独保管原件。参见[配套备份与恢复](/ops/upgrade-guide#master-key-cutover)。 |
 | `YOAO_EDITION` | `team` | 运行版本模式：`team`（默认）要求项目显式启用已就绪推理服务，新项目不自动继承；`personal` 下兼容且活跃的推理服务对新旧项目按需自动可用（不批量写入 `project_ml_backend_pool`，单项目显式停用仍生效） |
 | `PLUGIN_SECURITY_PROFILE` / `TRUSTED_INTERNAL_NETWORKS` | `default` / 空 | 插件安全档位：`default` 放行回环与 RFC1918 私网、阻断公网 HTTP/元数据/重定向；`strict` 要求内网目标命中 `TRUSTED_INTERNAL_NETWORKS` 且强制 Bearer 令牌 |
 | `SECRET_KEY` **必填** | — | 强随机密钥（API 媒体签名；未设 `IDENTITY_EMBEDDED_SIGNING_SECRET(_FILE)` 时兼作内嵌 JWT 派生源） |
@@ -201,14 +202,14 @@ CREATE ROLE yoao_jobs_dispatch_relay_client LOGIN NOINHERIT NOSUPERUSER NOCREATE
 CREATE ROLE yoao_jobs_publication_client LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 ```
 
-普通库先装应用授权（可参考[局域网部署](./lan-production#lan-cold-start)的 `lan-production-grants.sql`），再装 Jobs 授权（模块 NOLOGIN owner 库改用 `jobs-grants.sql -v grant_dispatch=1` + `platform-grants.sql -v grant_module_execution=1`）：
+普通库先装应用授权（可参考[局域网部署](./lan-production#lan-cold-start)的 `pg-lan-production-grants.sql`），再装 Jobs 授权（模块 NOLOGIN owner 库改用 `pg-jobs-grants.sql -v grant_dispatch=1` + `pg-platform-grants.sql -v grant_module_execution=1`）：
 
 ```bash
 psql -X -U "$AAP_MIGRATION_ROLE" -d "$AAP_DB" \
   -v grant_recovery=1 \
   -v expected_database="$AAP_DB" -v migration_role="$AAP_MIGRATION_ROLE" \
   -v application_role="$AAP_APP_ROLE" -v dispatch_role=yoao_jobs_dispatch_relay_client \
-  -v publication_role=yoao_jobs_publication_client < infra/docker/jobs-grants.sql
+  -v publication_role=yoao_jobs_publication_client < infra/docker/pg-jobs-grants.sql
 ```
 
 将两份单行 `postgresql://`（勿写 `+asyncpg`）DSN 写入仓库外私有文件，配 `JOBS_DISPATCH_DATABASE_URL_FILE`（仅给恢复 worker）与 `JOBS_PUBLICATION_DATABASE_URL_FILE`（给恢复 worker 与必要 producer/消费者；Beat 不挂载）。
@@ -221,12 +222,12 @@ psql -X -U "$AAP_MIGRATION_ROLE" -d "$AAP_DB" \
 psql -X -U "$AAP_MIGRATION_ROLE" -d "$AAP_DB" \
   -v grant_media=1 -v expected_database="$AAP_DB" -v migration_role="$AAP_MIGRATION_ROLE" \
   -v assets_owner="$AAP_MIGRATION_ROLE" -v asset_media_worker_role=yoao_asset_media_worker_client \
-  < infra/docker/assets-grants.sql
+  < infra/docker/pg-assets-grants.sql
 
 psql -X -U "$AAP_MIGRATION_ROLE" -d "$AAP_DB" \
   -v grant_image=1 -v expected_database="$AAP_DB" -v migration_role="$AAP_MIGRATION_ROLE" \
   -v assets_owner="$AAP_MIGRATION_ROLE" -v asset_image_worker_role=yoao_asset_image_worker_client \
-  < infra/docker/assets-grants.sql
+  < infra/docker/pg-assets-grants.sql
 ```
 
 将单行 DSN 文件配为 `ASSETS_CELERY_VIDEO_DATABASE_URL_FILE`（挂通用 / GPU / CPU worker）与 `ASSETS_CELERY_IMAGE_DATABASE_URL_FILE`（另挂图片 worker；API / Beat / Jobs 恢复 / 维护 / 导出 / GPU 控制不挂载）。显式切 `split` 时改用 `ASSETS_MEDIA_WORKER_DATABASE_URL_FILE` / `ASSETS_IMAGES_DATABASE_URL_FILE`。
@@ -285,7 +286,10 @@ uv run celery -A app.workers.celery_app worker -l info -Q export --concurrency=2
 uv run celery -A app.workers.celery_app worker -l info -Q image-pyramid --concurrency=1 --prefetch-multiplier=1
 uv run --env-file "$JOBS_RECOVERY_ENV" python -m app.workers.jobs_dispatch
 uv run --env-file "$JOBS_RECOVERY_ENV" celery -A app.workers.celery_app worker -l info -Q jobs.recovery --concurrency=1 --prefetch-multiplier=1
-uv run celery -A app.workers.celery_app beat -l info --schedule=/tmp/celerybeat-schedule
+# 此处工作目录是 apps/api。若已指定数据根，请使用宿主机绝对路径。
+beat_dir="${YOAO_DATA_DIR:-$PWD/../../data}/host/celery"
+mkdir -p -m 0700 "$beat_dir"
+uv run celery -A app.workers.celery_app beat -l info --schedule="$beat_dir/beat-schedule"
 
 # Web 静态产物 → 宿主机 Nginx
 pnpm install --filter web && pnpm --filter web build
@@ -297,7 +301,7 @@ pnpm install --filter web && pnpm --filter web build
 
 数据库（含所有 owner 私有 schema、回执与窗口字节，不可仅导 `public`）、九用途对象及独立密钥须属同一备份代次，须覆盖 API / Worker / Beat / 清理与外部写入的全局停写门禁。本地演练见[一致备份与隔离恢复演练](./storage-recovery)。
 
-视频执行与推理路由权威绑定数据库身份。隔离恢复目标须先停源端所有写入凭据，再安装 `inference-grants.sql -v grant_video_restore=1` 并通过[离线视频恢复 operator](/api/guides/inference-runtime#离线视频恢复-operator)轮换两类权威与全局 drain 后，才允许新 claim。详见 [ADR-0160](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0160-coordinated-video-restore.md)。
+视频执行与推理路由权威绑定数据库身份。隔离恢复目标须先停源端所有写入凭据，再安装 `pg-inference-grants.sql -v grant_video_restore=1` 并通过[离线视频恢复 operator](/api/guides/inference-runtime#离线视频恢复-operator)轮换两类权威与全局 drain 后，才允许新 claim。详见 [ADR-0160](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0160-coordinated-video-restore.md)。
 
 ### 5.1 Postgres、MinIO、Redis 与卷路径
 
@@ -314,13 +318,20 @@ mc mirror anno/avatars     s3-backup/anno/avatars
 
 - **`MINIO_INPUTS_BUCKET`（`accepted-inputs`）**：必须使用能保留原始 `VersionId`、ETag 与元数据的备份方式（普通 `mc mirror` 重新 PUT 会生成新 VersionId，破坏冻结引用）。恢复顺序见[恢复顺序与物理映射](./storage-recovery#恢复顺序与物理映射)。
 - **Redis**：无业务真值，重启 / 丢失需对账 Celery 作业、重置锁 / 路由账本并评估 JWT 黑名单失效风险。
-- **宿主机统一卷路径**（`infra/compose/docker-compose.hostvols.yml` 重定向 `pgdata / miniodata / gsam2-* / sam3-* / prometheus / grafana`）：
+
+### 5.2 将基础设施卷放到指定磁盘 {#host-volumes}
+
+新建部署时，先将 `DATA_ROOT` 设为宿主机绝对路径，再创建四个子目录。`infra/compose/docker-compose.hostvols.yml` 只重定向 `pgdata`、`miniodata`、`prometheus_data` 和 `grafana_data`。确保各服务账号能写入自己的目录。
 
 ```bash
 export DATA_ROOT=/srv/annotation-data
-mkdir -p "$DATA_ROOT"/{pgdata,minio,gsam2-checkpoints,gsam2-hf-cache,sam3-checkpoints,sam3-hf-cache,prometheus,grafana}
-docker compose -f docker-compose.yml -f infra/compose/docker-compose.hostvols.yml up -d
+mkdir -p "$DATA_ROOT"/infra/{postgres,minio,prometheus,grafana}
+docker compose --env-file .env.production \
+  -f docker-compose.yml -f docker-compose.prod.yml \
+  -f infra/compose/docker-compose.hostvols.yml up -d
 ```
+
+`DATA_ROOT` 不会改变 `YOAO_DATA_DIR`、模型权重卷或插件部署队列。若 `MINIO_DATA_DIR` 已指定宿主目录，MinIO 直接使用该目录，不使用 `miniodata` 卷。后续管理同一项目时，沿用相同的 Compose 文件列表和 `DATA_ROOT`。
 
 ## 6. 升级与健康检查
 

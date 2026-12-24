@@ -4,7 +4,7 @@ description: YOAO 全角色插件市场、宿主机多节点容器部署器、�
 audience: [super_admin, project_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-24
 ---
 
 # 安装与运行管理
@@ -53,7 +53,7 @@ YOAO 对所有扩展点强制执行「发现不等于资格」：管理员显式
 
 插件市场不要求填写平台密钥。API 不挂载 Docker Socket，普通 Worker 不能领取部署任务。要在插件市场执行推理、训练器或第三方格式适配器隔离的本机/远程安装、离线包导出与更新回滚，须运行非 root 独立执行器 `scripts/ops/plugin-deployer-runner.py`（初始化器 `scripts/ops/yoao_host.py` 与 `infra/compose/docker-compose.plugin-deployer.yml` 统一完成配置）：
 
-- **本地队列与可移植宿主配置（`YOAO_RUNTIME_CONFIG`）**：与同机 API 共享 `PLUGIN_DEPLOY_OPERATIONS_DIR` 私有目录，并消费同一份 `YOAO_RUNTIME_CONFIG` 显式区分程序、持久数据、缓存与临时目录及端口，支持受监督子进程与 systemd 用户服务两种启动方式。
+- **本地队列与收据**：本地队列模式与同机 API 共享 `PLUGIN_DEPLOY_OPERATIONS_DIR`（默认 `<YOAO_DATA_DIR>/control/plugin-deployer/`）。安装收据默认保存在部署器所在节点的 `<YOAO_DATA_DIR>/plugins/state/`，不在官方目录缓存 `<YOAO_CACHE_DIR>/plugin-catalog/` 中。裸机 Host 通过 `YOAO_RUNTIME_CONFIG` 指定数据与缓存目录，支持受监督子进程和 systemd 用户服务。详见[各节点文件位置](/ops/deploy/ml-backend-maintenance#artifact-paths)。
 - **远程多节点模式（`--transport http`）与一次性配对远端节点**：常驻远程 GPU 节点可通过 `--transport http` 汇报 `docker_available`、`uv_available`、`execution_modes`、目标机平台信息（`os`/`arch`/`python_version`）及已占用端口；无常驻 Runner 的远端主机经 `/api/v1/admin/remote-nodes/*` 完成一次性指纹核验与受限公钥配对后，即可复用该节点部署与管理容器或 `uv_venv` 插件，并在直连对象存储不可达时自动建立随机临时端口的受限反向隧道。
 - **目标机制品矩阵与引用计数权重缓存**：本机、SSH、离线导出与更新共用同一目标机解析器，按目标机的系统、架构、设备与 Python 版本匹配官方目录矩阵（不支持直接提示，不要求填写源码路径）；`PluginArtifactCache` 负责空间预检、断点续传、SHA-256 原子入缓存、跨兼容版本复用权重、许可/授权范围校验及按引用计数安全清理。
 - **按需下载**：安装带权重清单的独立 uv 服务后，在[实例详情中确认许可并选择模型](./inference-install#model-weights)。缓存命中不代表已获授权。

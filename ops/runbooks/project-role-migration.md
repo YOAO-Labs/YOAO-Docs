@@ -38,13 +38,13 @@ last_reviewed: 2026-09-19
 DB=annotation_prod
 psql -U owner -d "$DB" -v grant_role_audit=1 -v expected_database="$DB" -v migration_role=owner \
   -v identity_owner=identity_code -v consumer_role=role_auditor \
-  -f infra/docker/identity-grants.sql
+  -f infra/docker/pg-identity-grants.sql
 psql -U owner -d "$DB" -v grant_role_audit=1 -v expected_database="$DB" -v migration_role=owner \
   -v workspace_owner=workspace_code -v consumer_role=role_auditor \
-  -f infra/docker/workspace-grants.sql
+  -f infra/docker/pg-workspace-grants.sql
 psql -U owner -d "$DB" -v grant_role_audit=1 -v expected_database="$DB" -v migration_role=owner \
   -v labeling_owner=labeling_code -v consumer_role=role_auditor \
-  -f infra/docker/labeling-grants.sql
+  -f infra/docker/pg-labeling-grants.sql
 psql -U owner -d "$DB" -v audit_database="$DB" <<'SQL'
 GRANT CONNECT ON DATABASE :"audit_database" TO role_auditor;
 GRANT USAGE ON SCHEMA public TO role_auditor;
@@ -52,7 +52,7 @@ GRANT SELECT ON public.alembic_version TO role_auditor;
 SQL
 ```
 
-> 若目标库之后应用 `0173`，必须重新执行 `labeling-grants.sql` 刷新 task 投影后再跑审计 CLI（固定 schema 见 `infra/docker/labeling-role-audit.schema.json`；CLI 不自动安装或刷新关系）。
+> 若目标库之后应用 `0173`，必须重新执行 `pg-labeling-grants.sql` 刷新 task 投影后再跑审计 CLI（固定 schema 见 `infra/docker/labeling-role-audit.schema.json`；CLI 不自动安装或刷新关系）。
 
 ```bash
 cd apps/api
