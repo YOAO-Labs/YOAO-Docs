@@ -23,7 +23,7 @@
 <rect x="850" y="225" width="275" height="105" rx="15" fill="#ffffff" fill-opacity="0.96" stroke="none"/>
 <rect x="850.7" y="224.5" width="275" height="105" rx="15" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.78"/>
 <rect x="849.5" y="225.6" width="275" height="105" rx="15" fill="none" stroke="#d97706" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity="0.38"/>
-<text x="987.5" y="272.3" text-anchor="middle" font-family="DiagramHand, Virgil, cursive" font-size="20" font-weight="600" fill="#1e293b"><tspan x="987.5" dy="0">miniodata</tspan><tspan x="987.5" dy="24.4">或 MINIO_DATA_DIR</tspan></text>
+<text x="987.5" y="272.3" text-anchor="middle" font-family="DiagramHand, Virgil, cursive" font-size="20" font-weight="600" fill="#1e293b"><tspan x="987.5" dy="0">rustfsdata</tspan><tspan x="987.5" dy="24.4">或 S3_DATA_DIR</tspan></text>
 <rect x="1210" y="200" width="310" height="155" rx="15" fill="#fef3c7" fill-opacity="0.96" stroke="none"/>
 <rect x="1210.7" y="199.5" width="310" height="155" rx="15" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.78"/>
 <rect x="1209.5" y="200.6" width="310" height="155" rx="15" fill="none" stroke="#d97706" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity="0.38"/>

@@ -99,7 +99,7 @@ Kubernetes 编排目前不是既定路线；如果 Compose 和服务池已无法
 />
 
 - `pgdata` 是 PostgreSQL 业务真值，必须备份。数据库恢复要与 Alembic 版本和对象存储快照协调。
-- MinIO 的 `/data` 来源是 `${MINIO_DATA_DIR:-miniodata}`：默认为 `miniodata` 命名卷，也可设为宿主绝对路径的 bind mount。它包含原始媒体、派生媒体、导入导出、反馈附件与审计归档等多个 bucket。
+- RustFS 的 `/data` 来源是 `${S3_DATA_DIR:-rustfsdata}`：默认为 `rustfsdata` 命名卷，也可设为宿主绝对路径的 bind mount（请勿直接挂载旧 MinIO 数据目录）。它包含原始媒体、派生媒体、导入导出、反馈附件与审计归档等多个 bucket。
 - Redis 当前**没有持久卷**。它不是业务系统真值，但丢失 broker、锁、限流和路由账本状态后，在途或排队作业不能假定自动恢复，应以 PostgreSQL 作业记录进行重试或对账。
 - `gsam2_*`、`sam3_*` 和 `yolo_checkpoints` 为模型权重 / 缓存卷，可重新下载但恢复时间较长。ONNXTools 与 RapidOCR 的模型是运维注入的只读目录，需保留下载源或单独备份。
 - 基础和生产 Compose 将 `${YOAO_DATA_DIR:-./data}/analytics` 绑定到容器的 `/var/lib/yoao/analytics`。LAN 使用 `duckdb` 命名卷。同步 Worker 写入 `analytics.duckdb`，API 只读。

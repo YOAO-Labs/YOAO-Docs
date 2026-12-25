@@ -75,7 +75,7 @@ docker compose --env-file .env.production \
 | `S3_BUCKET` / `S3_DATASETS_BUCKET` / `S3_BUG_REPORTS_BUCKET` | `annotations` / `datasets` / `bug-reports` | 主标注 / 数据集 / 反馈附件桶 |
 | `S3_AVATARS_BUCKET` / `S3_TRAINING_BUCKET` | `avatars` / `training` | 头像与训练冻结包；永久保留、纳入备份、不挂 lifecycle |
 | `S3_INPUTS_BUCKET` | `accepted-inputs` | 已受理推理输入桶；**必须启用 versioning**，不挂 lifecycle，不可与 `media-cache` 共用 |
-| `MINIO_DATA_DIR` / `S3_PUBLIC_URL` / `S3_USE_SSL` | `miniodata` / 空 / `false` | 卷或 bind 路径 / 外网签名 origin / 内部端点是否 TLS（公网 HTTPS 由 `S3_PUBLIC_URL` 决定） |
+| `S3_DATA_DIR` / `S3_PUBLIC_URL` / `S3_USE_SSL` | `rustfsdata` / 空 / `false` | 卷或 bind 路径（勿挂旧 `miniodata`） / 外网签名 origin / 内部端点是否 TLS（公网 HTTPS 由 `S3_PUBLIC_URL` 决定） |
 | `ML_BACKEND_STORAGE_HOST` / `ML_BACKEND_DEFAULT_URL` | 空 | 模型可达对象存储 `host:port` / 注册表单预填 URL |
 | `MASK_FORMAT_TEMP_QUOTA_BYTES` / `MAX_ENTRY_BYTES` / `MAX_ARCHIVE_FILES` / `MAX_COMPRESSION_RATIO` | `8 GiB` / `512 MiB` / `200000` / `100` | Mask 格式导入导出暂存与防压缩炸弹配额 |
 
@@ -321,7 +321,7 @@ mc mirror anno/avatars     s3-backup/anno/avatars
 
 ### 5.2 将基础设施卷放到指定磁盘 {#host-volumes}
 
-新建部署时，先将 `DATA_ROOT` 设为宿主机绝对路径，再创建四个子目录。`infra/compose/docker-compose.hostvols.yml` 只重定向 `pgdata`、`miniodata`、`prometheus_data` 和 `grafana_data`。确保各服务账号能写入自己的目录。
+新建部署时，先将 `DATA_ROOT` 设为宿主机绝对路径，再创建四个子目录。`infra/compose/docker-compose.hostvols.yml` 只重定向 `pgdata`、`rustfsdata`、`prometheus_data` 和 `grafana_data`。确保各服务账号能写入自己的目录。
 
 ```bash
 export DATA_ROOT=/srv/annotation-data
@@ -331,7 +331,7 @@ docker compose --env-file .env.production \
   -f infra/compose/docker-compose.hostvols.yml up -d
 ```
 
-`DATA_ROOT` 不会改变 `YOAO_DATA_DIR`、模型权重卷或插件部署队列。若 `MINIO_DATA_DIR` 已指定宿主目录，MinIO 直接使用该目录，不使用 `miniodata` 卷。后续管理同一项目时，沿用相同的 Compose 文件列表和 `DATA_ROOT`。
+`DATA_ROOT` 不会改变 `YOAO_DATA_DIR`、模型权重卷或插件部署队列。若 `S3_DATA_DIR` 已指定宿主目录，RustFS 直接使用该目录，不使用 `rustfsdata` 卷。后续管理同一项目时，沿用相同的 Compose 文件列表和 `DATA_ROOT`。
 
 ## 6. 升级与健康检查
 

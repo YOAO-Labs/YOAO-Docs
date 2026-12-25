@@ -62,9 +62,9 @@ last_reviewed: 2026-12-25
 | 变量 | 默认值 | 说明 |
 |---|---|---|
 | `S3_ENDPOINT` | `localhost:9000` | 宿主 API 使用的 S3 地址，不含协议前缀。 |
-| `S3_ENDPOINT_DOCKER` | `minio:9000` | — |
+| `S3_ENDPOINT_DOCKER` | `rustfs:9000` | — |
 | `S3_PUBLIC_URL` | `/minio` | 浏览器可达的对象存储根地址。DEV 用同源 /minio，由 Vite :3000 代理到 localhost:9000（或 S3_PROXY_TARGET），远程浏览器无需额外打通 9000 端口。生产应改为完整外网 URL。 容器中的 ML Backend 访问地址仍由 ML_BACKEND_STORAGE_HOST 独立控制。 |
-| `S3_ACCESS_KEY` | `minioadmin` | 对象存储访问密钥（相当于 AWS Access Key ID） 沿用 compose 自带 minio 时，这两项同时作为 minio 容器的 root 凭据（docker-compose.yml 绑定）， 后端/worker 与 minio 容器自动共用同一份；用 RustFS / 托管 S3 / OSS 时填对方的 AK/SK 即可。 |
+| `S3_ACCESS_KEY` | `minioadmin` | 对象存储访问密钥（相当于 AWS Access Key ID） 沿用 compose 自带 rustfs 时，这两项同时作为 rustfs 容器的 root 凭据（docker-compose.yml 绑定）， 后端/worker 与 rustfs 容器自动共用同一份；用托管 S3 / OSS / 其他 S3 兼容服务时填对方的 AK/SK 即可。 |
 | `S3_SECRET_KEY` | `minioadmin` | 对象存储密钥（相当于 AWS Secret Access Key）；生产环境务必更换 |
 | `AAP_SOURCE_FENCE_ACCESS_KEY` | `—` | 仅原生源端封闭运维命令使用，在操作进程中导出，不加入API或Worker配置。 |
 | `AAP_SOURCE_FENCE_SECRET_KEY` | `—` | 显式登记来源的root密钥，不写入描述文件、状态或报告。 |
@@ -123,11 +123,11 @@ last_reviewed: 2026-12-25
 | `IMAGE_PYRAMID_VIPS_CONCURRENCY` | `4` | 独立 worker 内 libvips 的像素流水线线程数；不要跟宿主 100+ 核数线性放大 RSS。 |
 | `IMAGE_PYRAMID_SRGB_PROFILE` | `/usr/share/color/icc/sRGB.icc` | 容器由 icc-profiles-free 提供；宿主开发若路径不同可覆盖。 |
 
-## 可选：把 MinIO 数据目录 bind 到宿主机路径，用于测试不同磁盘的对象存储性能。
+## 可选：把 RustFS 数据目录 bind 到宿主机路径，用于测试不同磁盘的对象存储性能。
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `MINIO_DATA_DIR` | `/mnt/fast-disk/ai-annotation-platform/minio` | 留空时继续使用 Docker 托管的 miniodata 命名卷。 |
+| `S3_DATA_DIR` | `/mnt/fast-disk/yoao/rustfs` | 留空时继续使用 Docker 托管的 rustfsdata 命名卷（请勿直接挂载旧 MinIO 数据目录）。 |
 | `ML_BACKEND_STORAGE_HOST` | `172.17.0.1:9000` | ML backend 在 docker compose 网内、平台 api 在 host 进程时, SAM 容器无法 hit host 的 localhost:9000; 设为 docker bridge 网关地址即可。 Linux: 172.17.0.1:9000; macOS/Win Docker Desktop: host.docker.internal:9000; 生产 (api/sam/minio 同 K8s 网) 留空。 |
 
 ## Optional startup observation URL and registration hint; empty avoids implicit registration.
@@ -395,7 +395,7 @@ last_reviewed: 2026-12-25
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `DATA_ROOT` | `/srv/annotation-data` | 叠加 infra/compose/docker-compose.hostvols.yml 时使用宿主机绝对路径。 新部署先在该目录下创建 infra/postgres、infra/minio、infra/prometheus、infra/grafana。 只重定向 pgdata、miniodata、prometheus_data、grafana_data，不影响 YOAO_DATA_DIR 或模型权重卷。 |
+| `DATA_ROOT` | `/srv/annotation-data` | 叠加 infra/compose/docker-compose.hostvols.yml 时使用宿主机绝对路径。 新部署先在该目录下创建 infra/postgres、infra/minio、infra/prometheus、infra/grafana。 只重定向 pgdata、rustfsdata、prometheus_data、grafana_data，不影响 YOAO_DATA_DIR 或模型权重卷。 |
 | `COMPOSE_FILE` | `docker-compose.yml:infra/compose/docker-compose.hostvols.yml` | 开发环境固定使用这些 Compose 文件时取消注释。 |
 
 ## 工作树运行时内部标识

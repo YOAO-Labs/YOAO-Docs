@@ -35,7 +35,7 @@ docker compose down -v                                                          
   - WS Pub/Sub（`notify:<uid>`、`predict:<pid>`、`video-tracker-job:<jid>`、`ml-backend-stats:global`）；
   - 路由/GPU/限流键（`ml-router:v1:*`、`gpu-arbiter:*`、`ratelimit:*`、`login_fail:<ip>`）。
   - 队列长度检查：`docker exec ai-annotation-platform-redis-1 redis-cli llen <queue>`。
-- **`minio`（`icr.io/fusion-open/minio/minio`，`:9000`/`:9001`，默认 `minioadmin/minioadmin`，卷 `miniodata`）**：按 9 个专用桶隔离存储（见[存储桶布局](../reference/storage-buckets)）。
+- **`rustfs`（`docker.io/rustfs/rustfs` `v1.1.0`，`:9000`/`:9001`，默认 `minioadmin/minioadmin`，卷 `rustfsdata`）**：按专用桶隔离存储（见[存储桶布局](../reference/storage-buckets)）。
 - **`mailpit`（`:1025`/`:8025`）**：本地邮件沙箱，只收不发（生产移除）。
 - **`audit-summary`（`infra/compose/docker-compose.experiments.yml`，`127.0.0.1:8091`）**：隔离 Go 实验，无数据库/Redis/S3 凭据，不影响本地 Python 月报。
 - **`assets-source`（`infra/compose/docker-compose.assets-source.yml`，内部 `:8767`）**：可选来源与连接管理服务（42 项 Source LOGIN 能力，独立 Fernet key；`ASSETS_SOURCE_URL` 留空走本地，设值后故障不回退）。
@@ -60,7 +60,7 @@ docker compose down -v                                                          
 
 ## Volume 与启动顺序
 
-- 核心持久化卷：`pgdata`、`miniodata`、`gsam2_{checkpoints,hf_cache}`、`sam3_{checkpoints,hf_cache}`、`yolo_checkpoints`、`{prometheus,grafana,alertmanager}_data`。`down -v` 将清空全部业务数据与缓存权重。
+- 核心持久化卷：`pgdata`、`rustfsdata`、`gsam2_{checkpoints,hf_cache}`、`sam3_{checkpoints,hf_cache}`、`yolo_checkpoints`、`{prometheus,grafana,alertmanager}_data`。`down -v` 将清空全部业务数据与缓存权重。
 - 各底层组件均配 `healthcheck`，Worker 通过 `depends_on: service_healthy` 启动；宿主机刚起 `docker compose up -d` 后若 `uvicorn` 报连库拒绝，等待 `postgres` 健康检查就绪（约 5–10 秒）。
 
 ## 相关文档
