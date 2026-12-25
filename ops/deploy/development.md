@@ -2,23 +2,36 @@
 audience: [dev, ops]
 type: how-to
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-25
 ---
 
 # 开发部署（本地）
 
-> 开发态特征：**基础设施与 Celery 进容器，API（`uvicorn --reload`）与 Web（`vite` HMR）跑宿主机**。生产部署见[生产部署](/ops/deploy/docker-compose)，两态代码差异见[运行环境形态](/dev/concepts/runtime-environments)。
+> 支持两种本地开发形态：**本机无 Docker 直连（默认，`pnpm setup` + `pnpm dev:up`）**与 **Docker Compose 开发栈（`pnpm setup:compose`，基础设施与 Celery 进容器，API 与 Web 跑宿主机）**。生产部署见[生产部署](/ops/deploy/docker-compose)，两态代码差异见[运行环境形态](/dev/concepts/runtime-environments)。
 
 ## 1. 运行形态
 
-- **宿主机**：`uvicorn :8000 --reload`（改 Python 业务码自动重载）、`vite :3000`（HMR，反代 `/api` `/ws` → `127.0.0.1:8000`）。
-- **Docker Compose（`docker-compose.yml`）**：`postgres :5432`、`redis :6379`、`minio :9000/:9001`、`mailpit :1025/:8025`、8 类 Celery worker 与单实例 `celery-beat`。其中 `celery-worker-jobs-recovery` 使用镜像内的源码，其余 7 类 worker 和 Beat 挂载 `./apps/api:/app`。
+- **本机无 Docker 直连（推荐）**：通过 `pnpm setup` 自动完成子模块、依赖、凭据、本机 PostgreSQL 16+ / Redis 7+ / S3（`rustfs`、`minio` 或 `seaweedfs`）初始化、Alembic 迁移与 6 个受限角色授权，并写入 `~/.local/share/yoao-dev/host/runtime.json`；日常用 `pnpm dev:up` / `pnpm dev:status` / `pnpm dev:logs <service>` / `pnpm dev:down` 管理宿主机 API、8 个带 `bwrap` 隔离的 Celery worker 与单实例 Beat，另起 `pnpm dev:web`（端口被占用时指定 `PORT=3002 pnpm dev:web`）。
+- **Docker Compose（`docker-compose.yml`）**：`postgres :5432`、`redis :6379`、`minio :9000/:9001`、`mailpit :1025/:8025`、8 类 Celery worker 与单实例 `celery-beat`（9 个服务共用构建镜像 `${YOAO_API_IMAGE:-yoao-api:local}`；如需在容器内复用宿主机 `known_hosts`，在 `.env` 设置 `SSH_KNOWN_HOSTS_FILE=~/.ssh/known_hosts`，留空默认只读挂载 `/dev/null` 拒绝未知主机）。其中 `celery-worker-jobs-recovery` 使用镜像内的源码，其余 7 类 worker 和 Beat 挂载 `./apps/api:/app`；宿主机另起 `uvicorn :8000 --reload` 与 `vite :3000`。
 
 > 开发端口默认绑本机，切勿暴露公网（见[端口暴露与网络安全](/ops/deploy/network-security)）。
 
 ## 2. 启动步骤
 
 <span id="development-cold-start" aria-hidden="true"></span>
+
+### 2.0 一键初始化（推荐）
+
+全新本机环境优先使用统一引导脚本：
+
+```bash
+pnpm setup:check        # 检查宿主机工具（含 libvips / ffmpeg / bwrap / PG / Redis / S3）
+pnpm setup              # 默认：无 Docker 本机直连初始化
+pnpm dev:up             # 启动宿主机 API + Celery + Beat
+pnpm dev:web            # 启动前端开发服务器
+```
+
+若要使用 Docker Compose 托管基础设施与 Celery，执行 `pnpm setup:compose` 后直接运行 `docker compose up -d --build --wait`，再按 2.3 / 2.4 启动宿主机 API 与 Web。以下 2.1–2.4 保留手动分步冷启动细节以便排障。
 
 ### 2.1 首次启动基础设施
 
@@ -67,7 +80,7 @@ JOBS_PUBLICATION_DATABASE_URL_FILE="$HOST_JOBS_PUBLICATION_FILE" pnpm dev:api
 
 ### 2.4 启动 Web（宿主机）
 
-通过 systemd 向局域网设备提供工作台时，先在主检出运行 `pnpm --filter web build:lan`，再启动 `aap-development-web.service`。服务在 3000 端口提供预编译页面，并继续代理 API、WebSocket 与对象存储。更新前端后重新运行构建命令，成功后刷新页面即可使用新版本。普通组件开发可在另一个端口运行 `PORT=3001 pnpm dev:web` 使用热更新。
+通过 systemd 向局域网设备提供工作台时，先在主检出运行 `pnpm --filter web build:lan`，再启动 `yoao-development-web.service`。服务在 3000 端口提供预编译页面，并继续代理 API、WebSocket 与对象存储。更新前端后重新运行构建命令，成功后刷新页面即可使用新版本。普通组件开发可在另一个端口运行 `PORT=3001 pnpm dev:web` 使用热更新。
 
 单独运行热更新开发服务器：
 
@@ -109,7 +122,7 @@ uv run python -m scripts.bootstrap_admin
 
 ### 主开发环境存储配置保护与定时重启 {#development-restart}
 
-仅用于已完成[本地冷启动](#development-cold-start)的 Linux 用户级 systemd 主 checkout（worktree / 拆分栈 / 生产不接入）。日常维护通过受管入口保护已登记的存储位置身份（例如 `172.17.0.1:9000`），防止在网络波动或冷启动后误将 API、`aap-development-assets-source.service`、Web `/minio` 代理或 Celery Worker 改写为 `127.0.0.1:9000`、`localhost:9000` 或 `minio:9000`：
+仅用于已完成[本地冷启动](#development-cold-start)的 Linux 用户级 systemd 主 checkout（worktree / 拆分栈 / 生产不接入）。日常维护通过受管入口保护已登记的存储位置身份（例如 `172.17.0.1:9000`），防止在网络波动或冷启动后误将 API、`yoao-development-assets-source.service`、Web `/minio` 代理或 Celery Worker 改写为 `127.0.0.1:9000`、`localhost:9000` 或 `minio:9000`：
 
 1. 安装或升级宿主保护包装器、部署清单、带 `FreeBind=yes` 的网桥 socket 模板与基础容器自启覆盖层（`infra.yml` / `workers-restart.override.yml` 的 `restart: unless-stopped`，不触碰 GPU 推理插件容器）：
 
@@ -139,18 +152,18 @@ loginctl enable-linger "$USER"
 ~/.local/bin/ai-annotation-platform-dev-restart --verify-stock-data
 ```
 
-验收依次核对 `aap-development-assets-source.service` 健康、经 `original-identity` 与 `original` 流式读回存量原图并比对字节数与 SHA-256、经真实 Web `http://127.0.0.1:3000/minio/...` 校验浏览器预签名 `Host` 匹配，以及 6 个存储 Worker 的 `StartedAt` 与容器内只读 S3 探针；缺少样本或只读 Key 失效时报告 `unverified`，绝不退化为仅凭健康探活放行。
+验收依次核对 `yoao-development-assets-source.service` 健康、经 `original-identity` 与 `original` 流式读回存量原图并比对字节数与 SHA-256、经真实 Web `http://127.0.0.1:3000/minio/...` 校验浏览器预签名 `Host` 匹配，以及 6 个存储 Worker 的 `StartedAt` 与容器内只读 S3 探针；缺少样本或只读 Key 失效时报告 `unverified`，绝不退化为仅凭健康探活放行。
 
 5. 启用每日定时重启并检查：
 
 ```bash
 systemctl --user daemon-reload
-systemctl --user enable --now aap-development-restart.timer
-systemctl --user list-timers aap-development-restart.timer
-journalctl --user -u aap-development-restart.service -n 30 --no-pager
+systemctl --user enable --now yoao-development-restart.timer
+systemctl --user list-timers yoao-development-restart.timer
+journalctl --user -u yoao-development-restart.service -n 30 --no-pager
 ```
 
-每日北京时间 04:00 仅在存储诊断通过的前提下重启开发 `assets-source`、API、Web、Celery worker 与 Beat（不重建镜像、不迁移、不重启基础设施）。部署维护前在状态目录创建 `maintenance` 文件并执行 `flock ~/.local/state/ai-annotation-platform/development-restart/restart.lock true` 等待在途重启结束，结束后删除标记；停用执行 `systemctl --user disable --now aap-development-restart.timer`。
+每日北京时间 04:00 仅在存储诊断通过的前提下重启开发 `assets-source`、API、Web、Celery worker 与 Beat（不重建镜像、不迁移、不重启基础设施）。部署维护前在状态目录创建 `maintenance` 文件并执行 `flock ~/.local/state/ai-annotation-platform/development-restart/restart.lock true` 等待在途重启结束，结束后删除标记；停用执行 `systemctl --user disable --now yoao-development-restart.timer`。
 
 ## 4. 本地使用 SDK / CLI
 
@@ -166,11 +179,12 @@ export YOAO_API_KEY=ak_...
 ## 5. 关停
 
 ```bash
-docker compose down     # 停容器，保留数据卷
-docker compose down -v  # 同时删除数据卷（清空 PG / MinIO，慎用）
+pnpm dev:down           # 本机直连模式：停止宿主机 API / Celery / Beat
+docker compose down     # Compose 模式：停容器，保留数据卷
+docker compose down -v  # Compose 模式：同时删除数据卷（清空 PG / MinIO，慎用）
 ```
 
-宿主 `pnpm dev:api` / `pnpm dev:web` 直接 `Ctrl-C`。
+单跑的宿主 `pnpm dev:api` / `pnpm dev:web` 直接 `Ctrl-C`。
 
 ## 6. 凭据邮件投递
 

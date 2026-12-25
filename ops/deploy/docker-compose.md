@@ -95,7 +95,7 @@ import 桶已移除应用自动创建的 7 天规则（已登记预标输入由�
 | `ALLOW_OPEN_REGISTRATION` / `REQUIRE_EMAIL_VERIFICATION` | `false` / 生产默认开 | 开放注册与邮箱验证（开启验证前须先部署验证 `identity-mail-v2`） |
 | `TURNSTILE_ENABLED` / `TURNSTILE_{SITE,SECRET}_KEY` / `VITE_TURNSTILE_SITE_KEY` | `false` / 空 | Cloudflare Turnstile（secret 绝不给前端） |
 | `AUDIT_RETENTION_MONTHS` / `ACCESS_TOKEN_EXPIRE_MINUTES` | `12` / `1440` | 每月 2 日归档超期审计分区 / JWT TTL（高敏环境可设 `480`） |
-| `CONNECTOR_ENCRYPTION_KEY` / `CONNECTOR_HOST_ALLOWLIST` / `CONNECTOR_DEPLOYMENT_SFTP_HOST` | 空 | Fernet 加密密钥 / 主机白名单默认值 / 部署主机 SFTP 快捷地址（公钥放 `config/ssh/known_hosts` 只读挂载） |
+| `CONNECTOR_ENCRYPTION_KEY` / `CONNECTOR_HOST_ALLOWLIST` / `CONNECTOR_DEPLOYMENT_SFTP_HOST` | 空 | Fernet 加密密钥 / 主机白名单默认值 / 部署主机 SFTP 快捷地址（容器内通过 `SSH_KNOWN_HOSTS_FILE` 只读挂载 `known_hosts`，默认 `/dev/null` 拒绝未知主机；独立 Source 另用 `ASSETS_SOURCE_SFTP_KNOWN_HOSTS_FILE`） |
 | `FRONTEND_BASE_URL` / `VITE_SENTRY_DSN` / `VITE_EXPERIMENTAL_RASTER_MASK_WEBGPU` | `http://localhost:5173` / 空 / `true` | 前端硬编码同源 `/api/v1`（不读 `VITE_API_URL`）；WebGPU 开关改动须重建 Web 镜像 |
 | `SENTRY_DSN` / `SENTRY_ENVIRONMENT` / `SENTRY_TRACES_SAMPLE_RATE` | 空 / `development` / `0.1` | 生产空 DSN 仅打 WARN |
 | 未列 `.env.example` 可选项 | `config.py` | `MAX_INVITATIONS_PER_DAY=30`、`INVITATION_TTL_DAYS=7`、`ML_PREDICT_TIMEOUT=100`、`ML_HEALTH_TIMEOUT=10`、`AUDIT_ASYNC=true`、`TASK_EVENTS_ASYNC=true`、`OFFLINE_THRESHOLD_MINUTES=5`、`LOGIN_CAPTCHA_THRESHOLD=5`、`LOGIN_FAILED_WINDOW_SECONDS=3600` |

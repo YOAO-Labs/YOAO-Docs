@@ -3,30 +3,35 @@ title: 本地开发环境搭建
 audience: [dev]
 type: tutorial
 status: stable
-last_reviewed: 2026-12-24
+last_reviewed: 2026-12-25
 ---
 
 # 本地开发
 
-API 与 Web 在宿主机热重载，PostgreSQL、Redis、MinIO、Mailpit、Celery worker 与 Beat 运行在 Compose；在线学习另配独立 `training-executor`。
+支持**本机无 Docker 直连（默认）**与 **Docker Compose** 两种本地开发形态：默认由 `scripts/ops/yoao-host.py` 在宿主机直接托管 API、Celery worker 与 Beat（配合本机 PostgreSQL、Redis 与 S3 兼容存储），Web 通过 Vite 热重载；也可选择 Compose 托管基础设施与 Celery。在线学习另配独立 `training-executor`。
 
 ## 前置依赖
 
-Node.js `>= 22`（`.nvmrc` / `engine-strict`）、pnpm `>= 10`、Python `>= 3.11` + [uv](https://docs.astral.sh/uv/)、Docker + Compose；推荐安装 [pre-commit](https://pre-commit.com/)。
+- **通用依赖**：Node.js `>= 22`（`.nvmrc` / `engine-strict`）、pnpm `>= 10`（或启用 `corepack`）、Python `3.11 / 3.12` + [uv](https://docs.astral.sh/uv/)、`ffmpeg`、`libvips`（宿主机直接处理大图金字塔时需要）、Linux `bubblewrap`（`bwrap`，用于宿主机 Worker 凭据隔离）；推荐安装 [pre-commit](https://pre-commit.com/)。
+- **本机无 Docker 直连（默认）**：本机安装 PostgreSQL `>= 16`、Redis `>= 7` 与 S3 兼容服务（`rustfs`、`minio` 或 `seaweedfs`）；无 `sudo` 权限时也可通过 `pixi` + 静态 `rustfs` 装到 `~/.local/share/yoao-dev-infra/`（引导脚本会自动探测该目录）。
+- **Docker Compose 模式（可选）**：Docker + Compose v2。
 
 ## 一次性初始化（Setup）
 
-同步 API 测试依赖并启动本地基础设施。
+使用统一引导命令完成环境校验、子模块（`TrackEval`）与 `Plugin-SDK` wheel 初始化、API / SDK 虚拟环境同步（默认对齐 Python 3.12）、前端依赖与 `codegen`、`scripts/ops/yoao-init.py` 凭据生成、数据库迁移及 6 个 PostgreSQL 受限角色授权：
 
 ```bash
-pnpm install
-
-(cd apps/api && uv sync --locked --extra test)
-
-docker compose up -d --wait postgres redis minio mailpit
+pnpm setup:check        # 仅检查宿主机前置工具与依赖
+pnpm setup              # 默认：本机无 Docker 直连初始化（含拉起本机 PG/Redis/S3 并生成 yoao-host 配置）
 ```
 
-首次冷启动须按[本地冷启动](/ops/deploy/development#development-cold-start)完成迁移与普通角色 / Jobs / 视频 / 图片受限凭据授权，切勿在未配受限凭据前直接起完整栈。
+如需改用 Docker Compose 托管基础设施与 Celery，执行：
+
+```bash
+pnpm setup:compose
+```
+
+手动分步冷启动（含受限 Jobs / 媒体角色 SQL 授权细节）见[本地冷启动](/ops/deploy/development#development-cold-start)，切勿在未配受限凭据前直接起完整栈。
 
 <span id="orca-工作树初始化" aria-hidden="true"></span>
 
@@ -45,10 +50,26 @@ python3 scripts/tests/test-orca-worktree-setup.py
 
 ## 日常启动流
 
-仅用于已完成迁移与窄授权的当前开发库（`HOST_JOBS_PUBLICATION_FILE` 指向宿主 API 受限 DSN 文件，无需 claim 凭据）：
+### 1. 本机无 Docker 直连（默认）
+
+完成 `pnpm setup` 后，由 `yoao-host.py` 统一管理 API（`:8000`）、8 个独立节点名 Celery worker 与单实例 Beat：
 
 ```bash
-docker compose up -d --wait
+pnpm dev:up             # 启动宿主机 API + Celery Worker + Beat（compact 并发）
+pnpm dev:web            # 另开终端启动前端热重载 → http://localhost:3000（端口被占用时加 PORT=3002）
+pnpm dev:status         # 查看全部宿主机服务存活状态与日志路径
+pnpm dev:logs api       # 查看指定服务脱敏日志（如 api / celery-worker）
+pnpm dev:down           # 停止全部宿主机应用进程
+```
+
+仅调试单个 FastAPI 进程（不带 Celery）时，也可直接运行 `pnpm dev:api`（带 `--reload`）。
+
+### 2. Docker Compose 模式（可选）
+
+仅用于已完成 `pnpm setup:compose` 或手动冷启动的 Compose 开发库（`HOST_JOBS_PUBLICATION_FILE` 指向宿主 API 受限 DSN 文件，无需 claim 凭据）：
+
+```bash
+docker compose up -d --build --wait
 JOBS_PUBLICATION_DATABASE_URL_FILE="$HOST_JOBS_PUBLICATION_FILE" pnpm dev:api   # 终端 1
 pnpm dev:web                                                                    # 终端 2 → http://localhost:3000
 docker compose ps celery-worker celery-worker-gpu celery-worker-cpu celery-worker-export \
@@ -56,7 +77,7 @@ docker compose ps celery-worker celery-worker-gpu celery-worker-cpu celery-worke
   celery-worker-jobs-recovery celery-beat
 ```
 
-- Celery 不热重载代码，改 `apps/api/app/workers/` 后须 `docker compose restart <worker>`。可选模块与进程矩阵见[部署矩阵](/ops/deploy/docker-compose#module-process-selection)。
+- Celery 不热重载代码，改 `apps/api/app/workers/` 后在直连模式执行 `pnpm dev:down && pnpm dev:up`，在 Compose 模式执行 `docker compose restart <worker>`。可选模块与进程矩阵见[部署矩阵](/ops/deploy/docker-compose#module-process-selection)。
 - 实时 Swagger：`http://localhost:8000/docs`；静态 API 参考：[/api/](/api/)。
 
 ## 准备演示数据（可选） {#demo-data}
@@ -69,7 +90,7 @@ docker compose ps celery-worker celery-worker-gpu celery-worker-cpu celery-worke
 
 首次运行会下载约 4 GB 的 nuScenes mini 到 `<YOAO_CACHE_DIR>/nuscenes-mini/`。缓存根未配置时，使用 `$XDG_CACHE_HOME/yoao` 或 `~/.cache/yoao`。要让测试 API 复用已下载的点云帧，给 API 和 `seed.py` 配置相同的缓存根。视频示例可加 `--video <path>`。
 
-源码开发的持久数据默认在仓库根目录的 `./data/`。修改 `YOAO_DATA_DIR` 时，密钥、部署队列、训练状态和 DuckDB 的默认路径会随之改变。不要把数据根当作缓存清空。使用 `pnpm dev:worktree` 时，启动器会[为每种模式设置独立目录](../how-to/worktree-environments#首次启动与资源隔离)。
+本机无 Docker 直连模式（`pnpm setup`）默认将数据根放在 `~/.local/share/yoao-dev`（与源码目录隔离以满足 `yoao-host.py` 沙箱约束）；Compose 开发模式默认在仓库根目录的 `./data/`。修改 `YOAO_DATA_DIR` 时，密钥、部署队列、训练状态和 DuckDB 的默认路径会随之改变。不要把数据根当作缓存清空。使用 `pnpm dev:worktree` 时，启动器会[为每种模式设置独立目录](../how-to/worktree-environments#首次启动与资源隔离)。
 
 默认演示账号 `admin`/`pm`/`qa`/`anno`/`anno2`/`anno3`/`viewer` 初始密码 `123456`（重跑不重置已有账号或覆盖人工标注）。
 

@@ -35,7 +35,7 @@ last_reviewed: 2026-12-23
 | 官方插件 | [YOAO-Plugins 目录](https://github.com/YOAO-Labs/YOAO-Plugins/blob/main/catalog-index.json) 和 [Releases](https://github.com/YOAO-Labs/YOAO-Plugins/releases) | 默认目录跟踪 `main`。按目标系统、架构、设备和 Python 版本匹配制品。独立安装包按目录中的 `package_url` 和摘要下载；容器按清单里的镜像引用和摘要拉取。权重按各自来源及许可获取。 |
 | 文档、OpenAPI 与媒体 | [YOAO-Docs 源码](https://github.com/YOAO-Labs/YOAO-Docs) 发布到 [GitHub Pages](https://yoao-labs.github.io/YOAO-Docs/) | [在线 OpenAPI](https://yoao-labs.github.io/YOAO-Docs/openapi.json) 随站点同步。核对某次平台发布时使用该标签的 `apps/api/openapi.snapshot.json`。 |
 
-下载 SDK 时，附件地址为 `https://github.com/YOAO-Labs/Plugin-SDK/releases/download/<tag>/<文件名>`。平台通过 `YOAO_INFERENCE_MANIFEST` 指定配对清单，`scripts/ci/fetch-python-artifacts.py` 先核对清单摘要，再核对 wheel。不要用最新预发布替代锁定的清单。
+下载 SDK 时，附件地址为 `https://github.com/YOAO-Labs/Plugin-SDK/releases/download/<tag>/<文件名>`。`scripts/ci/fetch-python-artifacts.py` 内置默认锁定清单 URL（也可通过 `YOAO_INFERENCE_MANIFEST` 或 `--plugin-manifest` 显式覆盖），先核对清单摘要，再核对 wheel。不要用最新预发布替代锁定的清单。
 
 [官方插件发布工作流](https://github.com/YOAO-Labs/YOAO-Plugins/blob/main/.github/workflows/plugin-python.yml)发布的独立包位于 `YOAO-Plugins` 的 `uv-<提交 SHA>` Release，配套 `SHA256SUMS`。目录列出插件不代表当前目标已有可下载的包或有权拉取镜像。缺少匹配制品时，不要拼接 URL 或复用其他设备的包。
 

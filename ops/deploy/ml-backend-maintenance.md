@@ -103,7 +103,7 @@ Compose 只把部署队列挂载给 API。Runner 通过 HTTP 领取作业。使�
 
 在 Docker 宿主机运行 <code v-pre>docker inspect --format '{{json .Mounts}}' &lt;容器名&gt;</code>，核对 `Type`、`Source`、`Destination` 和 `RW`。不要打印完整环境。
 
-`DATA_ROOT` 仅控制 [hostvols 指定的基础设施卷](./docker-compose#host-volumes)。LAN 部署还需保护 `AAP_PRODUCTION_STATE_DIR` 和 `caddy_data` 等独立卷。备份数据库时同时保留[对象存储及原件版本](./storage-recovery)。
+`DATA_ROOT` 仅控制 [hostvols 指定的基础设施卷](./docker-compose#host-volumes)。LAN 部署还需保护 `YOAO_PRODUCTION_STATE_DIR` 和 `caddy_data` 等独立卷。备份数据库时同时保留[对象存储及原件版本](./storage-recovery)。
 
 ### 部署器和插件实例
 

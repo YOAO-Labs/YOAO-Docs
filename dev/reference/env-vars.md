@@ -379,9 +379,9 @@ last_reviewed: 2026-12-25
 | 变量 | 默认值 | 说明 |
 |---|---|---|
 | `LAN_BIND_IP` | `192.168.1.20` | 固定局域网网卡地址；3030 和 8080 都由 Caddy 提供 HTTPS。 |
-| `AAP_SHARED_NETWORK` | `ai-annotation-platform_default` | 现有 PostgreSQL / MinIO / 模型服务所在 Docker 网络。 |
-| `AAP_IMAGE_TAG` | `local-production` | 应用镜像的源代码标识；每次部署保留旧标识用于回退。 |
-| `AAP_PRODUCTION_STATE_DIR` | `/srv/aap-production` | 权限 0700 的本机目录；migration-database-url 文件只提供给一次性迁移服务。 |
+| `YOAO_SHARED_NETWORK` | `ai-annotation-platform_default` | 现有 PostgreSQL / MinIO / 模型服务所在 Docker 网络。 |
+| `YOAO_IMAGE_TAG` | `local-production` | 应用镜像的源代码标识；每次部署保留旧标识用于回退。 |
+| `YOAO_PRODUCTION_STATE_DIR` | `/srv/yoao-production` | 权限 0700 的本机目录；migration-database-url 文件只提供给一次性迁移服务。 |
 
 ## Playwright 专用 seed/login/cleanup 路由总闸，默认关闭。开启后仍只允许连接
 
@@ -502,6 +502,7 @@ last_reviewed: 2026-12-25
 | `ASSETS_SOURCE_CONNECTOR_ENCRYPTION_KEY_FILE` | `—` | — |
 | `ASSETS_SOURCE_CONNECTOR_HOST_ALLOWLIST` | `[]` | Settings 数据库覆盖不存在时使用的部署回退；必须为 JSON 字符串数组，空数组不允许连接器目标出网。 |
 | `ASSETS_SOURCE_SFTP_KNOWN_HOSTS_FILE` | `—` | 可选只读 known_hosts 文件；容器内路径必须可读，未知 SFTP 主机仍被拒绝。 |
+| `SSH_KNOWN_HOSTS_FILE` | `—` | 容器化 Celery/API 可选挂载宿主机 known_hosts（如 ~/.ssh/known_hosts）；留空默认挂载 /dev/null 拒绝未知主机。 无 Docker 宿主机直连模式直接按本机 SSH 配置与显式连接器配置读取，无需仓库内 config/ssh 目录。 |
 | `ASSETS_SOURCE_S3_ENDPOINT` | `—` | I/O origin 供服务访问；public origin 供浏览器签名访问，签名后不替换 Host。 |
 | `ASSETS_SOURCE_S3_PUBLIC_ENDPOINT` | `—` | — |
 | `ASSETS_SOURCE_S3_REGION` | `us-east-1` | — |
