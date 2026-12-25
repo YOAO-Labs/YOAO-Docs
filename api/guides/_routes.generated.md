@@ -307,6 +307,7 @@
 | Method | Path |
 |---|---|
 | POST | `/login` |
+| POST | `/local-session/exchange` |
 | GET | `/me` |
 | POST | `/forgot-password` |
 | POST | `/reset-password` |
@@ -1437,4 +1438,4 @@
 
 ---
 
-_共 120 模块 / 880 路由_
+_共 120 模块 / 881 路由_

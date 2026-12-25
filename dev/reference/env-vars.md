@@ -57,30 +57,30 @@ last_reviewed: 2026-12-25
 | `EXPORT_EXECUTION_DATABASE_URL` | `—` | 仅 export worker 挂载执行控制凭据；不得向 API 注入此凭据。 |
 | `EXPORT_EXECUTION_DATABASE_URL_FILE` | `—` | — |
 
-## 对象存储 (MinIO / S3 兼容)
+## 对象存储 (S3 兼容：RustFS / MinIO / SeaweedFS / 托管 S3)
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `MINIO_ENDPOINT` | `localhost:9000` | 宿主 API 使用的 MinIO 地址，不含协议前缀。 |
-| `MINIO_ENDPOINT_DOCKER` | `minio:9000` | — |
-| `MINIO_PUBLIC_URL` | `/minio` | 浏览器可达的 MinIO 根地址。DEV 用同源 /minio，由 Vite :3000 代理到 localhost:9000，远程浏览器无需额外打通 9000 端口。生产应改为完整外网 URL。 容器中的 ML Backend 访问地址仍由 ML_BACKEND_STORAGE_HOST 独立控制。 |
-| `MINIO_ACCESS_KEY` | `minioadmin` | MinIO 访问密钥（相当于 AWS Access Key ID） 沿用 compose 自带 minio 时，这两项同时作为 minio 容器的 root 凭据（docker-compose.yml 绑定）， 后端/worker 与 minio 容器自动共用同一份；用托管 S3/OSS 时填对方的 AK/SK 即可。 |
-| `MINIO_SECRET_KEY` | `minioadmin` | MinIO 密钥（相当于 AWS Secret Access Key）；生产环境务必更换 |
+| `S3_ENDPOINT` | `localhost:9000` | 宿主 API 使用的 S3 地址，不含协议前缀。 |
+| `S3_ENDPOINT_DOCKER` | `rustfs:9000` | — |
+| `S3_PUBLIC_URL` | `/minio` | 浏览器可达的对象存储根地址。DEV 用同源 /minio，由 Vite :3000 代理到 localhost:9000（或 S3_PROXY_TARGET），远程浏览器无需额外打通 9000 端口。生产应改为完整外网 URL。 容器中的 ML Backend 访问地址仍由 ML_BACKEND_STORAGE_HOST 独立控制。 |
+| `S3_ACCESS_KEY` | `minioadmin` | 对象存储访问密钥（相当于 AWS Access Key ID） 沿用 compose 自带 rustfs 时，这两项同时作为 rustfs 容器的 root 凭据（docker-compose.yml 绑定）， 后端/worker 与 rustfs 容器自动共用同一份；用托管 S3 / OSS / 其他 S3 兼容服务时填对方的 AK/SK 即可。 |
+| `S3_SECRET_KEY` | `minioadmin` | 对象存储密钥（相当于 AWS Secret Access Key）；生产环境务必更换 |
 | `AAP_SOURCE_FENCE_ACCESS_KEY` | `—` | 仅原生源端封闭运维命令使用，在操作进程中导出，不加入API或Worker配置。 |
 | `AAP_SOURCE_FENCE_SECRET_KEY` | `—` | 显式登记来源的root密钥，不写入描述文件、状态或报告。 |
 | `AAP_TARGET_FENCE_ACCESS_KEY` | `—` | 仅整组切换回滚运维CLI使用的独立B凭据，不回退为A凭据，不加入API或Worker配置。 |
 | `AAP_TARGET_FENCE_SECRET_KEY` | `—` | — |
-| `MINIO_BUCKET` | `annotations` | 存放标注文件（图片、音频等）的桶名称 |
-| `MINIO_DATASETS_BUCKET` | `datasets` | 数据集源文件桶（图片/视频/文本原始文件） |
-| `MINIO_BUG_REPORTS_BUCKET` | `bug-reports` | Bug 反馈截图桶（180 天 lifecycle） |
-| `MINIO_MEDIA_CACHE_BUCKET` | `media-cache` | 派生媒体缓存桶（thumbnails / 视频帧 / chunks / playback，30 天 lifecycle，可重生） |
+| `S3_BUCKET` | `annotations` | 存放标注文件（图片、音频等）的桶名称 |
+| `S3_DATASETS_BUCKET` | `datasets` | 数据集源文件桶（图片/视频/文本原始文件） |
+| `S3_BUG_REPORTS_BUCKET` | `bug-reports` | Bug 反馈截图桶（180 天 lifecycle） |
+| `S3_MEDIA_CACHE_BUCKET` | `media-cache` | 派生媒体缓存桶（thumbnails / 视频帧 / chunks / playback，30 天 lifecycle，可重生） |
 | `POINT_CLOUD_LOD_DIR` | `/srv/yoao/point-cloud-lod` | 可选：已发布的点云分层数据目录。API 只读挂载，未配置时工作台读取原始点云。 |
-| `MINIO_AUDIT_ARCHIVE_BUCKET` | `audit-archive` | 审计冷分区归档桶（永久保留，合规相关，建议开启 versioning + object lock） |
-| `MINIO_IMPORT_BUCKET` | `import` | 导入预标注产物桶（7 天 lifecycle，短生命周期） |
-| `MINIO_EXPORT_BUCKET` | `export` | 导出标注产物桶（7 天 lifecycle，短生命周期） |
-| `MINIO_AVATARS_BUCKET` | `avatars` | 用户头像桶（永久保留，不可重生，纳入备份；不挂 lifecycle） |
-| `MINIO_TRAINING_BUCKET` | `training` | Immutable training datasets, model artifacts and SHA256 base-model assets; no automatic expiration. Bucket names are scoped to one endpoint/environment; node caches are prepared independently. |
-| `MINIO_INPUTS_BUCKET` | `accepted-inputs` | 已受理的不可变输入对象使用独立启用版本控制的桶，不配置自动过期。 |
+| `S3_AUDIT_ARCHIVE_BUCKET` | `audit-archive` | 审计冷分区归档桶（永久保留，合规相关，建议开启 versioning + object lock） |
+| `S3_IMPORT_BUCKET` | `import` | 导入预标注产物桶（7 天 lifecycle，短生命周期） |
+| `S3_EXPORT_BUCKET` | `export` | 导出标注产物桶（7 天 lifecycle，短生命周期） |
+| `S3_AVATARS_BUCKET` | `avatars` | 用户头像桶（永久保留，不可重生，纳入备份；不挂 lifecycle） |
+| `S3_TRAINING_BUCKET` | `training` | Immutable training datasets, model artifacts and SHA256 base-model assets; no automatic expiration. Bucket names are scoped to one endpoint/environment; node caches are prepared independently. |
+| `S3_INPUTS_BUCKET` | `accepted-inputs` | 已受理的不可变输入对象使用独立启用版本控制的桶，不配置自动过期。 |
 
 ## 项目受控训练默认关闭。API 分域签发训练与预览租约，监督器使用节点登记时发放的槽位凭据。
 
@@ -123,11 +123,11 @@ last_reviewed: 2026-12-25
 | `IMAGE_PYRAMID_VIPS_CONCURRENCY` | `4` | 独立 worker 内 libvips 的像素流水线线程数；不要跟宿主 100+ 核数线性放大 RSS。 |
 | `IMAGE_PYRAMID_SRGB_PROFILE` | `/usr/share/color/icc/sRGB.icc` | 容器由 icc-profiles-free 提供；宿主开发若路径不同可覆盖。 |
 
-## 可选：把 MinIO 数据目录 bind 到宿主机路径，用于测试不同磁盘的对象存储性能。
+## 可选：把 RustFS 数据目录 bind 到宿主机路径，用于测试不同磁盘的对象存储性能。
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `MINIO_DATA_DIR` | `/mnt/fast-disk/ai-annotation-platform/minio` | 留空时继续使用 Docker 托管的 miniodata 命名卷。 |
+| `S3_DATA_DIR` | `/mnt/fast-disk/yoao/rustfs` | 留空时继续使用 Docker 托管的 rustfsdata 命名卷（请勿直接挂载旧 MinIO 数据目录）。 |
 | `ML_BACKEND_STORAGE_HOST` | `172.17.0.1:9000` | ML backend 在 docker compose 网内、平台 api 在 host 进程时, SAM 容器无法 hit host 的 localhost:9000; 设为 docker bridge 网关地址即可。 Linux: 172.17.0.1:9000; macOS/Win Docker Desktop: host.docker.internal:9000; 生产 (api/sam/minio 同 K8s 网) 留空。 |
 
 ## Optional startup observation URL and registration hint; empty avoids implicit registration.
@@ -213,7 +213,7 @@ last_reviewed: 2026-12-25
 | `ASSET_CLEANUP_S3_ACCESS_KEY_FILE` | `—` | — |
 | `ASSET_CLEANUP_S3_SECRET_KEY_FILE` | `—` | — |
 | `ASSET_CLEANUP_BUCKET` | `—` | — |
-| `ASSET_CLEANUP_INPUTS_BUCKET` | `accepted-inputs` | 独立进程须与 MINIO_INPUTS_BUCKET 完全一致；Compose overlay 从 MINIO_INPUTS_BUCKET 取值。 |
+| `ASSET_CLEANUP_INPUTS_BUCKET` | `accepted-inputs` | 独立进程须与 S3_INPUTS_BUCKET 完全一致；Compose overlay 从 S3_INPUTS_BUCKET 取值。 |
 | `ASSET_CLEANUP_S3_ENDPOINT` | `—` | — |
 | `ASSET_CLEANUP_S3_REGION` | `us-east-1` | — |
 | `ASSET_CLEANUP_POLL_SECONDS` | `5` | — |
@@ -395,7 +395,7 @@ last_reviewed: 2026-12-25
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `DATA_ROOT` | `/srv/annotation-data` | 叠加 infra/compose/docker-compose.hostvols.yml 时使用宿主机绝对路径。 新部署先在该目录下创建 infra/postgres、infra/minio、infra/prometheus、infra/grafana。 只重定向 pgdata、miniodata、prometheus_data、grafana_data，不影响 YOAO_DATA_DIR 或模型权重卷。 |
+| `DATA_ROOT` | `/srv/annotation-data` | 叠加 infra/compose/docker-compose.hostvols.yml 时使用宿主机绝对路径。 新部署先在该目录下创建 infra/postgres、infra/minio、infra/prometheus、infra/grafana。 只重定向 pgdata、rustfsdata、prometheus_data、grafana_data，不影响 YOAO_DATA_DIR 或模型权重卷。 |
 | `COMPOSE_FILE` | `docker-compose.yml:infra/compose/docker-compose.hostvols.yml` | 开发环境固定使用这些 Compose 文件时取消注释。 |
 
 ## 工作树运行时内部标识
@@ -453,6 +453,7 @@ last_reviewed: 2026-12-25
 | `NOTIFICATION_CHANNEL_VERIFY_RATE_LIMIT_PER_MINUTE` | `5` | 每用户每通道 verify-address 限流上限（次/分钟，1..60）与 Beat 扫描间隔（秒，2..300）。 |
 | `NOTIFICATION_CHANNEL_SWEEP_INTERVAL_SECONDS` | `10` | — |
 | `YOAO_EDITION` | `team` | 运行版本模式（team | personal）；默认 team。team 下项目显式启用已就绪推理服务；personal 下兼容且活跃的服务按需自动对项目可用（显式停用仍生效）。 |
+| `YOAO_RUNTIME` | `compose` | 运行时模式: compose | host | desktop（仅决定基础设施/会话管理，不授予个人版或超管权限） |
 | `PLUGIN_SECURITY_PROFILE` | `default` | 部署级插件安全档位（default | strict）；默认 default，仅需多租户或公网高隔离时显式设为 strict。 |
 | `TRUSTED_INTERNAL_NETWORKS` | `—` | 仅在 PLUGIN_SECURITY_PROFILE=strict 时生效：受信任内网 CIDR/主机列表（逗号分隔或 JSON 数组）。 |
 | `PLUGIN_OFFICIAL_CATALOG_REPO` | `YOAO-Labs/YOAO-Plugins` | 官方插件目录远端同步源（owner/repo 或 https://github.com/owner/repo）与默认引用（分支/标签/提交）。 |
@@ -639,7 +640,7 @@ last_reviewed: 2026-12-25
 | `ASSETS_MEDIA_S3_REGION` | `us-east-1` | — |
 | `ASSETS_MEDIA_DATASETS_BUCKET` | `—` | — |
 | `ASSETS_MEDIA_CACHE_BUCKET` | `—` | — |
-| `ASSETS_MEDIA_INPUTS_BUCKET` | `—` | 独立 Assets Media 控制端和图片 Worker 的输入桶；Compose 默认继承 MINIO_INPUTS_BUCKET。 |
+| `ASSETS_MEDIA_INPUTS_BUCKET` | `—` | 独立 Assets Media 控制端和图片 Worker 的输入桶；Compose 默认继承 S3_INPUTS_BUCKET。 |
 | `AAP_ASSETS_ADDITIONAL_ORIGINAL_ENDPOINT` | `http://private-minio:9000` | 可选的只读原始对象目标：仅 owner 许可且端点、桶及物理身份完全匹配时使用。 API、独立 Media 控制/执行器和 Images 执行器必须配置相同端点与桶；使用仅允许读取的独立凭据。 未使用时保持全部未设置；使用时四项全部必填。密钥可改用对应的 _FILE 变量，不能同时设置。 |
 | `AAP_ASSETS_ADDITIONAL_ORIGINAL_BUCKET` | `fixture-originals` | — |
 | `AAP_ASSETS_ADDITIONAL_ORIGINAL_ACCESS_KEY` | `—` | — |
@@ -673,7 +674,7 @@ last_reviewed: 2026-12-25
 | `ASSETS_IMAGES_S3_ACCESS_KEY_FILE` | `—` | — |
 | `ASSETS_IMAGES_S3_SECRET_KEY_FILE` | `—` | — |
 | `ASSETS_IMAGES_POLL_SECONDS` | `5` | — |
-| `ASSETS_IMAGES_LEGACY_BUCKET` | `—` | 留空依次使用 MINIO_BUCKET / MINIO_BUCKET_ANNOTATIONS；独立进程必须显式选定历史 Task 桶。 |
+| `ASSETS_IMAGES_LEGACY_BUCKET` | `—` | 留空依次使用 S3_BUCKET / S3_BUCKET_ANNOTATIONS；独立进程必须显式选定历史 Task 桶。 |
 | `ASSETS_IMAGES_SRGB_PROFILE` | `—` | 留空使用 IMAGE_PYRAMID_SRGB_PROFILE，再使用镜像内的 ICC 文件。 |
 | `ASSETS_IMAGES_NATIVE_STORAGE_URL` | `—` | 可选 Native 保存目标签名绑定；只有启用 Native 金字塔的部署才设置。 URL 与对应 token(_FILE) 必须成对，部分配置拒绝启动；未配置时该调用方保持关闭， 不读取当前缓存桶凭据，也不回退到其他签名方。token 内容分别与 Source 的 ASSETS_SOURCE_NATIVE_PYRAMID_WRITER_TOKEN / READER_TOKEN 相同，但使用各自可读文件。 URL 必须是实际进程可达 origin：Compose 内默认使用 http://assets-source:8767， 宿主直跑的 API/Celery 必须改用映射地址，不能使用容器 DNS 名。 图片执行器与 API 本地执行器（writer）： |
 | `ASSETS_IMAGES_NATIVE_STORAGE_TOKEN` | `—` | — |
