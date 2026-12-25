@@ -48,7 +48,7 @@ ORCA_ROOT_PATH="/path/to/source-checkout" ORCA_WORKTREE_PATH="$PWD" bash scripts
 python3 scripts/tests/test-orca-worktree-setup.py
 ```
 
-随后运行 `pnpm dev:worktree`（需后台任务加 `-- up --with-worker`）即可自动隔离库、Redis、十个 bucket 与端口，详见[独立工作树开发环境](../how-to/worktree-environments)。
+随后运行 `pnpm dev:worktree`（需后台任务加 `-- up --with-worker`；后台/Agent 模式加 `-- up --with-worker --detach --json`）即可自动隔离库、Redis、十个 bucket 与端口，详见[独立工作树开发环境](../how-to/worktree-environments)。
 
 ## 日常启动流
 
