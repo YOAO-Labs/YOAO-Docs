@@ -33,7 +33,7 @@ last_reviewed: 2026-12-21
 
 - `internal`：已核对归属的客户端端点。
 - `ml`：内部协议 + `ML_BACKEND_STORAGE_HOST`（为空退回内部端点，不继承浏览器公网地址）。
-- `browser`：绝对 `MINIO_PUBLIC_URL` 用公共 origin 签名；相对 `/minio` 用内部端点签名并仅返回代理路径（见[部署签名契约](/ops/deploy/docker-compose#对象存储访问与签名契约)）。
+- `browser`：绝对 `S3_PUBLIC_URL` 用公共 origin 签名；相对 `/minio` 用内部端点签名并仅返回代理路径（见[部署签名契约](/ops/deploy/docker-compose#对象存储访问与签名契约)）。
 
 ## 存储连接器、作用域与加密
 
@@ -92,15 +92,15 @@ flowchart TD
 
 | 用途（`purpose`） | 默认桶配置 | 切换契约 | 保存目标（`storage_ref`）隔离语义 |
 | :--- | :--- | :--- | :--- |
-| `avatars` | `MINIO_AVATARS_BUCKET` | `reviewed_avatar_switch` | `AvatarUpload`（`_aap_managed/avatars/`）+ `VersionId` 回执 |
-| `bug_reports` | `MINIO_BUG_REPORTS_BUCKET` | `reviewed_bug_attachment_switch` | `BugAttachmentUpload`（`_aap_managed/bug-reports/`，180 天期限） |
-| `audit_archive` | `MINIO_AUDIT_ARCHIVE_BUCKET` | `reviewed_audit_archive_switch` | `AuditArchiveOutput`（`_aap_managed/audit-archive/`） |
-| `export` | `MINIO_EXPORT_BUCKET` | `reviewed_export_switch` | `ExportOutput` / `ExportMediaBundle`（`_yoao_managed/export/`，7 天期限） |
-| `import` | `MINIO_IMPORT_BUCKET` | `reviewed_import_switch` | `PredictionInputLease`、`ManagedOriginalCreation.staging_ref`、`MaskFormatUpload` |
-| `datasets` | `MINIO_DATASETS_BUCKET` | `reviewed_dataset_switch` | `ManagedOriginalCreation` 唯一写入、`DatasetAssetLocation` / `DatasetAuxiliaryOriginal` |
-| `media_cache` | `MINIO_MEDIA_CACHE_BUCKET` | `reviewed_media_cache_switch` | `OriginalCacheEntry`、`ThumbnailOutput`、`ImagePyramidOutput`、`VideoDerivativeOutput` |
-| `annotations` | `MINIO_BUCKET` | `reviewed_annotations_switch` | `TaskOriginal`、`RasterMaskObject`、`CommentAttachmentUpload`、`GuideAssetUpload` |
-| `training` | `MINIO_TRAINING_BUCKET` | `reviewed_training_switch` | 数据版本、实验、预览、样本评估、主动学习五类 owner 独立前缀 |
+| `avatars` | `S3_AVATARS_BUCKET` | `reviewed_avatar_switch` | `AvatarUpload`（`_aap_managed/avatars/`）+ `VersionId` 回执 |
+| `bug_reports` | `S3_BUG_REPORTS_BUCKET` | `reviewed_bug_attachment_switch` | `BugAttachmentUpload`（`_aap_managed/bug-reports/`，180 天期限） |
+| `audit_archive` | `S3_AUDIT_ARCHIVE_BUCKET` | `reviewed_audit_archive_switch` | `AuditArchiveOutput`（`_aap_managed/audit-archive/`） |
+| `export` | `S3_EXPORT_BUCKET` | `reviewed_export_switch` | `ExportOutput` / `ExportMediaBundle`（`_yoao_managed/export/`，7 天期限） |
+| `import` | `S3_IMPORT_BUCKET` | `reviewed_import_switch` | `PredictionInputLease`、`ManagedOriginalCreation.staging_ref`、`MaskFormatUpload` |
+| `datasets` | `S3_DATASETS_BUCKET` | `reviewed_dataset_switch` | `ManagedOriginalCreation` 唯一写入、`DatasetAssetLocation` / `DatasetAuxiliaryOriginal` |
+| `media_cache` | `S3_MEDIA_CACHE_BUCKET` | `reviewed_media_cache_switch` | `OriginalCacheEntry`、`ThumbnailOutput`、`ImagePyramidOutput`、`VideoDerivativeOutput` |
+| `annotations` | `S3_BUCKET` | `reviewed_annotations_switch` | `TaskOriginal`、`RasterMaskObject`、`CommentAttachmentUpload`、`GuideAssetUpload` |
+| `training` | `S3_TRAINING_BUCKET` | `reviewed_training_switch` | 数据版本、实验、预览、样本评估、主动学习五类 owner 独立前缀 |
 
 详见[消费方固定存储归属](./original-access-and-retention#消费方固定存储归属-savedtarget)。
 

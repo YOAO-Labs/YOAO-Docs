@@ -27,7 +27,7 @@ last_reviewed: 2026-12-24
 
 - ML Backend 注册 URL 必须是 worker 可达的 LAN 地址或内部域名，不能填只对 ML 主机自身有效的 loopback。
 - worker 签发给 ML Backend 的媒体 URL 可用 `ML_BACKEND_STORAGE_HOST=<minio-host>:9000` 切换成 ML 网络视角。该值只写 host 与端口，协议由对象存储配置决定。
-- 浏览器和远程 SDK 使用另一个视角：`MINIO_PUBLIC_URL` 必须是客户端可达的 HTTPS 地址或同源路径。它与 `ML_BACKEND_STORAGE_HOST` 不能互相替代。
+- 浏览器和远程 SDK 使用另一个视角：`S3_PUBLIC_URL` 必须是客户端可达的 HTTPS 地址或同源路径。它与 `ML_BACKEND_STORAGE_HOST` 不能互相替代。
 
 详见 [容器网络与 loopback 限制](../troubleshooting/container-networking)。
 
@@ -88,7 +88,7 @@ Kubernetes 编排目前不是既定路线；如果 Compose 和服务池已无法
 | 可选 Training Executor     | 无暴露外部端口（拉取式客户端）                   | 仅出站访问 API 内部接口与 MinIO 预签名 URL；凭据文件通过 Docker secret 隔离                 |
 | 可选监控                   | 9090 / 3001 / 9093                               | 默认 profile 不启动；启动后只限内网 / VPN                                                   |
 
-客户端通过 `MINIO_PUBLIC_URL` 获取对象的预签名 URL，不意味着要把 MinIO 原生 9000 端口直接公开。可以使用受 TLS 保护的同源反代路径或独立对象存储域名。详细边界见 [端口暴露与网络安全](/ops/deploy/network-security)。
+客户端通过 `S3_PUBLIC_URL` 获取对象的预签名 URL，不意味着要把 MinIO 原生 9000 端口直接公开。可以使用受 TLS 保护的同源反代路径或独立对象存储域名。详细边界见 [端口暴露与网络安全](/ops/deploy/network-security)。
 
 ## 数据卷与持久化
 

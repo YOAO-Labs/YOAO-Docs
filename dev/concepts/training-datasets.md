@@ -139,7 +139,7 @@ last_reviewed: 2026-12-22
 
 ### 5.3 存储前缀、清理与队列拓扑
 
-`MINIO_TRAINING_BUCKET`（默认 `training`，**禁止配置桶级自动过期**）下含 5 类前缀（各实体均持不可变内部 `storage_ref`；删除采用「同事务写 `training_storage_deletions` → 提交后物理删除 → 失败由 Beat 每分钟按 `FOR UPDATE SKIP LOCKED` 每次最多 `100` 条补偿」两阶段清理）：
+`S3_TRAINING_BUCKET`（默认 `training`，**禁止配置桶级自动过期**）下含 5 类前缀（各实体均持不可变内部 `storage_ref`；删除采用「同事务写 `training_storage_deletions` → 提交后物理删除 → 失败由 Beat 每分钟按 `FOR UPDATE SKIP LOCKED` 每次最多 `100` 条补偿」两阶段清理）：
 
 - 数据版本素材：`projects/{project_id}/datasets/{version_id}/media/`
 - 数据版本打包：`projects/{project_id}/datasets/{version_id}/attempts/{attempt_id}/dataset.zip`

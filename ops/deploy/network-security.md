@@ -23,7 +23,7 @@ last_reviewed: 2026-10-26
 | 8080               | api 容器（`8080:8000`）             | 仅回环 `127.0.0.1`  | FastAPI/uvicorn，严禁直开公网                                            |
 | 5432               | postgres                            |    ❌ **不发布**    | prod 中 `ports: !reset []`；容器间走内网 `postgres:5432`                 |
 | 6379               | redis                               |    ❌ **不发布**    | 同上 `redis:6379`                                                        |
-| 9000 / 9001        | MinIO API / 控制台                  |    ❌ **不发布**    | 同上 `minio:9000`；对外访问靠 `MINIO_PUBLIC_URL`（见 §3.3）              |
+| 9000 / 9001        | MinIO API / 控制台                  |    ❌ **不发布**    | 同上 `minio:9000`；对外访问靠 `S3_PUBLIC_URL`（见 §3.3）              |
 | 8025 / 1025        | mailpit（仅 dev）                   |    ❌ **无服务**    | 生产移除该服务；发信须配真实中继                                         |
 | 8001–8005          | 可选 ML Backend profile             |  ⚠️ 当前发布到宿主  | 叠加文件不自动收紧绑定；须用绑定覆盖、安全组或 `DOCKER-USER` 限可信内网  |
 | 9090 / 3001 / 9093 | Prometheus / Grafana / Alertmanager |    ⚠️ 仅内网/VPN    | 监控 profile，默认不启动                                                 |
@@ -39,7 +39,7 @@ last_reviewed: 2026-10-26
 | **Docker 端口映射绕过 ufw**      | `ports: 0.0.0.0:8080` 写 `DOCKER` 链，优先级高于 ufw | 显式绑 `127.0.0.1:` / 内网 IP，或用 `DOCKER-USER` 链     |
 | **`/docs` `/openapi.json` 泄露** | 暴露完整 API 结构                                    | 反代按 path 限制或生产关闭 docs                          |
 | **`/metrics` 泄露内部路由**      | 暴露内部端点与流量特征                               | 反代配置 `allow 10.0.0.0/8; deny all`                    |
-| **presigned URL 指向内网**       | 远程客户端 API 通但上传/下载失败                     | 配置对外可达的 `MINIO_PUBLIC_URL`（§3.3）                |
+| **presigned URL 指向内网**       | 远程客户端 API 通但上传/下载失败                     | 配置对外可达的 `S3_PUBLIC_URL`（§3.3）                |
 
 ### 2.1 绑定回环或内网网卡（推荐）
 
@@ -101,8 +101,8 @@ export YOAO_API_KEY=ak_...
 
 上传（`upload-init` → 预签名 PUT）与下载（绝对 URL）由客户端直接访问对象存储，不携带平台认证头。若签名指向内网地址（如 `http://minio:9000`），远程上传下载会超时或失败：
 
-- 将 `MINIO_PUBLIC_URL` 设为远程可达的 HTTPS 地址（详见[生产部署](/ops/deploy/docker-compose)）。
-- `MINIO_USE_SSL` 仅控制 API/worker 到内部 `MINIO_ENDPOINT` 的连接协议，不替代 `MINIO_PUBLIC_URL` 的 HTTPS 配置。
+- 将 `S3_PUBLIC_URL` 设为远程可达的 HTTPS 地址（详见[生产部署](/ops/deploy/docker-compose)）。
+- `S3_USE_SSL` 仅控制 API/worker 到内部 `S3_ENDPOINT` 的连接协议，不替代 `S3_PUBLIC_URL` 的 HTTPS 配置。
 
 ### 3.4 只读站点 Agent 出站边界
 
@@ -121,7 +121,7 @@ export YOAO_API_KEY=ak_...
 - [ ] 公网仅放行 `443`，反代终结 TLS 且启用有效证书与 HSTS
 - [ ] `ENVIRONMENT=production`、强随机 `SECRET_KEY`、显式 `CORS_ALLOW_ORIGINS`（见[安全模型](/ops/security/)）
 - [ ] `/metrics` 仅内网 `allow`
-- [ ] `MINIO_PUBLIC_URL` 对外 HTTPS 可达、`MINIO_USE_SSL` 与内部 `MINIO_ENDPOINT` 一致、默认凭据已替换
+- [ ] `S3_PUBLIC_URL` 对外 HTTPS 可达、`S3_USE_SSL` 与内部 `S3_ENDPOINT` 一致、默认凭据已替换
 - [ ] Redis 启用 `requirepass` 且 `REDIS_URL` 同步含密
 - [ ] 生产无 Mailpit；需要发信时已配真实中继
 - [ ] 远程 SDK 使用 `https://` 与 `0600` 配置文件；监控端口（`9090`/`3001`/`9093`）仅内网/VPN 可达

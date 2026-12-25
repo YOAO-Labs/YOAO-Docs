@@ -125,7 +125,7 @@ PY
 | --- | --- | --- | --- |
 | `0175`–`0189` | 训练版本 / 实验 / 回流 / 配方 / 预览 / 评估 / 谱系 / 搜索 / 主动选样 / 清理意图 | API、`default`/`export`/`cleanup` Worker、Beat；契约变化重建执行器与推理镜像 | 停领并保留产物，勿以降级替代资源结算 |
 | `0190`–`0193` | 推理凭据修订、预测快照、分任务发布与自动策略 | API、预测 / 策略 Worker、Beat | 存在分割发布 / 策略时拒有损降级 |
-| `0194`–`0205` | 内容身份、九用途绑定、存储位置、目录扫描、原地引用与周期同步 | API、`default`/`worker_direct` Worker、Beat | 先统一 `MINIO_ENDPOINT` 再跑[定位回填](/dev/concepts/storage-connections#内容身份与兼容回填)与[旧原件补算](/dev/concepts/storage-connections#显式补算旧托管原件)；非空禁降级 |
+| `0194`–`0205` | 内容身份、九用途绑定、存储位置、目录扫描、原地引用与周期同步 | API、`default`/`worker_direct` Worker、Beat | 先统一 `S3_ENDPOINT` 再跑[定位回填](/dev/concepts/storage-connections#内容身份与兼容回填)与[旧原件补算](/dev/concepts/storage-connections#显式补算旧托管原件)；非空禁降级 |
 | `0206`–`0215` | 个人视图、质量检测、占用快照、原图缓存归属、位置访问维护 | API、`default`/`cleanup`/`ml` Worker、Beat | 未收尾访问禁按 TTL 强清 |
 | `0216`–`0267` | 27 类对象归属、版本化预标输入、九用途切换、迁移清单/复制/窗口/封存/发布/切换、站点 Agent 与备用来源 | API 及全部存储消费 Worker、Beat | 逐项顺序与禁降级边界见[一致备份与隔离恢复演练](/ops/deploy/storage-recovery) |
 

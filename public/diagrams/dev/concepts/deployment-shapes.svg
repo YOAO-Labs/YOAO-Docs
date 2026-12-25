@@ -109,7 +109,7 @@
 <polyline points="160,575 160,625 790,625 790,595" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.84" stroke-dasharray="10 8"/>
 <polyline points="159.6,575.6 160.7,624.6 789.6,625.6 790.7,594.6" fill="none" stroke="#2563eb" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.35" stroke-dasharray="10 8"/>
 <path d="M 795.7495595182372 604.3777697426546 L 790 595 L 784.2504404817628 604.3777697426546" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="495" y="617.6" text-anchor="middle" font-family="DiagramHand, Virgil, cursive" font-size="16" font-weight="500" fill="#2563eb"><tspan x="495" dy="0">MINIO_PUBLIC_URL（客户端视角）</tspan></text>
+<text x="495" y="617.6" text-anchor="middle" font-family="DiagramHand, Virgil, cursive" font-size="16" font-weight="500" fill="#2563eb"><tspan x="495" dy="0">S3_PUBLIC_URL（客户端视角）</tspan></text>
 <rect x="40" y="680" width="1520" height="325" rx="15" fill="#ede9fe" fill-opacity="0.68" stroke="none"/>
 <rect x="40.7" y="679.5" width="1520" height="325" rx="15" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.5304000000000001" stroke-dasharray="10 8"/>
 <rect x="39.5" y="680.6" width="1520" height="325" rx="15" fill="none" stroke="#7c3aed" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity="0.2584" stroke-dasharray="10 8"/>

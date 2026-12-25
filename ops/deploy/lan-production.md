@@ -19,8 +19,8 @@ last_reviewed: 2026-12-24
 | `YOAO_SHARED_NETWORK` / `YOAO_PRODUCTION_STATE_DIR` | 基础设施共享 Docker 网络 / `0700` 宿主绝对路径 |
 | `ENVIRONMENT` / `DEBUG` / `E2E_SEED_ENABLED` / `ALEMBIC_AUTO_UPGRADE` | `production` / `false` / `false` / `false` |
 | `DATABASE_URL` / `REDIS_URL` | 新应用角色连接 `annotation_production` / `redis://redis-production:6379/0` |
-| `MINIO_ENDPOINT` / `MINIO_USE_SSL` / `MINIO_PUBLIC_URL` / `ML_BACKEND_STORAGE_HOST` | `minio:9000` / `false` / `/minio` / `minio:9000` |
-| `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` | 仅限 10 个生产桶的新凭据 |
+| `S3_ENDPOINT` / `S3_USE_SSL` / `S3_PUBLIC_URL` / `ML_BACKEND_STORAGE_HOST` | `minio:9000` / `false` / `/minio` / `minio:9000` |
+| `S3_ACCESS_KEY` / `S3_SECRET_KEY` | 仅限 10 个生产桶的新凭据 |
 | `GPU_ARBITER_MODE` / `GPU_ARBITER_ROLLOUT_ENABLED` | `observe` / `false` |
 | `FRONTEND_BASE_URL` / `CORS_ALLOW_ORIGINS` | `https://<LAN_BIND_IP>:3030` / 同 origin JSON 数组 |
 | `SECRET_KEY` / `ALLOW_OPEN_REGISTRATION` | 强随机密钥（可选 `IDENTITY_EMBEDDED_SIGNING_SECRET(_FILE)`） / `false` |

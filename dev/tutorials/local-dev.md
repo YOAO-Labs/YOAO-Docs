@@ -18,11 +18,11 @@ last_reviewed: 2026-12-25
 
 ## 一次性初始化（Setup）
 
-使用统一引导命令完成环境校验、子模块（`TrackEval`）与 `Plugin-SDK` wheel 初始化、API / SDK 虚拟环境同步（默认对齐 Python 3.12）、前端依赖与 `codegen`、`scripts/ops/yoao-init.py` 凭据生成、数据库迁移及 6 个 PostgreSQL 受限角色授权：
+使用统一引导命令完成环境校验、子模块（`TrackEval`）与 `Plugin-SDK` wheel 初始化、API / SDK 虚拟环境同步（默认对齐 Python 3.12）、前端依赖与 `codegen`、`scripts/ops/yoao-init.py` 凭据生成、数据库迁移、6 个 PostgreSQL 受限角色授权以及默认本地超级管理员注入（对象存储环境变量统一使用 `S3_*` 前缀，见[环境变量参考](../reference/env-vars)）：
 
 ```bash
 pnpm setup:check        # 仅检查宿主机前置工具与依赖
-pnpm setup              # 默认：本机无 Docker 直连初始化（含拉起本机 PG/Redis/S3 并生成 yoao-host 配置）
+pnpm setup              # 默认：本机无 Docker 直连初始化（含拉起本机 PG/Redis/S3、幂等注入默认超管 admin / 123456 并生成 yoao-host 配置）
 ```
 
 如需改用 Docker Compose 托管基础设施与 Celery，执行：
@@ -30,6 +30,8 @@ pnpm setup              # 默认：本机无 Docker 直连初始化（含拉起�
 ```bash
 pnpm setup:compose
 ```
+
+- `pnpm setup` / `pnpm setup:compose` 会在迁移与授权完成后复用 `apps/api/scripts/bootstrap_admin.py` 幂等注入默认本地超级管理员（邮箱 `admin`、密码 `123456`、姓名 `超级管理员`）；可通过 `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME`（或 `--admin-email` / `--admin-password` / `--admin-name`）自定义，或传 `--skip-admin` 跳过。后续继续运行 `scripts/bootstrap_admin.py` 或 `scripts/seed.py` 时均自动兼容，不会覆盖已有账号密码。
 
 手动分步冷启动（含受限 Jobs / 媒体角色 SQL 授权细节）见[本地冷启动](/ops/deploy/development#development-cold-start)，切勿在未配受限凭据前直接起完整栈。
 

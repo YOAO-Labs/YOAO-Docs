@@ -30,7 +30,7 @@ pnpm dev:worktree -- up --with-worker
 | --------------- | ----------------------------------------------------------------------------------- |
 | PostgreSQL      | 共享实例独立库 `yoao_wt_<id>_<mode>`（库 comment 记归属）                           |
 | Redis           | 独立带归属标签容器（仅绑本机，AOF 存于工作树目录）                                  |
-| MinIO           | 共享实例十个带归属标签 bucket（`MINIO_INPUTS_BUCKET` 独立启用 versioning；`test`/`e2e` 另为 `MINIO_IMPORT_BUCKET` 启用 versioning；均不推广到 `media-cache`） |
+| MinIO           | 共享实例十个带归属标签 bucket（`S3_INPUTS_BUCKET` 独立启用 versioning；`test`/`e2e` 另为 `S3_IMPORT_BUCKET` 启用 versioning；均不推广到 `media-cache`） |
 | API / Web       | 自动分配空闲端口（端口锁在 `~/.cache/aap-dev-ports`），媒体统一走同源 Vite `/minio` |
 | Celery          | `--with-worker` 启普通（`default,media,cleanup,audit,export,image-pyramid,ml.cpu`）、维护（`maintenance`）与 Jobs 恢复（`jobs.recovery`）worker；代码修改后须重启 |
 | 运行数据与缓存 | 在当前工作树的模式目录下，`YOAO_DATA_DIR` 指向 `data/yoao/`，`YOAO_CACHE_DIR` 指向 `cache/yoao/`，临时目录为 `tmp/`。 |

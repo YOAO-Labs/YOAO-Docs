@@ -44,7 +44,7 @@ docker compose up -d --wait postgres redis minio mailpit
 ```
 
 - **Mailpit**：只收不发（`http://localhost:8025`）；`identity-mail-v2` 用 `mailpit:1025`，宿主机 SMTP 测试用 `localhost:1025`。`monitoring` 与 `gpu*` profile 默认关闭。
-- **共享 MinIO / 历史数据**：共用 MinIO 时为开发 API/Celery 配仅限开发桶的 `MINIO_ACCESS_KEY`/`MINIO_SECRET_KEY`，勿用应用凭据重建共享服务；有历史数据时核对宿主 `MINIO_ENDPOINT`、容器 `MINIO_ENDPOINT_DOCKER` 与 Vite `MINIO_PROXY_TARGET`（浏览器 `/minio` 代理需与签名 Host 匹配），且为导出桶授予 `s3:GetBucketVersioning`（即使未开版本控制）。
+- **共享 MinIO / 历史数据**：共用 MinIO 时为开发 API/Celery 配仅限开发桶的 `S3_ACCESS_KEY`/`S3_SECRET_KEY`，勿用应用凭据重建共享服务；有历史数据时核对宿主 `S3_ENDPOINT`、容器 `S3_ENDPOINT_DOCKER` 与 Vite `S3_PROXY_TARGET`（浏览器 `/minio` 代理需与签名 Host 匹配），且为导出桶授予 `s3:GetBucketVersioning`（即使未开版本控制）。
 
 ### 2.2 迁移、授权与启动 worker
 

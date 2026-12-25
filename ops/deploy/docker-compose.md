@@ -71,11 +71,11 @@ docker compose --env-file .env.production \
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
-| `MINIO_ENDPOINT` / `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` **必填** | `localhost:9000` / `minioadmin` | 不含协议前缀；生产必换密钥 |
-| `MINIO_BUCKET` / `MINIO_DATASETS_BUCKET` / `MINIO_BUG_REPORTS_BUCKET` | `annotations` / `datasets` / `bug-reports` | 主标注 / 数据集 / 反馈附件桶 |
-| `MINIO_AVATARS_BUCKET` / `MINIO_TRAINING_BUCKET` | `avatars` / `training` | 头像与训练冻结包；永久保留、纳入备份、不挂 lifecycle |
-| `MINIO_INPUTS_BUCKET` | `accepted-inputs` | 已受理推理输入桶；**必须启用 versioning**，不挂 lifecycle，不可与 `media-cache` 共用 |
-| `MINIO_DATA_DIR` / `MINIO_PUBLIC_URL` / `MINIO_USE_SSL` | `miniodata` / 空 / `false` | 卷或 bind 路径 / 外网签名 origin / 内部端点是否 TLS（公网 HTTPS 由 `MINIO_PUBLIC_URL` 决定） |
+| `S3_ENDPOINT` / `S3_ACCESS_KEY` / `S3_SECRET_KEY` **必填** | `localhost:9000` / `minioadmin` | 不含协议前缀；生产必换密钥 |
+| `S3_BUCKET` / `S3_DATASETS_BUCKET` / `S3_BUG_REPORTS_BUCKET` | `annotations` / `datasets` / `bug-reports` | 主标注 / 数据集 / 反馈附件桶 |
+| `S3_AVATARS_BUCKET` / `S3_TRAINING_BUCKET` | `avatars` / `training` | 头像与训练冻结包；永久保留、纳入备份、不挂 lifecycle |
+| `S3_INPUTS_BUCKET` | `accepted-inputs` | 已受理推理输入桶；**必须启用 versioning**，不挂 lifecycle，不可与 `media-cache` 共用 |
+| `MINIO_DATA_DIR` / `S3_PUBLIC_URL` / `S3_USE_SSL` | `miniodata` / 空 / `false` | 卷或 bind 路径 / 外网签名 origin / 内部端点是否 TLS（公网 HTTPS 由 `S3_PUBLIC_URL` 决定） |
 | `ML_BACKEND_STORAGE_HOST` / `ML_BACKEND_DEFAULT_URL` | 空 | 模型可达对象存储 `host:port` / 注册表单预填 URL |
 | `MASK_FORMAT_TEMP_QUOTA_BYTES` / `MAX_ENTRY_BYTES` / `MAX_ARCHIVE_FILES` / `MAX_COMPRESSION_RATIO` | `8 GiB` / `512 MiB` / `200000` / `100` | Mask 格式导入导出暂存与防压缩炸弹配额 |
 
@@ -316,7 +316,7 @@ mc mirror anno/datasets    s3-backup/anno/datasets
 mc mirror anno/avatars     s3-backup/anno/avatars
 ```
 
-- **`MINIO_INPUTS_BUCKET`（`accepted-inputs`）**：必须使用能保留原始 `VersionId`、ETag 与元数据的备份方式（普通 `mc mirror` 重新 PUT 会生成新 VersionId，破坏冻结引用）。恢复顺序见[恢复顺序与物理映射](./storage-recovery#恢复顺序与物理映射)。
+- **`S3_INPUTS_BUCKET`（`accepted-inputs`）**：必须使用能保留原始 `VersionId`、ETag 与元数据的备份方式（普通 `mc mirror` 重新 PUT 会生成新 VersionId，破坏冻结引用）。恢复顺序见[恢复顺序与物理映射](./storage-recovery#恢复顺序与物理映射)。
 - **Redis**：无业务真值，重启 / 丢失需对账 Celery 作业、重置锁 / 路由账本并评估 JWT 黑名单失效风险。
 
 ### 5.2 将基础设施卷放到指定磁盘 {#host-volumes}
@@ -407,8 +407,8 @@ SigV4 将 Host 纳入签名，禁止改写已签链接主机名：
 
 | 配置方式 | 签名与代理要求 |
 | --- | --- |
-| `MINIO_PUBLIC_URL` 为空 | 浏览器直连内部端点 |
-| 相对 `/minio` | 签内部端点；代理去 `/minio` 并恢复 Host 为精确内部端点（`localhost:9000` 与 `127.0.0.1:9000` 不可混用；Vite 配 `MINIO_PROXY_TARGET`） |
+| `S3_PUBLIC_URL` 为空 | 浏览器直连内部端点 |
+| 相对 `/minio` | 签内部端点；代理去 `/minio` 并恢复 Host 为精确内部端点（`localhost:9000` 与 `127.0.0.1:9000` 不可混用；Vite 配 `S3_PROXY_TARGET`） |
 | 绝对 `https://objects.example.com` | 签公共 origin；代理保留原 Host |
 | 绝对 `https://app.example.com/files` | 签公共 origin；代理去前缀但保留公共 Host |
 | `ML_BACKEND_STORAGE_HOST` | 模型可达的 `host:port`（如 dev 容器桥 `172.17.0.1:9000`），与浏览器地址无关 |
