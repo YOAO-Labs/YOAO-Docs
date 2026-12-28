@@ -86,7 +86,7 @@ last_reviewed: 2026-12-22
 
 官方插件维护于 `YOAO-Labs/YOAO-Plugins`（非 root `10001:10001`、全程 `--network=none`）：
 
-| 维度 | Ultralytics（`yoao.trainer.ultralytics`） | LibreYOLO（`yoao.trainer.libreyolo`） |
+| 维度 | Ultralytics YOLO（`yoao.trainer.ultralytics-yolo`） | LibreYOLO（`yoao.trainer.libreyolo`） |
 | :--- | :--- | :--- |
 | **固定版本与模型** | Ultralytics `8.4.183`；YOLOv8/11/26 `n/s/m/l/x` 检测与 `-seg`（30 项） | LibreYOLO `1.6.0`（零 ultralytics 依赖）；`libreyolo9t/9s/9m/9c`（4 项） |
 | **任务与回流** | `detect`、`segment`（经 `yolo-backend` 回流，支持多边形与 RLE） | `detect`（经 `libreyolo-plugin` 回流） |

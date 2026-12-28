@@ -9,7 +9,7 @@ last_reviewed: 2026-12-24
 
 # 训练器插件自动核验与启用
 
-在线学习训练由平台 `training-supervisor`（`apps/training-executor`）调度独立训练器插件执行。官方插件（`yoao.trainer.ultralytics`、`yoao.trainer.libreyolo`）与自研 `yoao-trainer/v1` 插件统一通过在线执行器完成自动试训核验与启用，不接受手工粘贴 `TrainerCapabilitiesV1` JSON 或上传冒烟报告。
+在线学习训练由平台 `training-supervisor`（`apps/training-executor`）调度独立训练器插件执行。官方插件（`yoao.trainer.ultralytics-yolo`、`yoao.trainer.libreyolo`）与自研 `yoao-trainer/v1` 插件统一通过在线执行器完成自动试训核验与启用，不接受手工粘贴 `TrainerCapabilitiesV1` JSON 或上传冒烟报告。
 
 ## 准入前检查清单
 
@@ -50,16 +50,16 @@ last_reviewed: 2026-12-24
 ```bash
 # 查看已登记训练器与修订号
 yoao plugins trainer list --json
-yoao plugins trainer get yoao.trainer.ultralytics --json
+yoao plugins trainer get yoao.trainer.ultralytics-yolo --json
 
 # 启用已核验或已停用插件（同一 framework_id 下仅允许一个处于 enabled 状态）
-yoao plugins trainer enable yoao.trainer.ultralytics --expected-revision 2 --yes --json
+yoao plugins trainer enable yoao.trainer.ultralytics-yolo --expected-revision 2 --yes --json
 
 # 停用插件（阻断新实验入队，不影响历史实验与已注册模型；在线执行器下次认领同步撤销授权）
-yoao plugins trainer disable yoao.trainer.ultralytics --expected-revision 3 --yes --json
+yoao plugins trainer disable yoao.trainer.ultralytics-yolo --expected-revision 3 --yes --json
 
 # 永久退役已停用的插件（不可逆，保留历史血缘与审计；在途或待恢复任务阻断退役）
-yoao plugins trainer retire yoao.trainer.ultralytics --expected-revision 4 --yes --json
+yoao plugins trainer retire yoao.trainer.ultralytics-yolo --expected-revision 4 --yes --json
 ```
 
 所有状态变更动作均采用基于 `expected_revision` 的乐观并发控制（CAS），并写入同事务审计日志；若返回修订冲突，先执行 `yoao plugins trainer get` 获取最新修订号后重试。
@@ -85,4 +85,4 @@ yoao plugins trainer retire yoao.trainer.ultralytics --expected-revision 4 --yes
 
 - [开发自定义训练器插件](../sdk/trainer-quickstart)
 - [Trainer Protocol v1](../protocols/trainer-v1)
-- [官方 Ultralytics 训练器插件](../official/trainer/ultralytics) · [官方 LibreYOLO 训练器插件](../official/trainer/libreyolo)
+- [官方 Ultralytics YOLO 训练器插件](../official/trainer/ultralytics-yolo) · [官方 LibreYOLO 训练器插件](../official/trainer/libreyolo)

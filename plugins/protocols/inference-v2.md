@@ -180,7 +180,7 @@ last_reviewed: 2026-12-25
 | `tracker` | per-frame geometry | `video_tracker` 或 `video_track_bbox` |
 
 - **`supported_inputs` 兼容合成**：老 backend 缺此字段时，平台默认给 `full_image`（非交互另加 `crop`），并按 `supported_prompts` 映射 `bbox/point/mask/scribble_prompt`，但**绝不自动猜测 `video`**。
-- **可跑参考实现**：[YOLO 插件](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins/inference/yolo)、[RapidOCR 插件](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins/inference/rapidocr)、[`examples/ml-backend/mock-v2-backend/`](https://github.com/YOAO-Labs/YOAO/tree/dev/examples/ml-backend/mock-v2-backend) 与 [Echo 示例](./http-from-scratch#step-1-跑通-echo-示例)。平台派生目录接口见 [ML Backend 平台 API](/api/guides/ml-backend#能力目录-capabilities)。
+- **可跑参考实现**：[Ultralytics YOLO 插件](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins/inference/ultralytics-yolo)、[RapidOCR 插件](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins/inference/rapidocr)、[`examples/ml-backend/mock-v2-backend/`](https://github.com/YOAO-Labs/YOAO/tree/dev/examples/ml-backend/mock-v2-backend) 与 [Echo 示例](./http-from-scratch#step-1-跑通-echo-示例)。平台派生目录接口见 [ML Backend 平台 API](/api/guides/ml-backend#能力目录-capabilities)。
 
 ### 4.2 运行时观测、`/health.pool` 与 `POST /warmup`
 

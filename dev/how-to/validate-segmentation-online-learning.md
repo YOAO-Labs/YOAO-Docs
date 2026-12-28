@@ -81,7 +81,7 @@ YOLO_OFFLINE=1 YOLO_AUTOINSTALL=0 PYTHONPATH=. \
 
 ## 受控分割模型生命周期
 
-在目标 GPU 上运行 YOLO 插件 `scripts/validate_managed_lifecycle.py`（完整命令见 [YOLO 插件说明](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins/inference/yolo)），准备真实权重、代表图（至少产 1 非空实例）与 schema 3 JSON 夹具：
+在目标 GPU 上运行 YOLO 插件 `scripts/validate_managed_lifecycle.py`（完整命令见 [Ultralytics YOLO 插件说明](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins/inference/ultralytics-yolo)），准备真实权重、代表图（至少产 1 非空实例）与 schema 3 JSON 夹具：
 
 ```json
 {

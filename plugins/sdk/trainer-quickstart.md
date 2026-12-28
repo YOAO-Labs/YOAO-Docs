@@ -9,7 +9,7 @@ last_reviewed: 2026-12-22
 
 # 开发自定义训练器插件
 
-本文说明如何使用 `yoao-plugin-sdk` 编写、校验并打包符合 `yoao-extension-manifest/v1` 与 `yoao-trainer/v1` 的独立训练器插件。整体架构与平台门禁见[在线学习与训练体系](/dev/concepts/training-datasets)，两个官方参考实现见[Ultralytics 训练器插件](../official/trainer/ultralytics)与[LibreYOLO 训练器插件](../official/trainer/libreyolo)。
+本文说明如何使用 `yoao-plugin-sdk` 编写、校验并打包符合 `yoao-extension-manifest/v1` 与 `yoao-trainer/v1` 的独立训练器插件。整体架构与平台门禁见[在线学习与训练体系](/dev/concepts/training-datasets)，两个官方参考实现见[Ultralytics YOLO 训练器插件](../official/trainer/ultralytics-yolo)与[LibreYOLO 训练器插件](../official/trainer/libreyolo)。
 
 ## 1. 环境准备与依赖边界
 

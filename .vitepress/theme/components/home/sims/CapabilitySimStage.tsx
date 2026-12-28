@@ -63,7 +63,7 @@ const TRAINING_RUNS: Record<TrainingRunId, TrainingRunMetrics> = {
   },
   r15: {
     version: "ds-frozen-v1.5 · 2,480 张已审核",
-    trainer: "yoao.trainer.ultralytics · yolo11n-seg",
+    trainer: "yoao.trainer.ultralytics-yolo · yolo11n-seg",
     map50: "0.914",
     delta: "+0.042 vs v1.4",
     path: "M 16 106 L 74 78 L 132 54 L 190 40 L 248 30 L 306 23 L 364 19",

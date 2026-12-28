@@ -11,10 +11,10 @@ const START = "<!-- plugin-catalog:start -->";
 const END = "<!-- plugin-catalog:end -->";
 
 const INFERENCE_META = {
-  yolo: {
+  "ultralytics-yolo": {
     tasks: "`detect` / `segment` / `pose` / `obb` / 开放词汇 / 追踪",
     runtime: "`ultralytics==8.4.183`",
-    label: "YOLO",
+    label: "Ultralytics YOLO",
     order: 1,
   },
   "grounded-sam2": {
@@ -50,7 +50,7 @@ const INFERENCE_META = {
 };
 
 const TRAINER_META = {
-  ultralytics: { label: "Ultralytics 训练器", order: 1 },
+  "ultralytics-yolo": { label: "Ultralytics YOLO 训练器", order: 1 },
   libreyolo: { label: "LibreYOLO 训练器", order: 2 },
 };
 

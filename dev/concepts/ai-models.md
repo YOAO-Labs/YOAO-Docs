@@ -15,7 +15,7 @@ last_reviewed: 2026-11-27
 | :--- | :--- | :--- | :--- | :--- |
 | `grounded-sam2` | `8001` | `gpu` | 开放词汇检测、交互分割、视频跟踪 | [Grounded-SAM2](/plugins/official/inference/grounded-sam2) |
 | `sam3` | `8002` | `gpu-sam3` | PCS 检测分割、交互分割、PVS 视频跟踪 | [SAM3](/plugins/official/inference/sam3) |
-| `yolo` | `8003` | `gpu-yolo` | Ultralytics 8.4 多任务推理与自训模型回流 | [Ultralytics YOLO](/plugins/official/inference/yolo) |
+| `ultralytics-yolo` | `8003` | `gpu-yolo` | Ultralytics 8.4 多任务推理与自训模型回流 | [Ultralytics YOLO](/plugins/official/inference/ultralytics-yolo) |
 | `onnxtools` | `8004` | `gpu-onnxtools` | 两阶段车辆检测与 13+11 属性分类（`atom`/`composite`） | [ONNXTools](/plugins/official/inference/onnxtools) |
 | `rapidocr` | `8005` | `gpu-rapidocr` | PP-OCRv5/v6 原子检测/方向校正与识别（`atom`/`composite`） | [RapidOCR](/plugins/official/inference/rapidocr) |
 | `libreyolo` | `8000` | 插件安装 | 原生 YOLOv9 检测与 `libreyolo` 自训模型回流 | [LibreYOLO](/plugins/official/inference/libreyolo) |

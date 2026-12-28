@@ -11,7 +11,7 @@ last_reviewed: 2026-12-22
 
 `yoao-trainer/v1` 定义 YOAO 训练监督器（`apps/training-executor`）与独立训练器插件之间的零网络离线进程契约。插件仅需通过命令行子命令接收输入清单并写出结构化产物、JSONL 事件流与不可变收据，无需访问核心数据库或对象存储凭据。
 
-官方参考实现见 [Ultralytics 训练器插件](../official/trainer/ultralytics) 与 [LibreYOLO 训练器插件](../official/trainer/libreyolo)；作者实践指南见[开发自定义训练器插件](../sdk/trainer-quickstart)。
+官方参考实现见 [Ultralytics YOLO 训练器插件](../official/trainer/ultralytics-yolo) 与 [LibreYOLO 训练器插件](../official/trainer/libreyolo)；作者实践指南见[开发自定义训练器插件](../sdk/trainer-quickstart)。
 
 ## 标准 CLI 子命令合同
 

@@ -19,7 +19,7 @@ last_reviewed: 2026-12-22
 
 | 插件包 | 插件目录 | 任务与核心能力 | Python 与核心运行时 | 详细说明 |
 | --- | --- | --- | --- | --- |
-| `yoao-yolo-plugin` (`0.1.0`) | `plugins/inference/yolo` | `detect` / `segment` / `pose` / `obb` / 开放词汇 / 追踪 | Python `>=3.11,<3.14`，`ultralytics==8.4.183` | [YOLO](./inference/yolo) |
+| `yoao-ultralytics-yolo-plugin` (`0.1.0`) | `plugins/inference/ultralytics-yolo` | `detect` / `segment` / `pose` / `obb` / 开放词汇 / 追踪 | Python `>=3.11,<3.14`，`ultralytics==8.4.183` | [Ultralytics YOLO](./inference/ultralytics-yolo) |
 | `yoao-grounded-sam2-plugin` (`0.10.1`) | `plugins/inference/grounded-sam2` | 开放词汇检测、交互式分割、视频跟踪 | Python `>=3.10,<3.11`，GroundingDINO + SAM 2.1 | [Grounded-SAM2](./inference/grounded-sam2) |
 | `yoao-sam3-plugin` (`0.10.0`) | `plugins/inference/sam3` | PCS 开放词汇检测/分割、交互分割、PVS 视频跟踪 | Python `>=3.12,<3.13`，`sam3` + CUDA 12.8 | [SAM3](./inference/sam3) |
 | `yoao-libreyolo-plugin` (`0.1.0`) | `plugins/inference/libreyolo` | 目标检测（YOLOv9 t/s/m/c 及受控训练权重） | Python `>=3.11`，`libreyolo==1.6.0` | [LibreYOLO](./inference/libreyolo) |
@@ -30,7 +30,7 @@ last_reviewed: 2026-12-22
 
 | `plugin_id` | 显示名称 | 框架与协议 | 声明能力 | 许可证 | 详细说明 |
 | --- | --- | --- | --- | --- | --- |
-| `yoao.trainer.ultralytics` | Ultralytics YOLO Trainer (`1.0.0`) | `ultralytics` `8.4.183` (`yoao-trainer/v1`) | `train`, `evaluate`, `preview`, `export_weights` | `AGPL-3.0-only` | [Ultralytics 训练器](./trainer/ultralytics) |
+| `yoao.trainer.ultralytics-yolo` | Ultralytics YOLO Trainer (`1.0.0`) | `ultralytics` `8.4.183` (`yoao-trainer/v1`) | `train`, `evaluate`, `preview`, `export_weights` | `AGPL-3.0-only` | [Ultralytics YOLO 训练器](./trainer/ultralytics-yolo) |
 | `yoao.trainer.libreyolo` | LibreYOLO Trainer (`1.0.0`) | `libreyolo` `1.6.0` (`yoao-trainer/v1`) | `train`, `evaluate`, `export_weights` | `MIT` | [LibreYOLO 训练器](./trainer/libreyolo) |
 
 ## 官方格式适配器（1 个）

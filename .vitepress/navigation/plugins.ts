@@ -13,7 +13,7 @@ export const pluginsSidebar: DefaultTheme.SidebarItem[] = [
     text: "官方推理插件",
     collapsed: true,
     items: [
-      { text: "Ultralytics YOLO", link: "/plugins/official/inference/yolo" },
+      { text: "Ultralytics YOLO", link: "/plugins/official/inference/ultralytics-yolo" },
       { text: "Grounded-SAM2", link: "/plugins/official/inference/grounded-sam2" },
       { text: "SAM3", link: "/plugins/official/inference/sam3" },
       { text: "LibreYOLO", link: "/plugins/official/inference/libreyolo" },
@@ -25,7 +25,7 @@ export const pluginsSidebar: DefaultTheme.SidebarItem[] = [
     text: "官方训练器插件",
     collapsed: true,
     items: [
-      { text: "Ultralytics", link: "/plugins/official/trainer/ultralytics" },
+      { text: "Ultralytics YOLO", link: "/plugins/official/trainer/ultralytics-yolo" },
       { text: "LibreYOLO", link: "/plugins/official/trainer/libreyolo" },
     ],
   },

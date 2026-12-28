@@ -444,7 +444,7 @@ docker compose --project-directory . -f infra/compose/docker-compose.training.ym
 # 5. 在插件市场训练器详情页（或 POST /api/v1/admin/trainer-plugins/trials）选择不可变镜像 @sha256:... 或节点已发现的本地训练器包，
 #    由在线执行器自动完成 describe / validate-config / 固定样本 train 试训核验（default 档位可自动启用，strict 档位试训通过后执行 enable）
 yoao plugins trainer list --json
-yoao plugins trainer enable yoao.trainer.ultralytics --expected-revision 2 --yes
+yoao plugins trainer enable yoao.trainer.ultralytics-yolo --expected-revision 2 --yes
 ```
 
 平台 `.env` 配 `TRAINING_ENABLED=true`、`TRAINING_NODE_ID`、`TRAINING_GPU_UUID`（多卡用 `TRAINING_GPU_UUIDS` / `TRAINING_CPU_SLOTS`）；监督器另配节点登记签发的槽位凭据、`TRAINING_MODELS_PATH`、`TRAINING_IMAGE`、`TRAINING_IMAGE_DIGEST`（训练租约签名与执行器凭据校验均由 API 基于 `YOAO_MASTER_KEY` 派生，无需手工配置静态执行器密钥；本地进程模式可省略容器镜像并可选配 `TRAINING_LOCAL_PLUGIN_ROOTS` 指定本地训练器包扫描目录，获准摘要经 `/claim` 动态同步，无需重启执行器）。

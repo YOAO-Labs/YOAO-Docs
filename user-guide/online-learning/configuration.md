@@ -8,7 +8,7 @@ last_reviewed: 2026-12-01
 
 # 训练配置与复用
 
-界面仅开放当前受控配置允许的参数（上游仓库存在的参数不代表平台已开放；设备、数据路径、回调与续训由平台托管）。完整参数对照见 [Ultralytics 训练器插件](/plugins/official/trainer/ultralytics#完整参数对照表) 与 [LibreYOLO 训练器插件](/plugins/official/trainer/libreyolo#完整参数对照表)。
+界面仅开放当前受控配置允许的参数（上游仓库存在的参数不代表平台已开放；设备、数据路径、回调与续训由平台托管）。完整参数对照见 [Ultralytics YOLO 训练器插件](/plugins/official/trainer/ultralytics-yolo#完整参数对照表) 与 [LibreYOLO 训练器插件](/plugins/official/trainer/libreyolo#完整参数对照表)。
 
 ## 参数校验、依赖与分割受控约束
 

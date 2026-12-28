@@ -56,7 +56,7 @@ last_reviewed: 2026-12-22
 
 ### 2. `trainer` / `format_adapter` / `theme`
 
-- `trainer`：包含 `framework_id`、`framework_version`、可选 `requires_gpu`、`supported_tasks`、`supported_dataset_contracts`，并可在 `extension` 中发布 `python_version`、`lockfile`、`lockfile_sha256` 与 `target_artifacts`（官方示例见 `YOAO-Plugins/plugins/trainer/ultralytics/manifest.json`）。
+- `trainer`：包含 `framework_id`、`framework_version`、可选 `requires_gpu`、`supported_tasks`、`supported_dataset_contracts`，并可在 `extension` 中发布 `python_version`、`lockfile`、`lockfile_sha256` 与 `target_artifacts`（官方示例见 `YOAO-Plugins/plugins/trainer/ultralytics-yolo/manifest.json`）。
 - `format_adapter`：协议固定为 `"yoao-format-adapter/stdio-v1"`，顶层 `entrypoint` 必填、`resource` 可选、禁止携带 `artifact`。`extension` 包含 `format_id`、`adapter_version`、`manifest_version`、`media_types`、可选 `group`/`group_label`/`group_description` 与分方向 `import`（`accept`、`options`）/`export`（`options`、`includes_media`）；声明 `import` 或 `export` 子块时 `capabilities` 须包含对应能力，禁止声明 `allowed_egress_hosts`。
 - `theme`：包含 `tokens_file`（指向通过 `--sc-*` 校验的 JSON 文件）、可选 `theme_id`、`modes`（如 `["light", "dark"]`）与 `accent_preview`（明暗预览色）。
 
