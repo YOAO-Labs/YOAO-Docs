@@ -2,7 +2,7 @@
 audience: [dev]
 type: how-to
 status: stable
-last_reviewed: 2026-12-23
+last_reviewed: 2026-12-28
 ---
 
 # 发布流程
@@ -20,26 +20,26 @@ last_reviewed: 2026-12-23
 - `apps/api/app/config.py` 的 `app_version`
 - `apps/api/pyproject.toml` 的 `project.version`
 - `apps/web/package.json` 的 `version`
+- `apps/desktop/package.json` 的 `version`
 
-`apps/api/uv.lock` 由 `uv lock` 刷新；`apps/api/openapi.snapshot.json` 由 OpenAPI 生成流程刷新，不手改。
+`apps/api/uv.lock` 由 `uv lock` 刷新；`apps/api/openapi.snapshot.json` 由 OpenAPI 生成流程刷新，不手改。可使用 `python3 scripts/ops/prepare-release.py <version>` 自动同步上述文件。
 
 ## 发布渠道与制品 {#distribution}
 
-先按产品选择仓库，再核对标签、清单和摘要。应用标签不决定 SDK 或插件的版本。
+先按产品选择仓库与渠道，再核对标签、清单和 `SHA256SUMS`。应用标签不决定 SDK 或插件的版本。全组织跨平台制品统一采用 `macos` / `linux` / `windows` 与 `amd64` / `arm64` 架构命名。
 
 | 交付物 | 发布位置 | 验收依据 |
 | --- | --- | --- |
-| 平台 | [YOAO 标签](https://github.com/YOAO-Labs/YOAO/tags)与 [GitHub Releases](https://github.com/YOAO-Labs/YOAO/releases) | 正式标签指向 `main` 上的发布提交。检出该标签并初始化子模块，按 [Compose 部署](../ops/deploy/docker-compose)构建 API、Web。GitHub 自动生成的源码归档不是安装程序。 |
-| 平台 Python SDK、CLI、TUI | [YOAO/packages/python-sdk](https://github.com/YOAO-Labs/YOAO/tree/dev/packages/python-sdk) 维护 `yoao-sdk`。[Plugin-SDK Releases](https://github.com/YOAO-Labs/Plugin-SDK/releases) 提供配套候选 wheel | 以指定发布的 `manifest.json` 为准。`yoao_sdk-*.whl` 和 `yoao_plugin_sdk-*.whl` 是不同包。`yoao --version` 中的平台目标不是 SDK 版本。 |
-| 插件开发工具 | [Plugin-SDK](https://github.com/YOAO-Labs/Plugin-SDK) 的 `packages/python` 与 `packages/js` | Python 用 `yoao-plugin-sdk`，JavaScript 用 `@yoao/plugin-sdk`。只有实际发布的附件才可下载，不能从包名推断公共 PyPI 或 npm 已有正式版本。 |
-| 官方插件 | [YOAO-Plugins 目录](https://github.com/YOAO-Labs/YOAO-Plugins/blob/main/catalog-index.json) 和 [Releases](https://github.com/YOAO-Labs/YOAO-Plugins/releases) | 默认目录跟踪 `main`。按目标系统、架构、设备和 Python 版本匹配制品。独立安装包按目录中的 `package_url` 和摘要下载；容器按清单里的镜像引用和摘要拉取。权重按各自来源及许可获取。 |
-| 文档、OpenAPI 与媒体 | [YOAO-Docs 源码](https://github.com/YOAO-Labs/YOAO-Docs) 发布到 [GitHub Pages](https://yoao-labs.github.io/YOAO-Docs/) | [在线 OpenAPI](https://yoao-labs.github.io/YOAO-Docs/openapi.json) 随站点同步。核对某次平台发布时使用该标签的 `apps/api/openapi.snapshot.json`。 |
+| 平台容器镜像 | GHCR：`ghcr.io/yoao-labs/yoao-api`、`ghcr.io/yoao-labs/yoao-web` | 候选阶段由 `release-verify.yml` 推送候选镜像并记录 digest；正式发布由 `release-publish.yml` 按已验摘要晋级打标，不重复构建。 |
+| 平台桌面端与总交付 | [YOAO GitHub Releases](https://github.com/YOAO-Labs/YOAO/releases)（`YOAO v<version>`） | 附件统一命名为 `yoao-desktop-<version>-<macos\|linux\|windows>-<amd64\|arm64>.*`，随附 `openapi.snapshot.json`、`rc-verification-receipt.json` 与 `SHA256SUMS`。GitHub 自动生成的源码归档不是安装程序。 |
+| 平台 Python SDK、CLI、TUI | [PyPI `yoao-sdk`](https://pypi.org/project/yoao-sdk/)（由 `YOAO` 仓 `sdk-publish.yml` 通过 OIDC 发布，`sdk-v*` 标签） | 源码维护在 [YOAO/packages/python-sdk](https://github.com/YOAO-Labs/YOAO/tree/dev/packages/python-sdk)。`yoao-sdk` 与 `yoao-plugin-sdk` 是不同包；`yoao --version` 中的平台目标不是 SDK 版本。 |
+| 插件开发工具 | [PyPI `yoao-plugin-sdk`](https://pypi.org/project/yoao-plugin-sdk/) 与 [npm `@yoao/plugin-sdk`](https://www.npmjs.com/package/@yoao/plugin-sdk)（由 `Plugin-SDK` 仓 `sdk-publish.yml` 通过 OIDC 发布，并同步归档到 [Plugin-SDK Releases](https://github.com/YOAO-Labs/Plugin-SDK/releases)） | 预发布使用标准 PEP 440（`X.Y.ZrcN`）与 npm `next` 标签，确保同名包内容不可变。`Plugin-SDK` 不再跨仓打包 `yoao-sdk`。 |
+| 官方插件 | [YOAO-Plugins 顶层目录](https://github.com/YOAO-Labs/YOAO-Plugins/blob/main/catalog-index.json) + 增量批次 [Releases](https://github.com/YOAO-Labs/YOAO-Plugins/releases)（`catalog-YYYY.MM.DD`） | `main` 分支维护唯一顶层目录；每次变更仅打包并上传发生变化的插件与 `SHA256SUMS`，未变更插件保持原有 Release URL 不变。权重按各自来源及许可按需下载并校验 SHA-256。 |
+| 文档、OpenAPI 与媒体 | [YOAO-Docs 源码](https://github.com/YOAO-Labs/YOAO-Docs) 发布到 [GitHub Pages](https://yoao-labs.github.io/YOAO-Docs/) | [在线 OpenAPI](https://yoao-labs.github.io/YOAO-Docs/openapi.json) 随站点同步。核对某次平台发布时使用对应标签的 `apps/api/openapi.snapshot.json`。 |
 
-下载 SDK 时，附件地址为 `https://github.com/YOAO-Labs/Plugin-SDK/releases/download/<tag>/<文件名>`。`scripts/ci/fetch-python-artifacts.py` 内置默认锁定清单 URL（也可通过 `YOAO_INFERENCE_MANIFEST` 或 `--plugin-manifest` 显式覆盖），先核对清单摘要，再核对 wheel。不要用最新预发布替代锁定的清单。
+[官方插件发布工作流](https://github.com/YOAO-Labs/YOAO-Plugins/blob/main/.github/workflows/plugin-python.yml)支持通过 `plugins` 参数按需增量打包单个或多个插件，产出 `catalog-YYYY.MM.DD` Release（标题 `YOAO Plugins Catalog YYYY.MM.DD`）并回写顶层 `catalog-index.json`。目录列出插件不代表当前目标已有可下载的包或有权拉取镜像；缺少匹配制品时，不要拼接 URL 或复用其他设备的包。
 
-[官方插件发布工作流](https://github.com/YOAO-Labs/YOAO-Plugins/blob/main/.github/workflows/plugin-python.yml)发布的独立包位于 `YOAO-Plugins` 的 `uv-<提交 SHA>` Release，配套 `SHA256SUMS`。目录列出插件不代表当前目标已有可下载的包或有权拉取镜像。缺少匹配制品时，不要拼接 URL 或复用其他设备的包。
-
-[候选验证工作流](https://github.com/YOAO-Labs/YOAO/actions/workflows/release-verify.yml)只上传 Actions 工件，包括 API 和 Web 镜像归档、Web 与 SDK 验证报告以及 `rc-verification-receipt.json`。验证通过不会推送正式镜像或创建发布附件。安装后的文件归属见[宿主机与 SSH 端点](../ops/deploy/ml-backend-maintenance#artifact-paths)。
+[候选验证工作流](https://github.com/YOAO-Labs/YOAO/actions/workflows/release-verify.yml)验证 API/Web 镜像、Web `dist` 与 Python SDK，产出 `rc-verification-receipt.json`（默认推送候选镜像到 GHCR 供正式发布按摘要晋级）。`weekly-gate` 接受 `dev` 分支上最近一次完整全量 CI（周定时 `schedule` 或手动全量 `workflow_dispatch`，后者会自动收敛已修复的 `ci-nightly` 阻断 issue）。正式发布时由 [release-publish.yml](https://github.com/YOAO-Labs/YOAO/actions/workflows/release-publish.yml) 校验 RC 收据、晋级 GHCR 镜像、打包三端桌面安装程序并创建 `YOAO v<version>` Release。安装后的文件归属见[宿主机与 SSH 端点](../ops/deploy/ml-backend-maintenance#artifact-paths)。
 
 ## 流程
 
@@ -61,11 +61,10 @@ last_reviewed: 2026-12-23
    ```
    `RELEASE_TEST_DATABASE_URL` 必须指向当次创建的临时数据库，`RELEASE_TEST_REDIS_URL` 必须指向空的专用 Redis DB。
 2. 把 `CHANGELOG.md` 的 `Unreleased` 折叠为当次日期版本，并在顶部留一个新的空 `Unreleased`。条目按 Keep a Changelog 的 `Added`、`Changed`、`Deprecated`、`Removed`、`Fixed`、`Security` 分类，空类别省略。
-3. 同步三个手工版本源，然后刷新 lock 和 OpenAPI：
+3. 同步版本源、lock、OpenAPI 与 SDK 目录（推荐使用 `python3 scripts/ops/prepare-release.py <version>`）：
    ```bash
-   cd apps/api && uv lock && cd ../..
-   pnpm openapi:export
-   pnpm openapi:check
+   python3 scripts/ops/prepare-release.py <version>
+   python3 scripts/ops/prepare-release.py <version> --check
    ```
    OpenAPI 在发布变更中只允许 `info.version` 不同。
 4. 运行文档影响、文档构建、bundle size 和仓库当时配置的全部 required CI checks。测试数据库必须是专用临时库，不得对开发库执行 Alembic downgrade。
