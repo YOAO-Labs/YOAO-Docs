@@ -8,7 +8,7 @@ last_reviewed: 2026-12-22
 
 # 仓库地图：模块归属与调用链
 
-> 本文回答「一个行为改哪里、沿着哪些真实符号走」，不重复角色矩阵（见[可见性与权限](./visibility-and-permissions)）或逐切片细节（见[后端分层](./backend-layers)）。正常月报由 Python `app/services/audit_summary.py` 本地归并；`experiments/audit-summary` 与 `apps/api/experiments` 仅为隔离实验（[ADR-0090](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0090-module-languages-and-audit-summary-process.md)）。
+> 本文回答「一个行为改哪里、沿着哪些真实符号走」，不重复角色矩阵（见[可见性与权限](./visibility-and-permissions)）或逐切片细节（见[后端分层](./backend-layers)）。正常月报由 Python `app/services/audit_summary.py` 本地归并。
 
 ## 1. 顶层结构与依赖方向
 

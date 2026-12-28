@@ -27,7 +27,6 @@ flowchart LR
 
 - **普通业务域保留 Python 单体**：Identity、Workspace、Labeling、Notifications、Jobs、Audit、Assets Catalog、Learning 与 Insights 直接留在 `apps/api` 中演进，不追求按业务模块全量拆出或跨语言替换。
 - **核心独立模块保留跨语言潜力**：`apps/media-probe`、`apps/media`、`apps/mask-store`、`apps/storage-gateway`、`apps/inference`、`apps/training-executor` 与 `apps/storage-agent` 因计算密集、GPU 隔离、外部 I/O 安全隔离或跨站网络边界保留独立契约。
-- **实验隔离**：`experiments/audit-summary`（Go 归并实验）与 `apps/api/experiments` 仅经独立 Compose profile 启动，不进入默认或生产部署；正常月报由 `services/audit_summary.py` 本地执行。
 
 ## 路由（`api/v1`）
 
