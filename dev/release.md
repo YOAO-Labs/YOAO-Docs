@@ -42,6 +42,32 @@ last_reviewed: 2026-12-28
 
 [候选验证工作流](https://github.com/YOAO-Labs/YOAO/actions/workflows/release-verify.yml)验证 API/Web 镜像、Web `dist` 与 Python SDK，产出 `rc-verification-receipt.json`（默认推送候选镜像到 GHCR 供正式发布按摘要晋级）。`weekly-gate` 接受 `dev` 分支上最近一次完整全量 CI（周定时 `schedule` 或手动全量 `workflow_dispatch`，后者会自动收敛已修复的 `ci-nightly` 阻断 issue）。正式发布时由 [release-publish.yml](https://github.com/YOAO-Labs/YOAO/actions/workflows/release-publish.yml) 校验 RC 收据、晋级 GHCR 镜像、打包三端桌面安装程序并创建 `YOAO v<version>` Release。安装后的文件归属见[宿主机与 SSH 端点](../ops/deploy/ml-backend-maintenance#artifact-paths)。
 
+## SDK 发布与下游更新 {#sdk-rollout}
+
+在 `YOAO` 仓选择 **Actions → SDK rollout → Run workflow**。工作流读取 SDK 源码中的版本，不修改平台应用版本。正式发布前应已合并两个 SDK 的版本变更，且插件 SDK 声明的协议范围包含待发布的 `yoao-sdk` 版本。Python 与 npm 的插件 SDK 版本必须对应。
+
+| 模式 | 使用场景 | 写入范围 |
+| --- | --- | --- |
+| `preview`（默认） | 联调尚未发布的版本。平台选择要验证的分支，`plugin_sha` 和 `plugins_sha` 可分别指定 Plugin-SDK 和 YOAO-Plugins 的完整提交 SHA，留空使用各自的 `main`。 | 仅上传联测制品，不发布，不提交临时锁。 |
+| `publish` | 从 `dev` 依次发布 `yoao-sdk`，再发布 `yoao-plugin-sdk` 和 `@yoao/plugin-sdk`。只接受正式版。 | 通过原仓库的 OIDC 流程发布，并创建依赖升级 PR。 |
+| `refresh` | 正式制品已存在，只补做校验或生成下游 PR。 | 不发包，只为有变化的仓库开 PR。 |
+
+### 首次配置
+
+1. 在 PyPI 为两份 Python 包配置各自仓库的 `sdk-publish.yml` Trusted Publisher 和 `pypi` 环境。在 npm 为 `@yoao/plugin-sdk` 配置 `Plugin-SDK` 的同名工作流和 `npm` 环境。保留发布审批。
+2. 将专用 GitHub App 仅安装到 `YOAO`、`Plugin-SDK`、`YOAO-Plugins`。需要 Actions 读写、Checks 只读、Contents 读写和 Pull requests 读写。工作流分开签发调度和提交令牌，不向构建或依赖解析步骤提供写令牌。
+3. 在 `YOAO` 创建 `sdk-rollout` 环境，限制为 `dev` 并设置审批人。把 App ID 存为环境变量 `SDK_AUTOMATION_APP_ID`，私钥存为环境密钥 `SDK_AUTOMATION_PRIVATE_KEY`。不要复用文档同步令牌。`preview` 无需这些凭据。
+
+### 验收和重跑
+
+先运行 `preview`。工作流构建两个 Python wheel 和 npm 包，下载 Python 运行依赖，用空缓存、禁用索引的离线安装核对两个 SDK 的兼容性，再用临时依赖源检查平台和插件锁。这一步不替代完整插件的 GPU 或权重验收。开发时可在独立虚拟环境中用 `uv pip install -e ./YOAO/packages/python-sdk -e './Plugin-SDK/packages/python[inference-runtime]'`，不要把本地路径写入正式锁。
+
+确认发布时选 `dev` 和 `publish`，不要再单独推送同版本标签。工作流核对正式标签、GitHub Release 校验和、PyPI wheel 和 npm 制品后，使用正式源重新生成依赖。分别审查 `YOAO` 的插件测试依赖及关联锁、`Plugin-SDK` 的协议测试依赖、`YOAO-Plugins` 的插件锁、容器构建用哈希清单和目录摘要。PR 仍须各自通过 CI 并由维护者合并。应用发布候选不接受临时 SDK 源。
+
+- 若只有下游刷新失败，选择 `refresh`。同一组版本和相同内容复用已有分支和 PR，不覆盖维护者的修改。
+- 若已发布版本的源码目录后来有变动，在 `released_sdk_sha` 或 `released_plugin_sha` 填写该版本正式标签对应的完整提交 SHA。下游升级仍以当前默认分支为基线。
+- 若包只发布了一部分、标签不匹配或校验失败，先核对对应仓库的发布记录和制品。不要重写标签或重复上传同版本。恢复缺失的发布作业后再执行 `refresh`。
+
 ## 流程
 
 1. 在发布分支同步代码与依赖，运行完整本地门禁：
