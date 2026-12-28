@@ -17,7 +17,7 @@ last_reviewed: 2026-12-22
 
 - **包名**：`@yoao/plugin-sdk`（当前版本 `0.1.0`，Node.js `>=20.0.0`，License：MIT）
 - **包类型**：零运行时依赖纯 ESM + `.d.ts`
-- **CLI 命令**：`yoao-plugin-js`（`./src/cli.mjs`，子命令：`validate`、`validate-theme`）
+- **CLI 命令**：`yoao-plugin-js`（`src/cli.mjs`，子命令：`validate`、`validate-theme`）
 
 | 分类 | 导出符号 | 说明 |
 | --- | --- | --- |
