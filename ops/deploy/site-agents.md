@@ -31,7 +31,7 @@ yoao-storage-agent --config /etc/aap-storage-agent/agent.json --check
 
 ## 中心接入顺序
 
-中心需安装两个本地共享包（`yoao-filesystem-read`、`yoao-site-agent-contract`），应用迁移 `0265`（`sites`/`agent_registrations`/`agent_credentials`）、`0266`（`site_agent_commands`）与 `0267`（`dataset_reference_replicas`），并按部署方式刷新 API 与 Celery Worker。
+中心需安装本地共享包 `yoao-site-storage`（含受控只读原语与站点 Agent 线协议），应用迁移 `0265`（`sites`/`agent_registrations`/`agent_credentials`）、`0266`（`site_agent_commands`）与 `0267`（`dataset_reference_replicas`），并按部署方式刷新 API 与 Celery Worker。
 
 1. **创建站点与 Agent**：超管（JWT 或含 `datasets:write` 的 API Key）调 `POST /api/v1/site-agents/sites`（`name`、可选 `region`），再调 `/sites/{site_id}/agents`（`name`、可选 `limits`）取得一次性配对码（10 分钟有效、单次消费，中心仅存摘要）。
 2. **本地配对**：保存私有配对文件并运行 `--pairing-file`，换取最长 30 天有效的 Agent 专用身份凭据。
@@ -55,7 +55,7 @@ yoao-storage-agent --config /etc/aap-storage-agent/agent.json --check
 
 1. 中心暂停该 Agent 新派发并停止其受监督进程；用**旧程序**和原配置执行 `aap-storage-agent --config /etc/aap-storage-agent/agent.json --drain` 处理待确认结果（同一状态目录禁跑双进程）。
 2. 确认所有已领取命令物理关闭且中心终态已确认（`received` 仍须等待最终确认）。
-3. 在 Agent 独立 venv 同步升级 `yoao-filesystem-read`、`yoao-site-agent-contract`、`yoao-storage-agent`；中心升级 API/Worker 并应用迁移 `0265`–`0267`。
+3. 在 Agent 独立 venv 同步升级 `yoao-site-storage`、`yoao-storage-agent`；中心升级 API/Worker 并应用迁移 `0265`–`0267`。
 4. 原配置执行 `--check` 后启动新程序，确认心跳、根 handle/修订与预算后恢复派发，并实测位置探测与一张已登记原图读取。
 
 ### 中心中继命名切换

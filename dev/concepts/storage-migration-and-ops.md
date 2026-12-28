@@ -40,7 +40,7 @@ last_reviewed: 2026-10-26
 
 ## 只读站点 Agent 与显式引用副本
 
-- **只读站点 Agent（迁移 `0265–0266`）**：`kind=agent` 仅向中心发起出站 HTTPS（`/api/v1/site-agents/pair` 与 `commands/{poll,chunks,result}`），实际绝对根仅留 Agent（`apps/storage-agent` + `site_agent_contract` + `filesystem_read`）。PostgreSQL `site_agent_commands` 存命令与关闭证据，Redis 中继分块（单块 `≤256 KiB`、单文件 `≤64 MiB`）；传输 `received` 与业务 `applied` 分离，撤销/过期凭据仅允许回报已有命令关闭证据（`retired=True`）。详见[站点 Agent](/ops/deploy/site-agents)与[站点 Agent API](/api/guides/site-agents)。
+- **只读站点 Agent（迁移 `0265–0266`）**：`kind=agent` 仅向中心发起出站 HTTPS（`/api/v1/site-agents/pair` 与 `commands/{poll,chunks,result}`），实际绝对根仅留 Agent（`apps/storage-agent` + `yoao_site_storage`）。PostgreSQL `site_agent_commands` 存命令与关闭证据，Redis 中继分块（单块 `≤256 KiB`、单文件 `≤64 MiB`）；传输 `received` 与业务 `applied` 分离，撤销/过期凭据仅允许回报已有命令关闭证据（`retired=True`）。详见[站点 Agent](/ops/deploy/site-agents)与[站点 Agent API](/api/guides/site-agents)。
 - **显式引用副本（迁移 `0267`）**：`DatasetReferenceReplica` 保存同数据集、同 SHA-256 与大小的定向 `A → B` 关联与优先级（已撤销不可重启用）。`reference_snapshot` 先核 A 业务权限与缓存，再按显式关联从 B 读取（实际 I/O 与维护/故障观测归 B，业务身份与冻结血缘归 A）。
 
 ## 容量观测、增量账目与健康诊断

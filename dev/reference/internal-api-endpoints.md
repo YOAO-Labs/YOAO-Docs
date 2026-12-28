@@ -31,7 +31,7 @@ last_reviewed: 2026-12-22
 
 ## 2. 训练执行器内部端点（`/api/v1/internal/training/*`）
 
-路由在 `apps/api/app/api/v1/{training_runs,training_previews,training_observability}.py`，共享契约在 `packages/python-sdk/src/training_contract/`。
+路由在 `apps/api/app/api/v1/{training_runs,training_previews,training_observability}.py`，共享契约在 `packages/python-sdk/src/yoao_training_contract/`（兼容别名 `training_contract`）。
 
 - **鉴权**：`X-Training-Executor-Token: <token>`，携带由训练节点登记签发的槽位受限凭据（区分 `training` / `preview` 用途，独立于推理插件 Token；训练与预览租约签名密钥由 API 从 `YOAO_MASTER_KEY` 经 HKDF-SHA256 派生，无需手工配置静态环境变量；未启用、已撤权或用途不符均返回 403）。
 - **围栏（Lease Fencing）**：所有上报同时校验 `executor_id`、`boot_id`、有效 `TrainingResourceLease` 与活跃 `TrainingAttempt`，防旧进程覆盖状态。
@@ -51,7 +51,7 @@ last_reviewed: 2026-12-22
 
 ## 3. 跨网络只读站点 Agent 端点（`/api/v1/site-agents/commands/*`）
 
-路由在 `apps/api/app/api/v1/site_agent_transport.py`，共享协议在 `packages/site-agent-contract/`（详见 [API · 只读站点 Agent](/api/guides/site-agents) 与[存储迁移与站点 Agent 架构](/dev/concepts/storage-migration-and-ops#只读站点-agent-与显式引用副本)）。
+路由在 `apps/api/app/api/v1/site_agent_transport.py`，共享协议在 `packages/site-storage/`（`yoao_site_storage.protocol`，详见 [API · 只读站点 Agent](/api/guides/site-agents) 与[存储迁移与站点 Agent 架构](/dev/concepts/storage-migration-and-ops#只读站点-agent-与显式引用副本)）。
 
 - **鉴权**：`Authorization: Bearer <agent_token>` + `X-Agent-Protocol: 1`（分块另带 `X-Command-Digest`、`X-Chunk-Offset`、`X-Chunk-Sha256`）。仅接受一次性配对（`POST /api/v1/site-agents/pair`）签发的 Agent 凭据（校验 `credential_revision` 与到期时间）；撤销/过期凭据仅允许向 `/result`（`retired=True`）补交句柄关闭回执（`closed=true/false`）。
 

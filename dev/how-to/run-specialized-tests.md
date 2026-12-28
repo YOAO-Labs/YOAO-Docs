@@ -27,10 +27,10 @@ pnpm dev:worktree -- exec --mode test -- \
   sh -c 'cd apps/api && .venv/bin/python -m pytest -q tests/test_project_transfer.py'
 ```
 
-Workspace 的共享契约、Inference 和 Assets Source 仍有独立 Python 项目。对应 CI `Owner` 测试使用各项目的测试依赖。
+服务端共享内核、Inference 和 Assets Source 仍有独立 Python 项目。对应 CI `Owner` 测试使用各项目的测试依赖。
 
 ```bash
-uv run --directory packages/workspace-contract --extra test pytest -q
+uv run --directory packages/server-core --extra test pytest -q
 uv run --directory apps/inference --extra test --extra runtime pytest -q
 uv run --directory apps/storage-gateway --extra test --extra server pytest -q
 ```
@@ -84,9 +84,9 @@ pnpm dev:worktree -- exec --mode test -- \
 1. **只读原语与站点 Agent 单测（无 DB/Redis）**：
    ```bash
    PYTHONDONTWRITEBYTECODE=1 \
-   PYTHONPATH=apps/storage-agent:packages/filesystem-read/src:packages/site-agent-contract/src \
+   PYTHONPATH=apps/storage-agent:packages/site-storage/src \
    apps/api/.venv/bin/python -m pytest --import-mode=importlib \
-     packages/site-agent-contract/tests \
+     packages/site-storage/tests \
      apps/storage-agent/tests -p no:cacheprovider
    ```
 2. 在独立测试库验证**站点 Agent 中心 API** 的一次性配对、凭据轮换、撤销和已领取任务的关闭权限。

@@ -24,7 +24,7 @@ last_reviewed: 2026-12-21
 | ORM 模型 | `db/models/{storage_connection,dataset_asset,storage_maintenance,dataset,dataset_source,original_cache,managed_original_*,storage_migration_*,storage_usage,site_agent}.py` |
 | 连接与安全 | `services/{storage_connection,connector_guard,storage_presigning}.py`、`core/crypto.py`、`services/assets_connections.py`、`apps/storage-gateway/src/yoao_storage_gateway/{connections_workflow.py,connectors/}`、`alembic/sql/0217_assets_connections.sql` |
 | 位置、维护与用途 | `services/{storage_location*,dataset_binding_change,storage_access,storage_maintenance*}.py` |
-| 来源、原件、迁移与 Agent | `services/{dataset*,original_*,managed_original_*,storage_migration_*,site_agents,agent_*,storage_usage*,storage_observation_rates}.py`、`packages/{filesystem-read,site-agent-contract}`、`apps/storage-agent` |
+| 来源、原件、迁移与 Agent | `services/{dataset*,original_*,managed_original_*,storage_migration_*,site_agents,agent_*,storage_usage*,storage_observation_rates}.py`、`packages/site-storage`、`apps/storage-agent` |
 | 数据库迁移 | `alembic/versions/0086`、`0087`、`0194`–`0267`、`0572` |
 
 ## 访问端点与签名

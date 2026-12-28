@@ -45,7 +45,7 @@ last_reviewed: 2026-10-26
 - **标注 Schema（`tool_bindings`）**：工具单位枚举 `bbox`/`polyline`/`region`/`lidar_box_3d`/`rotated_bbox`/`keypoint`/`point_mask_3d`（交互 AI 非几何单位，归 `region`/`bbox`）；不同 unit 同名类强隔离（[ADR-0026](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0026-tool-unit-class-and-attribute-binding.md)）。六项项目/模板配置命令经 `services/workspace_configuration.py` 委托 `apps/api/app/modules/workspace/`（[ADR-0136](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0136-workspace-configuration-command-owner.md)）。
 - **AI 服务池与自训发布**：项目在「ML 模型」页管理全局服务池的启用清单与主池（registry 删除由 `application/ml_registry_deletion.py` 同事务清 `ml_backend_pool_id`）；图片项目在线学习工作台（`/projects/:id/learning`）通过 `GET/PUT/DELETE /projects/{id}/model-selection` 维护按任务隔离的 `ProjectModelSelection`，预标注选择 `project-release` 时冻结为 `trained:{version_id}`（见[在线学习与训练体系](./training-datasets)）。
 - **克隆与模板继承**：`POST /api/v1/projects` 支持互斥参数 `source_project_id` 或 `template_id`，由 `resolve_project_kind` 推导并断言 `type_key`/`data_type` 一致；`copy_annotation_guide=True`（仅限克隆）复用 `guide_assets` 引用；任务、标注、数据集关联、成员与批次不复制。模板库由 `/api/v1/project-templates` 管理。
-- **成员与两层权限**：平台角色 `users.role`（`super_admin`/`project_admin`/`employee`/`viewer`）与项目角色 `ProjectMember.role`（`annotator`/`reviewer`/`viewer`）分离，由 `services/project_access.py::resolve_project_access`（值模型位于 `yoao_workspace_contract.access`）统一解析，无成员关系拒绝访问（不回退历史全局角色）；角色变更走预检 + CAS 交接（见[可见性与权限](./visibility-and-permissions#成员角色变更与交接)）。
+- **成员与两层权限**：平台角色 `users.role`（`super_admin`/`project_admin`/`employee`/`viewer`）与项目角色 `ProjectMember.role`（`annotator`/`reviewer`/`viewer`）分离，由 `services/project_access.py::resolve_project_access`（值模型位于 `yoao_server_core.workspace.access`）统一解析，无成员关系拒绝访问（不回退历史全局角色）；角色变更走预检 + CAS 交接（见[可见性与权限](./visibility-and-permissions#成员角色变更与交接)）。
 - **Project ↔ Dataset 与生命周期**：`ProjectDataset` 关联校验媒体/场景兼容性与归档/创建者权限，样本数 `<= task_create_sync_threshold` 同步分块建题，否则创 `AsyncJob(kind=create_tasks)`；数据集工作台组合筛选可在创建训练版本时冻结至 `TrainingDatasetVersion.snapshot`。项目删除走 `application/project_deletion.py`（检查学习引用保护，保留原始素材与全局 ML 后端）；孤儿任务清理走 `application/project_task_cleanup.py`。
 - **读取边界**：项目普通读取、成员与访问上下文在 API 同一请求事务内组合返回，统一经 `services/project_access.py` 校验最新权限。
 
@@ -58,7 +58,7 @@ last_reviewed: 2026-10-26
 | 改动目标 | 入口文件 |
 | :--- | :--- |
 | 项目配置 / 模板 | `db/models/project.py`、`schemas/project.py`、`apps/api/app/modules/workspace/`、`api/v1/projects.py` |
-| 项目权限 | `yoao_workspace_contract.access`、`services/project_access.py`、`deps.py` |
+| 项目权限 | `yoao_server_core.workspace.access`、`services/project_access.py`、`deps.py` |
 | 派题与 Scene 连续派题 | `services/project_kind.py`、`services/scheduler.py` |
 | 命名预标编排 | `yoao_inference/pipeline_*`、`services/inference_pipelines.py`、`api/v1/project_pipelines.py` |
 | 项目统计 | `api/v1/dashboard/`、Labeling counter 回写 |
