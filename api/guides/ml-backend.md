@@ -45,6 +45,12 @@ PUT /api/v1/admin/plugin-deployments/updates/:installation_id/policy · POST ...
 - **本机 / 已配对远端节点 / `uv_venv` 部署、离线交付与样本门禁更新**：API 永不挂载 Docker Socket；`YOAO_MASTER_KEY` 仅挂载给 `api`，部署器通过 `YOAO_DEPLOYER_CAP_FILE` 读取自身的 `deployer/deployer-runner.cap`，普通 Worker 不能领取部署任务。除容器外支持无 Docker 的受管 `uv_venv` 模式，持久化类型化 OS 进程身份（`pid`/`pgid`/`start_ticks`/`host_boot_id`/`launch_generation`/`lockfile_sha256`），依赖锁不变时跳过重建并拒绝旧代回执。远端 SSH 主机经 `/api/v1/admin/remote-nodes/*` **只配对一次**：确认主机指纹后安装节点专属受限 Ed25519 公钥（`restrict,port-forwarding,permitlisten="127.0.0.1:*"`），私钥由 `YOAO_MASTER_KEY` 经 HKDF-SHA256 派生的 `node_ssh_key_wrap` 子密钥加密存储；日常部署（缓存命中或远端直拉零字节推送，否则流式 `docker save | docker load`）、日志查看、重启、权重准备、更新与卸载统一复用 `remote_node_id`，无需重复输入 SSH 密码或私钥。无 SSH 目标可通过 `POST /api/v1/admin/plugin-bundles/manual-plan` 与 `/api/v1/admin/plugin-bundles/exports`（含 `/:export_id`、`/:export_id/cancel`、`/:export_id/download`）由 Runner 流式组装含 `SHA256SUMS` 与启动脚本的容器/`uv_venv` 离线包（不含平台凭据，受限许可权重禁止标为完整包）。更新统一经 `/api/v1/admin/plugin-deployments/updates/{status,check,:installation_id/policy,:installation_id/apply}` 执行（策略：`notify_only` / `auto_compatible_idle` / `follow_dev` / `pinned` / `external_manual`），新制品经独立探活与固定样本真实推理后才单次切流，失败自动回滚并复测，复测失败停流并标记 `rollback_failed_halted`。详见[插件安装与管理](/plugins/manage/)与[安装推理插件](/plugins/manage/inference-install#可安装推理插件)。
 - **按实际运行位置自动选择输入路由**：平台按推理实例实际运行位置自动分流，无需手工填写存储地址或维护固定端口通道表单。同机部署（`colocated`）直接使用本地路径；远端部署先从实际模型进程/容器命名空间探测对象存储预签名 URL，直连可达时直接走 `direct_url` 且不打开反向隧道；仅当已配对远端节点直连预签名失败时，才自动通过已配对节点建立随机临时端口（`remote_bind_port=0`）的受限 SSH 反向隧道，并签发绑定项目、作业、对象版本、内容摘要与短有效期的单对象只读输入授权（不转发完整 API、对象存储、数据库或宿主目录，绝不向远端传递 `127.0.0.1`、容器域名或本地路径）。未配对 SSH 的外部直连服务不会被自动接管。
 
+### 官方 uv 插件更新的权限检查
+
+检查更新时，平台按实例的运行方式、操作系统、架构和设备选择目录中的 `target_artifacts` 条目。该条目的 `capabilities` 非空时，使用这份列表**替代**插件顶层的 `capabilities`，不合并两者。字段缺失或为 `null` 时沿用顶层列表。
+
+如果所选目标比已安装实例多出能力，更新检查返回 `can_auto_execute=false`。管理员确认新增能力后才能继续。其他目标单独声明的能力不影响当前实例。
+
 ### 实例排空、GPU 核验与权重授权
 
 正常排空只需向 `quiesce` 提交 `expected_revision`。本机 CPU 模式的独立 uv 进程异常退出时，只有所属部署节点能附带 `process_exit`，包含运行中的 `job_id`、`runner_id`、机器的 `host_boot_id` 和完整的 `launch` 进程收据。平台核对作业目标和代次，仍检查追踪任务和服务池排空。管理员不能代报进程退出。
@@ -62,7 +68,11 @@ CUDA 独立 uv 进程激活时，平台读取已认证的 `/setup` 中的 `uv_gp
 
 ### 上游更新与 SSH 恢复
 
-执行 `updates/check` 后，向当前安装的 `updates/:installation_id/apply` 提交确认项即可，无需重填制品。`candidate_image` 必须与检查结果的固定摘要一致。`candidate_package_url` 和 `candidate_package_sha256` 只能复述已验证的目录值，不能代替目录证明；不匹配返回 `422`。检查失败时先查看 `last_check_error`，不要复用上次成功的候选。
+以 `/api/v1/admin/plugin-deployments` 为前缀。超级管理员可通过 `POST /inspect-source` 预检自建来源：指定 `expected_deployment`、`expected_runner_id`、`device`，以及 `git_source`（`repo`、`ref`、`subdir`）或 `local_source`（`path`）之一。SSH 目标还需传 `remote_node_id`；本地归档需传 `offline_bundle: true`。核对返回的完整提交或本地源码摘要，离线归档还须核对 `offline_bundle_sha256`。提交安装时使用返回的固定来源并确认 `approved_source_snapshot`。预检不授权构建。
+
+执行 `POST /updates/check` 后，向 `POST /updates/{installation_id}/apply` 提交确认项。非官方 uv 更新须将 `last_checked_at` 原样传入 `checked_at` 并确认 `approved_source_snapshot`，不要同时指定其他候选。候选已变化时返回 `409`。`candidate_image` 必须与已检查的镜像摘要一致。检查失败时先查看 `last_check_error`，不要复用上次成功的候选。
+
+迁移尚无已安装源码摘要的 uv 实例时，显式指定 `migrate_legacy: true`、`approved_source_snapshot: true` 和固定的 `candidate_git_source` 或 `candidate_local_source`。执行前后通过 `GET /updates/{installation_id}/bindings` 核对启用和主用项目列表。作业入队不代表已切流。
 
 `manage_inference_ssh` 统一传入 `remote_node_id` 复用已配对节点，仅在 `manage_ssh.operation` 为 `recover` 时接受 `reconcile_job_id`（使用该实例在部署节点 `ssh_targets` 中的 `pending_start_job_id`，核对安装 ID、修订、主机指纹和运行模式）。`logs` 只读；`stop` 和 `uninstall` 不会启用实例，以上操作均不要传 `reconcile_job_id`。
 
