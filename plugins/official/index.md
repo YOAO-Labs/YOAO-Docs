@@ -19,12 +19,12 @@ last_reviewed: 2026-12-22
 
 | 插件包 | 插件目录 | 任务与核心能力 | Python 与核心运行时 | 详细说明 |
 | --- | --- | --- | --- | --- |
-| `yoao-ultralytics-yolo-plugin` (`0.1.0`) | `plugins/inference/ultralytics-yolo` | `detect` / `segment` / `pose` / `obb` / 开放词汇 / 追踪 | Python `>=3.11,<3.14`，`ultralytics==8.4.183` | [Ultralytics YOLO](./inference/ultralytics-yolo) |
-| `yoao-grounded-sam2-plugin` (`0.10.1`) | `plugins/inference/grounded-sam2` | 开放词汇检测、交互式分割、视频跟踪 | Python `>=3.10,<3.11`，GroundingDINO + SAM 2.1 | [Grounded-SAM2](./inference/grounded-sam2) |
-| `yoao-sam3-plugin` (`0.10.0`) | `plugins/inference/sam3` | PCS 开放词汇检测/分割、交互分割、PVS 视频跟踪 | Python `>=3.12,<3.13`，`sam3` + CUDA 12.8 | [SAM3](./inference/sam3) |
-| `yoao-libreyolo-plugin` (`0.1.0`) | `plugins/inference/libreyolo` | 目标检测（YOLOv9 t/s/m/c 及受控训练权重） | Python `>=3.11`，`libreyolo==1.6.0` | [LibreYOLO](./inference/libreyolo) |
-| `yoao-rapidocr-plugin` (`0.1.0`) | `plugins/inference/rapidocr` | OCR 检测、方向校正与识别（PP-OCRv5/v6） | Python `>=3.10`，`rapidocr==3.9.0` + ONNX Runtime `1.23.2` | [RapidOCR](./inference/rapidocr) |
-| `yoao-onnxtools-plugin` (`0.3.0`) | `plugins/inference/onnxtools` | 车辆检测、属性分类与两阶段复合管道 | Python `>=3.10`，`onnxtools` + ONNX Runtime `1.22.0` | [ONNXTools](./inference/onnxtools) |
+| `yoao-ultralytics-yolo-plugin` (`1.0.0`) | `plugins/inference/ultralytics-yolo` | `detect` / `segment` / `pose` / `obb` / 开放词汇 / 追踪 | Python `>=3.11,<3.14`，`ultralytics==8.4.183` | [Ultralytics YOLO](./inference/ultralytics-yolo) |
+| `yoao-grounded-sam2-plugin` (`1.0.0`) | `plugins/inference/grounded-sam2` | 开放词汇检测、交互式分割、视频跟踪 | Python `>=3.10,<3.11`，GroundingDINO + SAM 2.1 | [Grounded-SAM2](./inference/grounded-sam2) |
+| `yoao-sam3-plugin` (`1.0.0`) | `plugins/inference/sam3` | PCS 开放词汇检测/分割、交互分割、PVS 视频跟踪 | Python `>=3.12,<3.13`，`sam3` + CUDA 12.8 | [SAM3](./inference/sam3) |
+| `yoao-libreyolo-plugin` (`1.0.0`) | `plugins/inference/libreyolo` | 目标检测（YOLOv9 t/s/m/c 及受控训练权重） | Python `>=3.11,<3.14`，`libreyolo==1.6.0` | [LibreYOLO](./inference/libreyolo) |
+| `yoao-rapidocr-plugin` (`1.0.0`) | `plugins/inference/rapidocr` | OCR 检测、方向校正与识别（PP-OCRv5/v6） | Python `>=3.10,<3.14`，`rapidocr==3.9.0` + ONNX Runtime `1.23.2` | [RapidOCR](./inference/rapidocr) |
+| `yoao-onnxtools-plugin` (`1.0.0`) | `plugins/inference/onnxtools` | 车辆检测、属性分类与两阶段复合管道 | Python `>=3.10,<3.14`，`onnxtools` + ONNX Runtime `1.22.0` | [ONNXTools](./inference/onnxtools) |
 
 ## 官方训练器插件（2 个）
 
