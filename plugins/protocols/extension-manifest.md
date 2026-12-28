@@ -50,9 +50,10 @@ last_reviewed: 2026-12-22
 - `execution_mode`：`"container"`（默认）、`"direct"` 或 `"uv_venv"`。`container` 模式必须同时提供 `entrypoint`、`resource.memory_mb` 与 `asset_manifest_sha256`（64 位小写十六进制 SHA-256）；`uv_venv` 模式必须提供 `entrypoint` 与 `lockfile_sha256`，且不得绑定 OCI `artifact`。
 - `models`（非空数组，最多 128 项）：每项包含 `id`、`task`（`detect`/`segment`/`classify`/`pose`/`obb`/`ocr`/`doc_layout`/`tracker`/`interactive_seg`）、`is_interactive`、`supported_prompts`、`supported_inputs`、`supported_geometric_outputs`。
 - `pools`（非空对象，最多 128 项）：每项为 `{"cap": <正整数>}`。
-- `compute`：`{"device": "cpu" | "cuda", "gpu_memory_mb": <int>}`。CPU 模式要求 `gpu_memory_mb == 0`；`container` 与 `uv_venv` 的 CUDA 模式均要求 `gpu_memory_mb > 0`。
+- `compute`：`{"device": "cpu" | "cuda" | "mps", "gpu_memory_mb": <int>}`。CPU 和 MPS 模式要求 `gpu_memory_mb == 0`；`container` 与 `uv_venv` 的 CUDA 模式均要求 `gpu_memory_mb > 0`。容器不支持 MPS。
 - `managed_model_compatibility`：必须与 `"managed_models"` 能力声明严格一致（存在该能力时列表非空且 `runtime_device` 匹配 `compute.device`）。
-- **目标机制品矩阵与权重声明（`target_artifacts` / `weights`）**：可在 `extension` 或同目录 `catalog-artifacts.json`（只声明制品矩阵与权重，不再重复 `plugin_id` / `version`）中发布 `python_version`、`lockfile`、`lockfile_sha256`、`target_artifacts`（按 `os`、`arch`、`device`、`execution_mode`、`python_version`、`artifact`、`lockfile`、`lockfile_sha256`、`entrypoint` 声明目标机器安装包）与 `weights`（含 `id`、`path`、`size_bytes`、`sha256`、`license`、`redistributable`、`auth_scope`、`license_terms`、`source_url`、`acquisition_instructions`；`unverified` / `restricted` / `proprietary` 许可必须声明 `redistributable: false`）。SDK 提供 `CatalogArtifactsManifestV1` / `validateCatalogArtifacts` 校验。
+- **多目标源码交付声明（`runtime_targets`）**：在 `manifest.json` 的 `extension.runtime_targets[]` 中声明支持的 `execution_mode`（`container` / `uv_venv`）、`os`、`arch`、`device`、`entrypoint`、`extras`（如 `["cpu"]`、`["cuda"]`）、`system_dependencies`、`resource`、`models` 与 `weight_plan`。在同目录的 `pyproject.toml` 中声明依赖和兼容的 Python 版本，并提交 `uv.lock`。部署器选定目标后生成运行清单，从固定源码快照执行 `uv sync --locked`。
+- **权重声明与许可（`weights` / `weight_plan`）**：权重文件声明含 `id`、`path`、`size_bytes`、`sha256`、`license`、`redistributable`、`auth_scope`、`license_terms`、`source_url`、`acquisition_instructions`（`unverified` / `restricted` / `proprietary` 许可必须声明 `redistributable: false`），安装服务与按需授权下载权重严格分离。
 
 ### 2. `trainer` / `format_adapter` / `theme`
 

@@ -62,7 +62,11 @@ CUDA 独立 uv 进程激活时，平台读取已认证的 `/setup` 中的 `uv_gp
 
 ### 上游更新与 SSH 恢复
 
-执行 `updates/check` 后，向当前安装的 `updates/:installation_id/apply` 提交确认项即可，无需重填制品。`candidate_image` 必须与检查结果的固定摘要一致。`candidate_package_url` 和 `candidate_package_sha256` 只能复述已验证的目录值，不能代替目录证明；不匹配返回 `422`。检查失败时先查看 `last_check_error`，不要复用上次成功的候选。
+以 `/api/v1/admin/plugin-deployments` 为前缀。超级管理员可通过 `POST /inspect-source` 预检自建来源：指定 `expected_deployment`、`expected_runner_id`、`device`，以及 `git_source`（`repo`、`ref`、`subdir`）或 `local_source`（`path`）之一。SSH 目标还需传 `remote_node_id`；本地归档需传 `offline_bundle: true`。核对返回的完整提交或本地源码摘要，离线归档还须核对 `offline_bundle_sha256`。提交安装时使用返回的固定来源并确认 `approved_source_snapshot`。预检不授权构建。
+
+执行 `POST /updates/check` 后，向 `POST /updates/{installation_id}/apply` 提交确认项。非官方 uv 更新须将 `last_checked_at` 原样传入 `checked_at` 并确认 `approved_source_snapshot`，不要同时指定其他候选。候选已变化时返回 `409`。`candidate_image` 必须与已检查的镜像摘要一致。检查失败时先查看 `last_check_error`，不要复用上次成功的候选。
+
+迁移尚无已安装源码摘要的 uv 实例时，显式指定 `migrate_legacy: true`、`approved_source_snapshot: true` 和固定的 `candidate_git_source` 或 `candidate_local_source`。执行前后通过 `GET /updates/{installation_id}/bindings` 核对启用和主用项目列表。作业入队不代表已切流。
 
 `manage_inference_ssh` 统一传入 `remote_node_id` 复用已配对节点，仅在 `manage_ssh.operation` 为 `recover` 时接受 `reconcile_job_id`（使用该实例在部署节点 `ssh_targets` 中的 `pending_start_job_id`，核对安装 ID、修订、主机指纹和运行模式）。`logs` 只读；`stop` 和 `uninstall` 不会启用实例，以上操作均不要传 `reconcile_job_id`。
 
