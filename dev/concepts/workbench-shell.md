@@ -2,7 +2,7 @@
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-12-14
+last_reviewed: 2026-12-28
 ---
 
 # 工作台 Shell 架构
@@ -94,7 +94,8 @@ WorkbenchShell
 
 - `useWorkbenchShortcutPreferences` 与管理页 `TopBar` 共用登录账号的偏好缓存。缺省采用 `character`。物理模式将 `KeyboardEvent.code` 解析为美式键位，录制和执行共用 `shortcutMode.ts`。例如 `KeyV` 对应 `v`，`Digit4` 对应 `4`，按住 Shift 时对应 `$`。保留原始 `key + modifiers` 绑定结构，缺少位置时不回退到字符匹配。
 - 管理页的单个 `keydown` 监听器使用 TanStack 的显式字符或位置匹配。工作台继续由 `createCommandEventMatcher` 解析可改绑命令，固定命令沿用原事件。模式请求和命令请求分别排队，成功响应只合并被写入的字段。会话更换后旧响应失效，失败时可重试或撤销这次模式更改。
-- `useWorkbenchFocusLoss` 在窗口失焦、页面隐藏和 `pagehide` 时清理按住状态。视频与图片场景仅在有效的空格按下和松开之间没有拖拽时切换播放。3D 播放区单独接收首次按下，漫游在失焦后等待下一次真实按下。
+- `useWorkbenchFocusLoss` 在窗口失焦、页面隐藏、`pagehide` 以及桌面端 `__YOAO_DESKTOP__.onFocusState`（`blur` / `hide` / `dialog_open` / `suspend`）时清理按住状态。视频与图片场景仅在有效的空格按下和松开之间没有拖拽时切换播放。3D 播放区单独接收首次按下，漫游在失焦后等待下一次真实按下。
+- **个人版动作隔离与桌面桥接（`desktopBridge.ts` / `DesktopBridgeHost.tsx`）**：`dispatchKey`、`useWorkbenchHotkeys`、`useReviewMode` 与 `HotkeyCheatSheet` 按 `isPersonal` 隔离团队动作——个人版默认不将 `E` 映射到任务完成（保留 Mask 橡皮 `E` 与视频 `E`，并在 `FIXED_SHORTCUTS` 保留 `fixed.image.submit` 防止改绑冲突）、隐藏团队审核条目并禁止挂载审核键盘监听；`useWorkbenchWorkspaceUi` 通过 `formatAriaKeyShortcuts` 仅为字符模式下有效且无冲突的工具命令输出 `ToolDock` 的 `aria-keyshortcuts`。桌面端由 `DesktopBridgeHost` 统一订阅白名单命令（`open_folder` / `open_diagnostics`）与安全路由跳转，并将工作台保存/Mask 草稿守卫与 `useUnsavedWarning` / `useUnsavedSettingsGuard` 统一接入 `registerUnsavedGuard`，另在账户菜单提供「桌面诊断与信息」可见入口（展示脱敏日志、图形模式重置、远端计算状态、HTTPS 更新源校验与卸载数据保护说明）。
 - `useBboxNudges` 保存图片框预览。松键、失焦与离开保护共用进行中的保存，逐框核对会话、任务、锁、选中状态及原几何。为防整表乐观回滚覆盖相邻写入，同批请求串行执行。仅服务端确认或已持久入队的变更进入撤销历史。失败项保留在内存中，离开前重试，仍失败时由用户选择是否放弃。
 
 - **偏好四分树（`user.preferences.workbench`）**：含 `common`、`image`、`video`、`pointcloud`（后端模型均 `extra="forbid"`，迁移 `0103` 改写存量）、顶层 `layout` 与 `shortcuts`。`state/workbenchSettingsFields.ts` 为个人页与 `WorkbenchSettingsDialog` 单一字段注册表；`ProjectRenderingConfig` 保持平铺并映射到 `image.*` 覆盖；`useWorkbenchConfig.setFields()` 300ms 防抖保存。
