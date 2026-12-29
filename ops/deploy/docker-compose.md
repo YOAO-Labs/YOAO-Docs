@@ -3,12 +3,12 @@ title: 生产部署（Docker Compose）
 audience: [ops]
 type: how-to
 status: stable
-last_reviewed: 2026-12-24
+last_reviewed: 2026-12-29
 ---
 
 # 生产部署（Docker Compose）
 
-本页覆盖叠加 `docker-compose.prod.yml` 的整栈生产部署（API / Web 容器化，复用基础 Compose 的 PostgreSQL / Redis / MinIO / Celery）。若需保留开发环境并另建隔离生产库与 HTTPS 3030/8080 入口，使用[局域网生产部署](./lan-production)；本地开发见[开发部署](./development)；网络与端口暴露见[网络安全](./network-security)。
+本页覆盖叠加 `docker-compose.prod.yml` 的整栈生产部署（API / Web 容器化，复用基础 Compose 的 PostgreSQL / Redis / RustFS（S3 兼容）/ Celery）。若需保留开发环境并另建隔离生产库与 HTTPS 3030/8080 入口，使用[局域网生产部署](./lan-production)；本地开发见[开发部署](./development)；网络与端口暴露见[网络安全](./network-security)。
 
 ## 1. 拓扑
 
@@ -25,7 +25,8 @@ last_reviewed: 2026-12-24
 
 完整进程清单与核心模块边界见[核心模块边界与按需部署](../../dev/concepts/module-deployment#deployment-convergence)。
 - 默认必需独立 [Jobs 恢复身份](#jobs-recovery-provisioning)与[媒体执行角色](#media-executor-provisioning)；普通应用、恢复、维护与迁移连接不可互换。
-- Inference 执行 / Registry / 健康 / 探测共用私网 `inference:8768`，各用途 bearer、窄 DSN 与签名身份独立。
+- Inference 执行 / 健康 / 探测 / 路由共用私网 `inference:8768`，各用途 bearer、窄 DSN 与签名身份独立（`registry_ingress` 能力已按 ADR-0221 移除，推理服务统一通过插件市场安装或直连）。
+- 官方与第三方 stdio 格式适配器制品存放在 `format_adapter_artifacts` 命名卷（`FORMAT_ADAPTER_ARTIFACTS_DIR=/var/lib/yoao/format-adapter-artifacts`），`api` 读写挂载、`celery-worker` 与 `celery-worker-export` 只读挂载，且三者配置 `seccomp:unconfined` 与 `apparmor:unconfined` 以支持容器内 `bwrap` 离线沙箱。
 
 #### 自定义连接器的 Source 边界 {#source-registered-io}
 
@@ -67,16 +68,16 @@ docker compose --env-file .env.production \
 | `POSTGRES_{USER,PASSWORD,DB}` | `user/pass/annotation` | 仅内置 postgres 容器初始化用 |
 | `REDIS_URL` **必填** | `redis://localhost:6379/0` | broker / 限流 / 通知（生产建议挂 AOF volume）；可选 `CELERY_BROKER_URL`、`NOTIFICATION_{SUBSCRIBE,PUBLISH}_REDIS_URL(_FILE)` |
 
-### 2.2 对象存储 (MinIO / S3 兼容)
+### 2.2 对象存储 (RustFS / MinIO / S3 兼容)
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
-| `S3_ENDPOINT` / `S3_ACCESS_KEY` / `S3_SECRET_KEY` **必填** | `localhost:9000` / `minioadmin` | 不含协议前缀；生产必换密钥 |
+| `S3_ENDPOINT` / `S3_ENDPOINT_DOCKER` / `S3_ACCESS_KEY` / `S3_SECRET_KEY` **必填** | `localhost:9000` / `rustfs:9000` / `minioadmin` | 不含协议前缀；默认 Compose 服务为 `rustfs`（RustFS 1.1.0），生产必换密钥 |
 | `S3_BUCKET` / `S3_DATASETS_BUCKET` / `S3_BUG_REPORTS_BUCKET` | `annotations` / `datasets` / `bug-reports` | 主标注 / 数据集 / 反馈附件桶 |
 | `S3_AVATARS_BUCKET` / `S3_TRAINING_BUCKET` | `avatars` / `training` | 头像与训练冻结包；永久保留、纳入备份、不挂 lifecycle |
 | `S3_INPUTS_BUCKET` | `accepted-inputs` | 已受理推理输入桶；**必须启用 versioning**，不挂 lifecycle，不可与 `media-cache` 共用 |
 | `S3_DATA_DIR` / `S3_PUBLIC_URL` / `S3_USE_SSL` | `rustfsdata` / 空 / `false` | 卷或 bind 路径（勿挂旧 `miniodata`） / 外网签名 origin / 内部端点是否 TLS（公网 HTTPS 由 `S3_PUBLIC_URL` 决定） |
-| `ML_BACKEND_STORAGE_HOST` | 空 | 模型可达的对象存储地址 `host:port` |
+| `ML_BACKEND_STORAGE_HOST` | 空 | 模型可达对象存储 `host:port`（`ML_BACKEND_DEFAULT_URL` 与 `ML_BACKEND_OBSERVE_URLS` 已按 ADR-0221 移除） |
 | `MASK_FORMAT_TEMP_QUOTA_BYTES` / `MAX_ENTRY_BYTES` / `MAX_ARCHIVE_FILES` / `MAX_COMPRESSION_RATIO` | `8 GiB` / `512 MiB` / `200000` / `100` | Mask 格式导入导出暂存与防压缩炸弹配额 |
 
 import 桶已移除应用自动创建的 7 天规则（已登记预标输入由账本精确清理）；export 保留 7 天规则。
@@ -87,6 +88,7 @@ import 桶已移除应用自动创建的 7 天规则（已登记预标输入由�
 | --- | --- | --- |
 | `ENVIRONMENT` **必填** | `development` | `development / staging / production` |
 | `YOAO_DATA_DIR` | `./data` | 宿主机持久数据根。API 容器内固定为 `/var/lib/yoao`。`keys/`、`training/`、`analytics/` 等分别挂载，详见[目录与挂载表](./ml-backend-maintenance#artifact-paths)。 |
+| `FORMAT_ADAPTER_ARTIFACTS_DIR` | `<PLUGIN_DEPLOY_OPERATIONS_DIR>/format-adapter-artifacts` | 不可变 stdio 格式适配器制品目录；生产 Compose 默认挂 `format_adapter_artifacts` 卷至 `/var/lib/yoao/format-adapter-artifacts`（API 读写、导入/导出 Worker 只读） |
 | `YOAO_MASTER_KEY` / `YOAO_MASTER_KEY_FILE` | 留空 | 新装自动生成 `<YOAO_DATA_DIR>/keys/master.key`，仅 API 可读。外管时只填密钥或文件路径之一，单独保管原件。参见[配套备份与恢复](/ops/upgrade-guide#master-key-cutover)。 |
 | `YOAO_EDITION` | `team` | 运行版本模式：`team`（默认）要求项目显式启用已就绪推理服务，新项目不自动继承；`personal` 下兼容且活跃的推理服务对新旧项目按需自动可用（不批量写入 `project_ml_backend_pool`，单项目显式停用仍生效） |
 | `PLUGIN_SECURITY_PROFILE` / `TRUSTED_INTERNAL_NETWORKS` | `default` / 空 | 插件安全档位：`default` 放行回环与 RFC1918 私网、阻断公网 HTTP/元数据/重定向；`strict` 要求内网目标命中 `TRUSTED_INTERNAL_NETWORKS` 且强制 Bearer 令牌 |
@@ -100,10 +102,12 @@ import 桶已移除应用自动创建的 7 天规则（已登记预标输入由�
 | `SENTRY_DSN` / `SENTRY_ENVIRONMENT` / `SENTRY_TRACES_SAMPLE_RATE` | 空 / `development` / `0.1` | 生产空 DSN 仅打 WARN |
 | 未列 `.env.example` 可选项 | `config.py` | `MAX_INVITATIONS_PER_DAY=30`、`INVITATION_TTL_DAYS=7`、`ML_PREDICT_TIMEOUT=100`、`ML_HEALTH_TIMEOUT=10`、`AUDIT_ASYNC=true`、`TASK_EVENTS_ASYNC=true`、`OFFLINE_THRESHOLD_MINUTES=5`、`LOGIN_CAPTCHA_THRESHOLD=5`、`LOGIN_FAILED_WINDOW_SECONDS=3600` |
 
-### 2.4 ML Backend GPU 环境变量（Grounded-SAM-2 / SAM 3）
+### 2.4 推理插件 GPU 运行参数与节点归属
 
-- **Grounded-SAM-2**（`docker-compose.ml-gsam2.yml` `--profile gpu`，端口 8001）：`SAM_VARIANT=tiny`、`DINO_VARIANT=T`、`BOX_THRESHOLD=0.35`、`TEXT_THRESHOLD=0.25`、`MODEL_POOL_CAP=1`（8G 卡 `1`、24G `1–2`、40/80G `2–4`）、`MODEL_POOL_BUILD_TIMEOUT=30`、`IDLE_UNLOAD_SECONDS=600`、`IDLE_CHECK_INTERVAL=60`、`VIDEO_MODEL_POOL_CAP=1`、`VIDEO_MODEL_POOL_BUILD_TIMEOUT=60`、`VIDEO_TRACKER_MAX_WINDOW_FRAMES=16`、`VIDEO_TRACKER_MAX_CONTEXT_FRAMES=64`、`VIDEO_IDLE_UNLOAD_SECONDS=600`。
-- **SAM 3**（`docker-compose.ml-sam3.yml` `--profile gpu-sam3`，端口 8002，CUDA 12.8）：`SAM3_EMBEDDING_CACHE_SIZE=32`、`SAM3_SCORE_THRESHOLD=0.5`、`SAM3_IDLE_UNLOAD_SECONDS=600`、`SAM3_IDLE_CHECK_INTERVAL=60`、`SAM3_GPU_DEVICE_ID=1`（单卡改 `0`，严禁多值或 `all`）。
+主仓已移除旧内嵌 `docker-compose.ml*.yml`，团队版与个人版统一通过**插件市场**接入推理服务（由 `plugin-deployer-runner.py` 托管容器/独立 `uv` 进程，或「连接已有服务」校验 `manifest.json`，见 ADR-0221）。官方插件仓库 [YOAO-Plugins](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins/inference) 中的常用 GPU 运行参数参考：
+
+- **Grounded-SAM-2**（默认 8001）：`SAM_VARIANT=tiny`、`DINO_VARIANT=T`、`BOX_THRESHOLD=0.35`、`TEXT_THRESHOLD=0.25`、`MODEL_POOL_CAP=1`（8G 卡 `1`、24G `1–2`、40/80G `2–4`）、`MODEL_POOL_BUILD_TIMEOUT=30`、`IDLE_UNLOAD_SECONDS=600`、`IDLE_CHECK_INTERVAL=60`、`VIDEO_MODEL_POOL_CAP=1`、`VIDEO_MODEL_POOL_BUILD_TIMEOUT=60`、`VIDEO_TRACKER_MAX_WINDOW_FRAMES=16`、`VIDEO_TRACKER_MAX_CONTEXT_FRAMES=64`、`VIDEO_IDLE_UNLOAD_SECONDS=600`。
+- **SAM 3**（默认 8002，CUDA 12.8）：`SAM3_EMBEDDING_CACHE_SIZE=32`、`SAM3_SCORE_THRESHOLD=0.5`、`SAM3_IDLE_UNLOAD_SECONDS=600`、`SAM3_IDLE_CHECK_INTERVAL=60`、`SAM3_GPU_DEVICE_ID=1`（单卡改 `0`，严禁多值或 `all`）。
 - **性能页节点归属**：在 `GPU_ARBITER_RESOURCES_JSON` 登记设备与宿主机；对 CPU 服务或未登记的设备，用 `ML_STATS_BACKEND_NODES_JSON` 显式声明「后端注册 UUID → 节点名」。修改映射后重建消费 `default` 队列的 `celery-worker` 容器。映射只能证明机器归属，不能替代插件对设备 UUID 的观测。见[性能监控的数据来源](../../dev/concepts/perfhud)。
 
 ### 2.5 应用邮件与监控告警 {#production-mail}
@@ -188,7 +192,7 @@ stack() {
   docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml "$@"
 }
 stack config --quiet
-stack up -d --wait postgres redis minio
+stack up -d --wait postgres redis rustfs
 stack build api
 stack run --rm --no-deps --entrypoint alembic api upgrade head
 ```
@@ -303,17 +307,18 @@ pnpm install --filter web && pnpm --filter web build
 
 视频执行与推理路由权威绑定数据库身份。隔离恢复目标须先停源端所有写入凭据，再安装 `pg-inference-grants.sql -v grant_video_restore=1` 并通过[离线视频恢复 operator](/api/guides/inference-runtime#离线视频恢复-operator)轮换两类权威与全局 drain 后，才允许新 claim。详见 [ADR-0160](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0160-coordinated-video-restore.md)。
 
-### 5.1 Postgres、MinIO、Redis 与卷路径
+### 5.1 Postgres、S3（RustFS / MinIO）、Redis 与卷路径
 
 ```bash
 # Postgres 全量备份 & 恢复（pg_restore 走 COPY，不受 audit_logs 不可变触发器阻断）
 pg_dump -Fc -U user -d annotation -f /backup/anno-$(date +%F).pgdump
 pg_restore -U user -d annotation_new -j 4 /backup/anno-2026-05-06.pgdump
 
-# MinIO 按九用途完整登记去重备份（annotations/datasets/bug-reports/media-cache/audit-archive/import/export/avatars/training）
-mc mirror anno/annotations s3-backup/anno/annotations
-mc mirror anno/datasets    s3-backup/anno/datasets
-mc mirror anno/avatars     s3-backup/anno/avatars
+# S3 按九用途完整登记去重备份（annotations/datasets/bug-reports/media-cache/audit-archive/import/export/avatars/training）
+# RustFS 容器内随附 /usr/bin/rc（命令与 MinIO mc 兼容）
+rc mirror anno/annotations s3-backup/anno/annotations
+rc mirror anno/datasets    s3-backup/anno/datasets
+rc mirror anno/avatars     s3-backup/anno/avatars
 ```
 
 - **`S3_INPUTS_BUCKET`（`accepted-inputs`）**：必须使用能保留原始 `VersionId`、ETag 与元数据的备份方式（普通 `mc mirror` 重新 PUT 会生成新 VersionId，破坏冻结引用）。恢复顺序见[恢复顺序与物理映射](./storage-recovery#恢复顺序与物理映射)。
@@ -325,7 +330,7 @@ mc mirror anno/avatars     s3-backup/anno/avatars
 
 ```bash
 export DATA_ROOT=/srv/annotation-data
-mkdir -p "$DATA_ROOT"/infra/{postgres,minio,prometheus,grafana}
+mkdir -p "$DATA_ROOT"/infra/{postgres,rustfs,prometheus,grafana}
 docker compose --env-file .env.production \
   -f docker-compose.yml -f docker-compose.prod.yml \
   -f infra/compose/docker-compose.hostvols.yml up -d
@@ -387,19 +392,14 @@ docker compose exec -T postgres psql -U <schema-owner> -d annotation \
 
 - **签名密钥**：`GPU_LIFECYCLE_SIGNING_KEYS_FILE`（`0400` 宿主只读 bind，`kid -> unpadded-base64url(32B Ed25519 seed)`）仅挂给 API、通用 / GPU / `gpu.control` worker；ML backend 仅收 `GPU_LIFECYCLE_VERIFY_KEYS_JSON` 公钥环。轮换先扩公钥环 → 切 `ACTIVE_SIGNING_KID` → 待旧 lease 收敛再删旧 key。
 
-### 启用官方推理 GPU Service
+### 启用官方推理 GPU 服务
 
-从 [YOAO-Plugins](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins/inference) 准备已审核镜像与模型资产，为拟启用插件配 `*_IMAGE` / `_IMAGE_DIGEST` / `_LIFECYCLE_SHA256`、`YOAO_PLUGIN_TOKEN_FILE`（非回环部署必填） 及实例级 `*_GPU_LIFECYCLE_{REGISTRY,RESOURCE}_ID`。启动容器后，在插件市场直连接入服务。
+团队版与个人版均通过**插件市场**接入官方与第三方推理插件（见 ADR-0221；不再使用旧 `ML_BACKEND_OBSERVE_URLS` 或 `ML_BACKEND_DEFAULT_URL` 环境变量同步）。推荐方式：
 
-```bash
-docker compose -f docker-compose.yml -f docker-compose.ml.yml -f docker-compose.ml-gsam2.yml --profile gpu up -d grounded-sam2-backend
-docker compose -f docker-compose.yml -f docker-compose.ml.yml -f docker-compose.ml-sam3.yml --profile gpu-sam3 up -d sam3-backend
-docker compose -f docker-compose.yml -f docker-compose.ml.yml -f docker-compose.ml-yolo.yml --profile gpu-yolo up -d yolo-backend
-docker compose -f docker-compose.yml -f docker-compose.ml.yml -f docker-compose.ml-onnxtools.yml --profile gpu-onnxtools up -d onnxtools-backend
-docker compose -f docker-compose.yml -f docker-compose.ml.yml -f docker-compose.ml-rapidocr.yml --profile gpu-rapidocr up -d rapidocr-backend
-```
+1. **托管安装（推荐）**：按[插件部署器与远端节点](./ml-backend-maintenance#plugin-deployer)在宿主机或远端 GPU 节点运行 `plugin-deployer-runner.py`（本机叠加 `infra/compose/docker-compose.plugin-deployer.yml` 配合宿主机 `yoao-plugin-deployer.service`，不向容器暴露 Docker socket），然后在插件市场选择 [YOAO-Plugins](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins/inference) 官方插件按受管容器或独立 `uv` 进程安装。
+2. **连接已有服务**：若使用 [YOAO-Plugins](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins/inference) 中的独立 Compose / 容器手工部署官方推理服务（如 Grounded-SAM-2、SAM 3、Ultralytics YOLO、ONNXTools、RapidOCR），须配置固定镜像摘要、`YOAO_PLUGIN_TOKEN_FILE`（非回环部署必填）与实例级 `*_GPU_LIFECYCLE_{REGISTRY,RESOURCE}_ID`，再在插件市场「连接已有服务」校验 `manifest.json` 并登记。
 
-仅在目标镜像 + 权重 + 物理卡通过 `validate_managed_lifecycle.py` 后，才将对应 `*_MANAGED_LIFECYCLE_VERIFIED` 置为字面量 `1`（默认 `0`）。验收见[GPU 显存仲裁验收 Runbook](/ops/runbooks/gpu-arbitration-acceptance)。
+仅在目标镜像 + 权重 + 物理卡完成生命周期隔离与显存回收验收后，才将对应 `*_MANAGED_LIFECYCLE_VERIFIED` 置为字面量 `1`（默认 `0`）。验收不变量见[GPU 显存仲裁验收 Runbook](/ops/runbooks/gpu-arbitration-acceptance)。
 
 ### 对象存储访问与签名契约
 
@@ -415,7 +415,7 @@ SigV4 将 Host 纳入签名，禁止改写已签链接主机名：
 
 ### 8.5 受控训练监督器与训练器插件 {#_8-5-受控训练执行器-training-executor}
 
-`apps/training-executor`（`infra/compose/docker-compose.training.yml`）无 ML 依赖，领取作业后按 `yoao-trainer/v1` 拉起一次性断网非 root 训练器容器。
+`apps/training-executor` 无 ML 依赖，部署在目标 GPU/CPU 宿主机上（通过平台自动配置槽位与 systemd 模板 `infra/systemd/yoao-training-executor@.service.in` 启动，旧 `docker-compose.training.yml` 已退役），领取作业后按 `yoao-trainer/v1` 拉起一次性断网非 root 训练器容器或受限本地训练器进程。
 
 升级使用登记存储的远端训练节点时，先暂停新任务并等待在途训练和预览收尾。在同一维护窗口更新存储网关、API 和训练监督器。恢复接单前，确认试训能通过 `validate-config --spec` 校验，预览图和报告能按原对象版本回读。不要用上传进度或对象存在代替完成回执。
 
@@ -431,23 +431,18 @@ apps/api/.venv/bin/python scripts/ci/prepare-controlled-model-assets.py \
   --asset-manifest /secure/reviewed-model-assets.json \
   --from-bucket --target-dir /srv/aap/model-assets
 
-# 3. 构建并发布监督器镜像（固定 manifest digest，非 docker image ID）
-export TRAINING_IMAGE="registry.example.com/team/yoao-training-supervisor:controlled"
-TRAINING_BUILD_METADATA=$(mktemp)
-docker buildx build -f apps/training-executor/Dockerfile -t "$TRAINING_IMAGE" --push --metadata-file "$TRAINING_BUILD_METADATA" .
-export TRAINING_IMAGE_DIGEST=$(jq -er '."containerimage.digest" | select(test("^sha256:[0-9a-f]{64}$"))' "$TRAINING_BUILD_METADATA")
-rm -f "$TRAINING_BUILD_METADATA"
+# 3. 同步宿主机训练执行器依赖并按槽位启动（或经插件市场/远端节点自动配置生成 systemd 槽位单元）
+(cd apps/training-executor && uv sync --locked)
+# 使用 infra/systemd/yoao-training-executor@.service.in 安装后启动对应槽位：
+systemctl --user enable --now "yoao-training-executor@<slot-name>.service"
 
-# 4. 启动训练监督器（本地包路径可选设置 TRAINING_LOCAL_PLUGIN_ROOTS，无需 local-plugins.json 或 Docker）
-docker compose --project-directory . -f infra/compose/docker-compose.training.yml --profile training up -d training-executor
-
-# 5. 在插件市场训练器详情页（或 POST /api/v1/admin/trainer-plugins/trials）选择不可变镜像 @sha256:... 或节点已发现的本地训练器包，
+# 4. 在插件市场训练器详情页（或 POST /api/v1/admin/trainer-plugins/trials）选择不可变镜像 @sha256:... 或节点已发现的本地训练器包，
 #    由在线执行器自动完成 describe / validate-config / 固定样本 train 试训核验（default 档位可自动启用，strict 档位试训通过后执行 enable）
 yoao plugins trainer list --json
 yoao plugins trainer enable yoao.trainer.ultralytics-yolo --expected-revision 2 --yes
 ```
 
-平台 `.env` 配 `TRAINING_ENABLED=true`、`TRAINING_NODE_ID`、`TRAINING_GPU_UUID`（多卡用 `TRAINING_GPU_UUIDS` / `TRAINING_CPU_SLOTS`）；监督器另配节点登记签发的槽位凭据、`TRAINING_MODELS_PATH`、`TRAINING_IMAGE`、`TRAINING_IMAGE_DIGEST`（训练租约签名与执行器凭据校验均由 API 基于 `YOAO_MASTER_KEY` 派生，无需手工配置静态执行器密钥；本地进程模式可省略容器镜像并可选配 `TRAINING_LOCAL_PLUGIN_ROOTS` 指定本地训练器包扫描目录，获准摘要经 `/claim` 动态同步，无需重启执行器）。
+平台 `.env` 配 `TRAINING_ENABLED=true`、`TRAINING_NODE_ID`、`TRAINING_GPU_UUID`（多卡用 `TRAINING_GPU_UUIDS` / `TRAINING_CPU_SLOTS`）；监督器槽位 `.env` 另配节点登记签发的槽位凭据、`TRAINING_STATE_DIR`、`TRAINING_MODELS_PATH`（容器模式另配不可变 `TRAINING_IMAGE`、`TRAINING_IMAGE_DIGEST`；训练租约签名与执行器凭据校验均由 API 基于 `YOAO_MASTER_KEY` 派生，无需手工配置静态执行器密钥；本地进程模式可省略容器镜像并可选配 `TRAINING_LOCAL_PLUGIN_ROOTS` 指定本地训练器包扫描目录，获准摘要经 `/claim` 动态同步，无需重启执行器）。槽位文件位置见[训练节点与槽位](./ml-backend-maintenance#ssh-训练节点)。
 
 #### 5. 实际训练成员回执的部署验收 {#5-实际训练成员回执的部署验收}
 

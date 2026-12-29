@@ -2,7 +2,7 @@
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-29
 ---
 
 # 认证
@@ -14,10 +14,19 @@ SDK/CLI 会话与敏感输出说明见[账户、管理与运维](/sdk/account-an
 | 端点 | 关键契约 |
 | --- | --- |
 | `POST /api/v1/auth/login` | `{email, password, captcha_token?}` → `{access_token, token_type:"bearer"}`，默认有效期 **24h**（`access_token_expire_minutes`）；认证权威不可用返 `503`（勿作密码错误）；同 IP 连续失败达阈值（`login_captcha_threshold` 默认 5 次，窗长 3600s）返 `400 detail="captcha_required"`（头 `X-Login-Failed-Count`） |
+| `POST /api/v1/auth/local-session/exchange` | `{bootstrap_token}`（16–2048 字符，**仅限 JSON 请求体**，出现在 URL query 返 `400 bootstrap_token_in_url_forbidden`；限 10 次/分并强校验本机 `Origin`/`Host`）→ `{access_token, token_type:"bearer"}`，供个人桌面版单次启动换取短期常规会话 |
 | `GET /api/v1/auth/me` | `Authorization: Bearer <jwt-or-ak>` 返回当前主体信息，含当前部署版本标识 `edition`（`"team"` \| `"personal"`，由 `YOAO_EDITION` 决定） |
 | `POST /api/v1/auth/refresh` | 仅 JWT（无需 body），允许过期 ≤ **7 天**换新 token，**单次消费并撤销原 JWT**（写入 `identity_revoked_jtis`，同一令牌重复续期返 `401 token_revoked`）；已登出/代际失效/停用/跨受控 issuer 切换返 `401` |
 | `POST /api/v1/auth/logout` / `logout-all` | 撤销当前 JWT / 撤销全部 JWT 会话（**保留 API Key**）；切勿自动重试会话变更 POST |
 
+
+## 个人版团队功能守卫（`YOAO_EDITION=personal`）
+
+当部署运行在个人版（`YOAO_EDITION=personal`）时，全部团队协作与多用户管理端点均受 `require_team_edition` 守卫拦截并返回 `403`（`detail: {"reason": "team_edition_required", "message": "个人版未启用该团队协作功能"}`），包括：
+
+- 账号注册、密码找回、邮箱验证与自助注销：`POST /auth/{forgot-password,reset-password,verify-email,send-verification-email,register-open,register}`、`GET/POST /auth/invitations/*`、`POST/DELETE /auth/me/deactivation-request`。
+- 用户、分组与邀请管理：`/users/*`、`/groups/*`、`/invitations/*`。
+- 团队协作与治理读面：`/audit-logs/*`、`/admin/analytics/*`、`/dashboard/reviewer/*`、`/dashboard/admin/people*`、`/dashboard/me/performance`、`/projects/:id/{transfer,members*,performance/*}`，以及批次分派、送审、驳回与审计端点。
 
 ## 工作台时长上报与账号偏好
 

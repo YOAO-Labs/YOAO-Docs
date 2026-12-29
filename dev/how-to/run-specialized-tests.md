@@ -2,7 +2,7 @@
 audience: [dev]
 type: how-to
 status: stable
-last_reviewed: 2026-11-23
+last_reviewed: 2026-12-29
 ---
 
 # 运行模块与领域专项测试
@@ -11,7 +11,7 @@ last_reviewed: 2026-11-23
 
 ## 模块边界定向验收
 
-从应用仓库根目录运行。先按[工作树环境](./worktree-environments#前置条件)准备隔离测试库、Redis、MinIO 和该 checkout 的 `apps/api/.venv`。CI 的 `Pytest` 分片收集 `apps/api/tests`，可按需选择以下文件。
+从应用仓库根目录运行。先按[工作树环境](./worktree-environments#前置条件)准备隔离测试库、Redis、RustFS（S3）和该 checkout 的 `apps/api/.venv`。CI 的 `Pytest` 分片收集 `apps/api/tests`，可按需选择以下文件。
 
 | 验证内容 | 在 `apps/api` 下的测试文件 |
 | --- | --- |
@@ -74,7 +74,7 @@ CI 的 `Training executor` 运行执行器的任务状态与预览恢复测试�
 uv run --directory apps/training-executor --with pytest --with pytest-asyncio \
   pytest -q tests/test_assignment_state.py tests/test_preview_worker_recovery.py
 pnpm dev:worktree -- exec --mode test -- \
-  sh -c 'cd apps/api && .venv/bin/python -m pytest -q tests/test_ism_training_execution_fence.py'
+  sh -c 'cd apps/api && .venv/bin/python -m pytest -q tests/test_training_execution_lease_fence.py'
 ```
 
 测试部署的真实执行与负载时，按[在线学习联调](../tutorials/local-dev#在线学习与训练执行器联调-可选)运行目标训练并观察执行器。
@@ -111,5 +111,14 @@ pnpm --filter web exec vitest run \
 ```
 
 50MP/200MP 浏览器回归用 `P-LARGE-IMG` / `DS-LARGE-IMG` 夹具（见[可复现开发夹具](/dev/concepts/image-pyramid-assets#可复现开发夹具)）：断言 `required` 大图自动加载不发 `original` 请求、平移缩放后 stale commit / retained bytes / live bitmap 平稳且离开任务归零、切不同长宽比大图不渲染已释放旧瓦片且 Minimap 与缩放浮条不遮挡。
+
+## 桌面端与原生 Rust 层测试
+
+个人桌面壳层（`apps/desktop`）与跨平台原生 Rust crate（`native/crates/{yoao-os,yoao-host}`）各自维护独立单测：
+
+```bash
+pnpm --dir apps/desktop test
+cargo test --manifest-path native/Cargo.toml
+```
 
 完整浏览器 E2E、Mask/AI 与点云专项见 [E2E README](https://github.com/YOAO-Labs/YOAO/blob/dev/apps/web/e2e/README.md)。

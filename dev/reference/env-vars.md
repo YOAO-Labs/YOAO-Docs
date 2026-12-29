@@ -171,6 +171,7 @@ last_reviewed: 2026-12-29
 | `YOAO_DATA_DIR` | `./data` | Unified persistent data root (keys/, capabilities/, control/, plugins/, training/, analytics/, host/). Master key lives at &lt;YOAO_DATA_DIR&gt;/keys/master.key (0600); only the API receives keys/. |
 | `YOAO_CACHE_DIR` | `—` | Optional disposable cache root (default $XDG_CACHE_HOME/yoao or ~/.cache/yoao). |
 | `PLUGIN_DEPLOY_OPERATIONS_DIR` | `—` | Restricted plugin deployment queue shared by API and host-side plugin-deployer-runner.py. Defaults to &lt;YOAO_DATA_DIR&gt;/control/plugin-deployer. |
+| `FORMAT_ADAPTER_ARTIFACTS_DIR` | `—` | Immutable stdio format-adapter artifacts directory (API rw; import/export workers ro). Defaults to &lt;PLUGIN_DEPLOY_OPERATIONS_DIR&gt;/format-adapter-artifacts. |
 | `PLUGIN_CONTROL_API_URL` | `—` | Consumers only: internal API origin, without /api/v1. Leave empty on the API. |
 | `PLUGIN_DEPLOYER_DEPLOYMENT_NAME` | `local` | — |
 | `PLUGIN_DEPLOYER_DOCKER_NETWORK` | `yoao-plugins` | — |

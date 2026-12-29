@@ -2,12 +2,12 @@
 audience: [project_admin, reviewer]
 type: how-to
 status: stable
-last_reviewed: 2026-12-17
+last_reviewed: 2026-12-29
 ---
 
 # Data Manager
 
-Data Manager 拆分为三个独立子路由：概览（`/projects/<project_id>/data-manager/overview`）、数据（`/projects/<project_id>/data-manager/data`）与成员（`/projects/<project_id>/data-manager/members`，仅项目负责人与超管可见），旧查询参数链接自动重定向。各视图均严格遵循项目与批次可见范围。
+Data Manager 拆分为三个独立子路由：概览（`/projects/<project_id>/data-manager/overview`）、数据（`/projects/<project_id>/data-manager/data`）与成员（`/projects/<project_id>/data-manager/members`，仅团队版项目负责人与超管可见，个人版隐藏），旧查询参数链接自动重定向。各视图均严格遵循项目与批次可见范围。
 
 ## 三种查看粒度
 

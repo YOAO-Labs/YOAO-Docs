@@ -3,7 +3,7 @@ title: 图片金字塔运行手册
 audience: [ops]
 type: how-to
 status: stable
-last_reviewed: 2026-12-17
+last_reviewed: 2026-12-29
 ---
 
 # 图片金字塔运行手册
@@ -74,15 +74,7 @@ ASSETS_IMAGE_EXECUTOR=split uv run --project apps/media --extra runtime python -
 | `IMAGE_PYRAMID_{JOB_TIMEOUT,LEASE,RETRY_COOLDOWN,URL_EXPIRY}_SECONDS` | `1800 / 2100 / 300 / 900` | 租约须 > 超时 |
 | `IMAGE_PYRAMID_GC_GRACE_HOURS` / `VIPS_CONCURRENCY` | `24h` / `4` | 退休保留期 / libvips 并发 |
 
-```bash
-cd apps/api
-PYTHONPATH=. uv run python scripts/backfill_image_pyramids.py --owner-kind dataset_item --dataset-id <dataset-uuid> --dry-run --limit 100
-PYTHONPATH=. uv run python scripts/backfill_image_pyramids.py --owner-kind dataset_item --dataset-id <dataset-uuid> --limit 100 --accepted-before 2026-10-19T00:00:00Z
-PYTHONPATH=. uv run python scripts/backfill_image_pyramids.py --owner-kind dataset_item --dataset-id <dataset-uuid> --cursor <next-cursor-uuid> --limit 100 --accepted-before 2026-10-19T00:00:00Z
-PYTHONPATH=. uv run python scripts/backfill_image_pyramids.py --owner-kind task --dry-run --limit 100
-```
-
-每页换新 `--operation-id`（`asset_image_operations` 保存不可变受理回执）；独立 `task` 须先有已登记 `TaskOriginal`。
+显式有界回填统一经由 `apps/api/scripts/image_media_backfill.py` 中的 `accept_image_backfill(selection, operation_id=...)` 向图片 owner 发布受理意图（旧独立 CLI `scripts/backfill_image_pyramids.py` 已移除）：调用时必须传入冻结的 `accepted_before` 截止时间，每批使用新的 `operation_id` UUID（`asset_image_operations` 保存不可变受理回执）；对独立 `task` 回填前须确认已有已登记 `TaskOriginal`。
 
 ## 观测、排障与紧急暂停
 

@@ -3,7 +3,7 @@ title: Runbook：视频帧服务
 audience: [ops]
 type: how-to
 status: stable
-last_reviewed: 2026-10-24
+last_reviewed: 2026-12-29
 ---
 
 # Runbook：视频帧服务
@@ -41,7 +41,7 @@ docker exec ai-annotation-platform-postgres-1 psql -U user -d annotation -c \
 5. 解码器支持（`prefer-hardware` 不支持时回退默认，双败进 `codec_unsupported`）与阶段耗时（`lastQueueMs / lastCodecMs / lastBitmapMs / lastPaintMs / lastVisibleMs`）。
 6. 紧急关闭精确解码回退原生 `<video>`：`localStorage.setItem('video.experimental.webcodecs', '0')` 后刷新。
 
-## Chunk、单帧缓存、时间表与 MinIO 空间
+## Chunk、单帧缓存、时间表与对象存储空间
 
 ```bash
 # 验证 ffmpeg 与查最近 chunk / 失败帧诊断
@@ -65,9 +65,10 @@ cd apps/api && uv run python -m app.cli.video.rebuild_timetable --dataset-item-i
 # 整数据集批量重建：--dataset-id <dataset_id> --keep-going
 ```
 
-- Smart-copy 常见 fallback：`unsupported_codec`（非 H.264/H.265 转码）、`missing_start_frame_timetable`（先重建时间表）、`start_frame_not_keyframe`、`smart_copy_failed`。
+- Smart-copy 常见 fallback：`unsupported_codec`（非 H.264/H.265 转码；桌面端 macOS/Windows LGPL FFmpeg 构建自动使用 OpenH264 编码）、`missing_start_frame_timetable`（先重建时间表）、`start_frame_not_keyframe`、`smart_copy_failed`。
+- **保留视频抽帧与预标采样优化**：受管 `VideoInputExecutor` 现对同一视频维护本地受验缓存并校验指纹，避免每帧重复从对象存储下载与全量 SHA-256 校验；单帧与分段抽帧优先通过数据包关键帧索引快速定位（`-ss` 配合 `-copyts` 及精确 PTS 窗口筛选，条件不满足或出现解码告警时自动回退线性帧号解码）。视频预标受理时按每个视频的源帧率冻结采样步长，重试沿用原采样计划；逐帧预标任务（`predict_video_segment`）遇可重试 GPU 503 准入错误会自动有界退避重试。
 - 改 `apps/api/app/workers/media.py` 后 `docker compose restart celery-worker`；改依赖 / Dockerfile 须 `build` + `up -d`。
-- MinIO 空间增长：查 `docker logs ai-annotation-platform-celery-beat-1 --tail 100`，按需调低 `VIDEO_FRAME_CACHE_TTL_DAYS=7` / `VIDEO_CHUNK_CACHE_TTL_DAYS=14` 并 `docker compose up -d celery-worker celery-beat`。
+- 对象存储（RustFS / MinIO）空间增长：查 `docker logs ai-annotation-platform-celery-beat-1 --tail 100`，按需调低 `VIDEO_FRAME_CACHE_TTL_DAYS=7` / `VIDEO_CHUNK_CACHE_TTL_DAYS=14` 并 `docker compose up -d celery-worker celery-beat`。
 
 ## Segment 锁与 Tracker Job 排障
 
@@ -76,12 +77,12 @@ cd apps/api && uv run python -m app.cli.video.rebuild_timetable --dataset-item-i
 docker exec ai-annotation-platform-postgres-1 psql -U user -d annotation -c \
   "SELECT id, dataset_item_id, segment_index, assignee_id, locked_by, lock_expires_at FROM video_segments WHERE locked_by IS NOT NULL ORDER BY lock_expires_at DESC LIMIT 20;"
 
-# 查看最近 tracker jobs 与 GPU 容器状态
+# 查看最近 tracker jobs 与推理插件状态
 docker exec ai-annotation-platform-postgres-1 psql -U user -d annotation -c \
   "SELECT id, task_id, annotation_id, job_kind, status, model_key, from_frame, to_frame, revision, cancel_requested_at, error_message, staged_result IS NOT NULL AS has_candidate FROM video_tracker_jobs ORDER BY created_at DESC LIMIT 20;"
-docker logs ai-annotation-platform-grounded-sam2-backend-1 --tail 200
 docker compose ps celery-worker-gpu
-docker compose -f docker-compose.yml -f docker-compose.ml.yml -f docker-compose.ml-gsam2.yml ps grounded-sam2-backend
+# 若推理插件由部署器托管容器运行，检查对应插件容器日志（独立 uv 进程查 <state-root>/uv-<id>/logs/plugin.log）
+docker ps --filter "name=yoao-plugin"
 ```
 
 - **常见错误码与处置**：

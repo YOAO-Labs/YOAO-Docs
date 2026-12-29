@@ -3,7 +3,7 @@ title: 在线学习与训练体系
 audience: [dev, ops]
 type: explanation
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-29
 ---
 
 # 在线学习与训练体系
@@ -23,6 +23,7 @@ last_reviewed: 2026-12-22
 - **不可变快照**：数据版本发布即只读，图片、标签与 ZIP 清单永不原地篡改，派生分析与训练均绑定完整 SHA-256。
 - **无 ML 依赖监督器 + 执行器动态发现与自动试训核验**：平台核心与 `training-supervisor`（`apps/training-executor`）零 PyTorch/CUDA 依赖。训练器以只读非 root 容器镜像或本地 `yoao-trainer/v1` 包封装（遵循 `yoao-extension-manifest/v1` 与 `yoao-trainer/v1`，见[开发自定义训练器插件](/plugins/sdk/trainer-quickstart)）。在线执行器自动扫描本地训练器包（默认数据目录下 `trainer-plugins`，可选 `TRAINING_LOCAL_PLUGIN_ROOTS` 覆盖，无需 `local-plugins.json` 或重启执行器），并在心跳 `discovered_local_plugins` 中上报入口、依赖锁、清单与整包 `package_digest`。注册表 `yoao_learning_v1.trainer_plugins` 强制「发现不等于资格」，选择镜像或节点已发现本地包后经 `POST /api/v1/admin/trainer-plugins/trials` 由执行器直接复用 `yoao-trainer/v1` 运行 `describe`、`validate-config` 与断网只读固定样本真实 `train` 试训核验（本地包无需 Docker，试训禁止发布且不自动启动正式训练，不要求手填能力 JSON 或上传冒烟报告）；通过后平台持久化节点范围 `approved_artifact` 并在 `/claim` 与 `/previews/claim` 响应的 `approved_local_plugins` 中回传同步，每次认领均复核数据库 `enabled` 状态、资格证据、节点归属与实时磁盘/心跳摘要，阻断审批后文件篡改、跨节点执行或撤销后继续接单。训练节点通过 `/api/v1/admin/training/nodes/provision` 统一登记 `<node>/<GPU-UUID>`、`<node>/cpu-N` 与 `<node>/augmentation-preview/cpu-0` 规范资源 ID，按节点/用途/物理槽位签发受限令牌，并经独立状态目录 OS `flock` 确保物理 GPU 严格互斥；远端节点复用 `/api/v1/admin/remote-nodes/*` 一次性配对密钥，优先直连预签名 URL（`direct_url`），直连不可达时自动建立随机临时端口（`0`）受限训练反向隧道增量同步冻结样本并回传检查点与产物。
 - **不可变 Attempt 隔离**：重试或断点续训均新建 `TrainingAttempt`，不覆盖历史指标曲线或前次权重。
+- **同机只读冻结视图、单卡交接与设备反伪造**：同机训练支持基于 CoW 与 GC 租约的只读冻结数据集复用（避免大数据集重复拷贝下载）；单 GPU 个人/同机场景执行训练独占交接并在训练结束后按条件恢复原推理服务；设备探测层统一覆盖 CPU / CUDA / MPS 检测并内置防伪造与安装前预检。
 - **数据驱动回流门禁**：按训练器产出的 `serving_compatibility` 匹配受控推理插件，双向校验类别顺序、产物格式与运行时资格，固定样本试跑后由负责人 CAS 发布。
 
 ### 1.2 核心领域模型
@@ -89,7 +90,7 @@ last_reviewed: 2026-12-22
 | 维度 | Ultralytics YOLO（`yoao.trainer.ultralytics-yolo`） | LibreYOLO（`yoao.trainer.libreyolo`） |
 | :--- | :--- | :--- |
 | **固定版本与模型** | Ultralytics `8.4.183`；YOLOv8/11/26 `n/s/m/l/x` 检测与 `-seg`（30 项） | LibreYOLO `1.6.0`（零 ultralytics 依赖）；`libreyolo9t/9s/9m/9c`（4 项） |
-| **任务与回流** | `detect`、`segment`（经 `yolo-backend` 回流，支持多边形与 RLE） | `detect`（经 `libreyolo-plugin` 回流） |
+| **任务与回流** | `detect`、`segment`（经 `ultralytics-yolo` 插件回流，支持多边形与 RLE） | `detect`（经 `libreyolo` 插件回流） |
 
 - **受控权重初始化（`training_initialization`）**：选同项目保留候选作 `weights-only` 起点，首个 batch 前核对骨干、类别数与全部状态张量，并记录 epoch/optimizer/scheduler/scaler/EMA 干净重置证据。
 - **不可变检查点**：轮次写入后原子替换 `checkpoint.json`（先 `fsync`）；中途取消/失败仍校验并上传已提交检查点，断点续训创建新 `TrainingAttempt`（LibreYOLO 强制 `weights_only=True`）。
@@ -106,7 +107,7 @@ last_reviewed: 2026-12-22
 
 `SampleEvaluationRun`（`ml.cpu` 队列）在冻结数据版本验证集上执行置信度优先的同类一对一贪心匹配（顺序无关，报告 Precision/Recall 与类别漏检/虚警，不冒充原生 COCO AP）：
 
-- 受控推理端（`yolo-backend`）在 managed 目录用 `flock` 条带锁覆盖加载/推理/写盘，暴露 `/managed-evaluation/profile` 与 `/managed-evaluation/requests/{request_id}[/seal]`；取消或封存写墓碑防迟到请求重跑。
+- 受控推理端（`ultralytics-yolo` 等支持自训回流的插件）在 managed 目录用 `flock` 条带锁覆盖加载/推理/写盘，暴露 `/managed-evaluation/profile` 与 `/managed-evaluation/requests/{request_id}[/seal]`；取消或封存写墓碑防迟到请求重跑。
 - Run 固定候选/部署/数据/类绑定/阈值/预处理/profile，样本请求 ID 按 Run UUID + ordinal 确定性 UUID5 生成；经 `yoao_learning_v1` 由 generation/attempt/claim 围栏迟到 checkpoint，重试仅重置失败样本并建新 generation。
 
 ### 4.2 指标比较与模型谱系/决策

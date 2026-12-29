@@ -4,12 +4,12 @@ description: yoao-rapidocr-plugin 的原子检测/识别模型、PP-OCRv5/v6 变
 audience: [super_admin, project_admin, dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-17
+last_reviewed: 2026-12-29
 ---
 
 # RapidOCR 推理插件
 
-`yoao-rapidocr-plugin`（源码位于 `YOAO-Plugins/plugins/inference/rapidocr/`，当前版本 `0.1.0`）基于 RapidOCR `3.9.0` 与 ONNX Runtime `1.23.2` 实现，遵循 [Inference Protocol v2](../../protocols/inference-v2)（v2.2），将文本检测、方向分类与识别（`det -> cls -> rec`）拆分为可编排的原子模型与端到端复合模型。
+`yoao-rapidocr-plugin`（源码位于 `YOAO-Plugins/plugins/inference/rapidocr/`，当前版本 `1.0.0`，清单许可证 `Apache-2.0`）基于 RapidOCR `3.9.0` 与 ONNX Runtime `1.23.2` 实现，遵循 [Inference Protocol v2](../../protocols/inference-v2)（v2.2），将文本检测、方向分类与识别（`det -> cls -> rec`）拆分为可编排的原子模型与端到端复合模型，支持容器与 `uv_venv` 源码快照交付。
 
 ## 能力与模型目录
 
@@ -26,6 +26,8 @@ last_reviewed: 2026-12-17
   - 内置 `cls` 自动匹配：`mobile`/`tiny`/`small` 对应 `mobile` 档，`server`/`medium` 对应 `server` 档。
 
 ## 模型权重与资产
+
+使用 `uv_venv` 源码快照部署时，先安装服务（RapidOCR 依赖中已移除随包模型），再在实例详情中从按需权重计划（`weight_plan`，17 组规格 / 13 个文件）选择规格并确认许可，目标机从 ModelScope 拉取检测、方向分类与识别文件并校验摘要，无需重启即可生效。以下 `assets.json` 流程适用于容器模式。
 
 插件使用 RapidOCR `3.9.0` 对应的 13 个 ONNX 文件（5 个检测、2 个方向分类、6 个识别），镜像本身不含权重。
 
@@ -51,8 +53,9 @@ last_reviewed: 2026-12-17
 
 ## 运行环境与依赖
 
-- **Python**：`>=3.10`
-- **核心依赖**：`rapidocr==3.9.0`、`numpy==2.2.6`、`opencv-python-headless==5.0.0.93`
+- **Python**：`>=3.10,<3.14`
+- **运行目标（`runtime_targets`）**：支持 `container`（`linux/amd64/cpu`、`linux/amd64/cuda`）与 `uv_venv` 源码快照（`linux/amd64/cpu`、`linux/arm64/cpu`、`linux/amd64/cuda`；系统依赖 `libglib2.0-0`、`libgl1`，CUDA 目标另需 `cuda-driver>=12.8`）
+- **核心依赖**：`rapidocr==3.9.0`、`numpy==2.2.6`、`opencv-python-headless==5.0.0.93`、`yoao-plugin-sdk[inference-runtime]==0.2.0`、`yoao-sdk[protocol]==0.21.0`
 - **CPU 与 CUDA 互斥 extra**：
   - `cpu`（`Dockerfile.cpu`）：仅 `onnxruntime==1.23.2`，无 NVIDIA wheel。
   - `cuda`（`Dockerfile`）：基于 CUDA `12.8`，使用 `onnxruntime-gpu==1.23.2` 与 `nvidia-cudnn-cu12==9.10.2.21`。
@@ -60,7 +63,7 @@ last_reviewed: 2026-12-17
 
 ## 许可证与合规
 
-第一方插件源码采用 MIT 许可证。依据 RapidOCR 模型许可声明，`PP-OCRv6_det_small.onnx` 与 `PP-OCRv6_rec_small.onnx` 适用 Apache-2.0（须保留归属声明），其余 11 个 ONNX 权重须在部署与分发前逐项独立核验授权。
+第一方插件源码采用 MIT 许可证，清单标注 `Apache-2.0`。依据 RapidOCR 模型许可声明，13 个 ONNX 文件在发布时按来源与 SHA-256 核对，使用时须遵守 Apache-2.0 并保留 PaddleOCR 归属与声明；离线包仍只允许附带 `PP-OCRv6_det_small.onnx` 与 `PP-OCRv6_rec_small.onnx`。
 
 ## 相关页面
 

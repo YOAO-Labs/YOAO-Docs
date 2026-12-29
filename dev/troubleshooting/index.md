@@ -2,7 +2,7 @@
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-10-19
+last_reviewed: 2026-12-29
 ---
 
 # 故障排查 / 踩坑手册
@@ -21,7 +21,7 @@ last_reviewed: 2026-10-19
 | 开发库出现 `@e2e.test` 用户或 E2E 项目                             | [E2E 测试数据污染与隔离](./dev-data-preservation)         |
 | `useState(...)` 报 `Cannot access 'X' before initialization`       | [React useState TDZ 陷阱](./react-tdz-trap)               |
 | 容器内 `parents[3]` 越界 / `.env` 路径报错                         | [环境变量与 config 路径](./env-and-config-paths)          |
-| GitHub Actions `services:` 启动 MinIO 失败 / FastAPI lifespan 卡死 | [CI 服务依赖踩坑](./ci-flaky-services)                    |
+| GitHub Actions `services:` 启动 S3（RustFS/MinIO）失败 / FastAPI lifespan 卡死 | [CI 服务依赖踩坑](./ci-flaky-services) |
 | Raster Mask WebGPU 未命中 / adapter unavailable / 回退 CPU         | [Raster Mask WebGPU 故障排查](./raster-mask-webgpu)       |
 | 统一 WebGPU 命中软件适配器 / 30s 冷却回退 / 离屏画布 / 非安全 HTTP | [统一 WebGPU 渲染与回退排查](./webgpu-unified-rendering)  |
 | 本地验收进程身份错乱 / 队列假空 / 网络断流 / Uvicorn `-15`         | [本地验收运行时踩坑](./local-acceptance-runtime)          |

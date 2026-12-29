@@ -5,7 +5,7 @@ aside: false
 audience: [ops]
 type: explanation
 status: stable
-last_reviewed: 2026-10-26
+last_reviewed: 2026-12-29
 ---
 
 # 部署与运维
@@ -18,16 +18,16 @@ last_reviewed: 2026-10-26
 
 <div class="doc-card-grid cols-3">
   <DocLinkCard title="部署总览" desc="比较开发、生产和局域网部署形态" href="/ops/deploy/" />
-  <DocLinkCard title="开发部署" desc="让基础设施进容器，保留 API 和 Web 的热更新" href="/ops/deploy/development" />
-  <DocLinkCard title="生产部署" desc="使用 Docker Compose、反向代理和备份恢复" href="/ops/deploy/docker-compose" />
+  <DocLinkCard title="开发部署" desc="无 Docker 宿主机直连或 Compose 本地开发" href="/ops/deploy/development" />
+  <DocLinkCard title="生产部署" desc="使用 Docker Compose、RustFS、反向代理与备份恢复" href="/ops/deploy/docker-compose" />
   <DocLinkCard title="局域网生产部署" desc="复用基础设施并隔离业务数据库和存储" href="/ops/deploy/lan-production" />
 </div>
 
 ## 部署
 
 - [部署总览](/ops/deploy/) — 开发 / 生产分流入口，两态差异速览
-- [开发部署（本地）](/ops/deploy/development) — 基础设施进容器、API/Web 跑宿主机热更新
-- [生产部署](/ops/deploy/docker-compose) — Docker Compose 生产部署、环境变量、反向代理
+- [开发部署（本地）](/ops/deploy/development) — 默认无 Docker 本机直连（`pnpm setup`）或 Docker Compose 开发栈
+- [生产部署](/ops/deploy/docker-compose) — Docker Compose 生产部署（RustFS / S3）、环境变量、反向代理与受控训练执行器
 - [局域网生产部署](/ops/deploy/lan-production) — 复用基础设施、隔离业务数据和首次信任证书
 - [一致备份与隔离恢复演练](/ops/deploy/storage-recovery) — 在随机资源中验证数据库、九用途对象和冻结内容恢复
 - [对象存储候选本地验证](/ops/deploy/storage-candidate-poc) — 固定构建、实际签名与浏览器的隔离双候选比较
@@ -38,7 +38,7 @@ last_reviewed: 2026-10-26
 ## 升级与健康检查
 
 - [升级指南](/ops/upgrade-guide) — 镜像 rebuild / restart、数据库迁移与版本升级检查
-- [本机 ML 服务维护](/ops/deploy/ml-backend-maintenance) — 安装宿主机维护程序，从系统设置重建指定服务
+- [本机 ML 服务维护与插件部署器](/ops/deploy/ml-backend-maintenance) — 集中插件部署器、部署任务、SSH 远端节点与本机官方 ML 维护程序
 - [生产部署：健康检查端点](/ops/deploy/docker-compose#_7-健康检查端点) — 验证 API、Worker、数据库和依赖服务
 
 ## 可观测性

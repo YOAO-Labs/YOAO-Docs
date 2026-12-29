@@ -2,7 +2,7 @@
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-07
+last_reviewed: 2026-12-29
 ---
 
 # 项目
@@ -37,7 +37,7 @@ DELETE /api/v1/projects/:id/guide-assets?key=<key>                    # 仅解�
 ## 权限解析与成员管理 {#成员管理}
 
 - `GET /projects/:id/access` 返回权威权限对象（`platform_role`/`project_role`/`access_kind`/`membership_id`/`membership_version`/`is_manager`/`capabilities`：`project.read/manage`、`member.read/manage`、`task.read`、`annotation.write`、`review.write`、`export.annotations`、`performance.read`）。
-- `GET/POST/DELETE /projects/:id/members`（返回扁平 `role`/`platform_role`/`version`，平台 `viewer` 仅限 `viewer` 成员；删含未完成工作/锁成员返 `409`）。
+- `GET/POST/DELETE /projects/:id/members`（返回扁平 `role`/`platform_role`/`version`，平台 `viewer` 仅限 `viewer` 成员；删含未完成工作/锁成员返 `409`）。个人版（`YOAO_EDITION=personal`）下项目转移、成员管理、批次分派/审核与项目成员绩效端点统一返 `403 team_edition_required`。
 - **角色变更两步 CAS**：`POST .../members/:mid/role/preview`（只读返回阻塞项、快照与一次性 `preview_token`）→ `PATCH .../role`（传 `project_role`/`expected_version`/`preview_token`/`reason` 1–500 字及可选接替人，冲突 `409`）。详见[可见性与权限](../../dev/concepts/visibility-and-permissions.md)与[迁移手册](../../ops/runbooks/project-role-migration.md)。
 - `GET /projects/:id/mention-candidates` 按负责人 → 启用超管 → 项目成员去重返回 `@` 候选（仅需项目可见权）。
 
@@ -45,7 +45,7 @@ DELETE /api/v1/projects/:id/guide-assets?key=<key>                    # 仅解�
 
 - **视图与只读查询**：`task-views` CRUD/copy（`entity_scope`: `tasks|objects|tracks`；`project` 视图仅管理者可改）、`POST /tasks/query`（纯 Keyset `cursor` + `limit` + `include_total`，返回 `unresolved_issue_count`/`comment_count` 与 `effective_assignee/reviewer`）、`GET /data-manager/schema`、`POST /data-manager/{objects,tracks}/query`（keyset cursor，无 raw geometry）。过滤树 ≤ 32 层 / 4096 节点 / `in` ≤ 200 项，未知字段返 `422`。
 - **选中任务操作**：`assignment-preview` → `assignment-apply`（1–200 任务，`null` 清除任务 override 恢复批次默认，须带 `preview_version`）；`data-manager/tasks/export`（1–200 任务，不支持 VOC/点云场景格式，支持 `Idempotency-Key`）。
-- **预标注（`POST /projects/:id/preannotate`）**：支持 `Idempotency-Key`（1–128 字符），均在派发前落库 `async_jobs`。`execution_scope="bulk"` 限 pending 且未锁任务（显式 `task_ids` ≤ 200）；`execution_scope="workbench"` 限单个任务（允许 pending/in_progress/rejected 与 draft 批次，拒 `batch_id`）。普通图片批量预标同事务冻结清单（每批读 ≤ 100 项）并在写入检查点幂等恢复；逐帧视频用 `source.execution_unit="frame"`（仅单检测阶段）。
+- **预标注（`POST /projects/:id/preannotate`）**：支持 `Idempotency-Key`（1–128 字符），均在派发前落库 `async_jobs`（目标推理服务健康检查已过期返 `409 health_stale`）。`execution_scope="bulk"` 限 pending 且未锁任务（显式 `task_ids` ≤ 200）；`execution_scope="workbench"` 限单个任务（允许 pending/in_progress/rejected 与 draft 批次，拒 `batch_id`）。普通图片批量预标同事务冻结清单（每批读 ≤ 100 项）并在写入检查点幂等恢复；逐帧视频用 `source.execution_unit="frame"`（仅单检测阶段），当项目配置 `video_sampling.mode="fps"` 时为每个准入视频按自身帧率冻结 `target_fps` 采样。
 - **项目成员绩效**：`GET /projects/:id/performance/{members,members/:uid,members/:uid/events,export}`（负责人/超管，左闭右开 ≤ 90 天，支持 `annotated_images`/`retained_objects`，见[项目成员绩效数据](../../dev/concepts/project-performance.md)）。
 
 ## 项目可用模型目录

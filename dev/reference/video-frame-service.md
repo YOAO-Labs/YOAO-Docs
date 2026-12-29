@@ -3,7 +3,7 @@ title: 视频后端帧服务
 audience: [dev, ops]
 type: reference
 status: stable
-last_reviewed: 2026-12-11
+last_reviewed: 2026-12-29
 ---
 
 # 视频后端帧服务
@@ -36,7 +36,7 @@ GET /api/v1/videos/{dataset_item_id}/chunks/{chunk_id}
 GET /api/v1/videos/{dataset_item_id}/chunks/{chunk_id}/samples
 ```
 
-MinIO key：`video-derivatives/objects/{output_id}/chunk.mp4`。
+对象存储 key：`video-derivatives/objects/{output_id}/chunk.mp4`。
 
 ### 状态机与生成模式
 
@@ -53,7 +53,7 @@ MinIO key：`video-derivatives/objects/{output_id}/chunk.mp4`。
 | `failed`  | ffmpeg 失败/超时；携带 `error` 字段，可触发 retry                                                              |
 
 - `_ensure_chunk_rows` / `_chunk_out` 按 `{"pending", "ready", "failed"}` 白名单输出（越界视作 `pending`）。实现见 `app/services/video_derivatives.py`、`video_frame_service.py`、`app/workers/media_derivatives.py`。
-- **Smart-copy 与回退**：源为 H.264/H.265 且起始帧关键帧对齐时优先 stream copy（`generation_mode="smart_copy"`），失败或不满足条件时回退 H.264 baseline fragmented MP4 重编码；响应携带 `diagnostics`（`source_codec`、`output_codec`、`keyframe_aligned`、`start/end_byte_offset`、`smart_copy_eligible`、`fallback_reason`）。
+- **Smart-copy 与回退**：源为 H.264/H.265 且起始帧关键帧对齐时优先 stream copy（`generation_mode="smart_copy"`），失败或不满足条件时回退 H.264 baseline fragmented MP4 重编码（macOS 个人桌面版内嵌 LGPL FFmpeg 不含 `libx264`，使用 OpenH264 编码，见 [ADR-0222](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0222-personal-runtime-dependencies.md)）；响应携带 `diagnostics`（`source_codec`、`output_codec`、`keyframe_aligned`、`start/end_byte_offset`、`smart_copy_eligible`、`fallback_reason`）。
 - **相邻块预热（Warmup）**：`VIDEO_CHUNK_WARMUP_LOOKAHEAD`（默认 1，0 关闭）在命中 chunk N 后向后预热 N+1..N+K，仅派发本事务实际新建行与可重试失败行，跳过 ready/pending。并发 INSERT 失败方通过 SAVEPOINT 回读，不重复投递他事务新建行（不保证 DB/broker 原子提交，也不自动恢复遗留孤立 pending）。纯逻辑见 `video_frame_service.warmup_chunk_ids`。
 
 ### Sample Manifest（WebCodecs Demux）
@@ -86,7 +86,7 @@ POST /api/v1/videos/{dataset_item_id}/frames:prefetch
 POST /api/v1/videos/{dataset_item_id}/frames:retry
 ```
 
-MinIO key：`video-derivatives/objects/{output_id}/frame.{format}`（poster 属 metadata output 的 `poster.webp`，不混用 frame-cache 路径；旧无归属路径不签名）。
+对象存储 key：`video-derivatives/objects/{output_id}/frame.{format}`（poster 属 metadata output 的 `poster.webp`，不混用 frame-cache 路径；旧无归属路径不签名）。
 
 - 命中时沿保存位置完整校验 `metadata.json` 与图片再返回 `status="ready"`、signed URL、`output_id`、`sha256`、`byte_size`、`metadata_generation_id`；未命中建独立 output 并返回 202。
 - 抽帧与转码分块取毫秒舍入区间下界并保留微秒精度传 FFmpeg，防止起点晚于真实 PTS 导致错帧或末帧失败。

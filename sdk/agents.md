@@ -3,12 +3,12 @@ title: Agent 接入与操作
 audience: [dev]
 type: how-to
 status: beta
-last_reviewed: 2026-12-07
+last_reviewed: 2026-12-29
 ---
 
 # Agent 接入与操作
 
-Agent 通过 `yoao-sdk` 或 `yoao` CLI 复用当前账号凭据与服务端授权完成离线发现、读取、预检与显式提交。REST 已覆盖全部 558 项公开接口，10 项执行器内部协议保持排除。
+Agent 通过 `yoao-sdk` 或 `yoao` CLI 复用当前账号凭据与服务端授权完成离线发现、读取、预检与显式提交。REST 清单当前已覆盖 **600** 项公开接口（**15** 项执行器内部训练协议显式排除，平台基线 `0.26.2`，另有部分超管部署/存储治理端点标记 `uncovered`）。
 
 ## 离线能力与 Schema 发现
 

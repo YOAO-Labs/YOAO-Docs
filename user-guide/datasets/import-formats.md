@@ -2,7 +2,7 @@
 audience: [project_admin, super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-21
+last_reviewed: 2026-12-29
 ---
 
 # 点云 / 多模态数据集导入格式
@@ -68,6 +68,6 @@ PYTHONPATH=. uv run python scripts/import_nuscenes_scene.py \
   - **`--scene-tokens` 避坑**：参数值是 `scene.json` 的 **`name`**（如 `scene-0061`），**不是** 40 位十六进制 UUID token（UUID 会匹配失败）。
   - **`--frame ego` vs `sensor`**：默认 `ego`（转到车体系 `iso_8855`，nuScenes 可信导出**只接受 `--frame ego`**）；`sensor` 保留原始系（`apollo`）。同一数据集不能混用两种模式。
   - **幂等重跑与位姿回填**：对同名 Scene 重跑脚本会补齐相机尺寸与可信导出合同且保留已有标注；缺少逐帧 `ego_pose` 时可用 `scripts/backfill_frame_poses.py --dataset-id <ID> --nuscenes-root <DIR>` 幂等补齐。非 nuScenes 数据无 ego pose 时跨帧自动化自动降级。
-  - **DB 与 MinIO 非原子**：导入失败时 DB 回滚但已上传对象保留；`scripts/reset_datasets.py` 是全库重置（需显式 `MIGRATION_DATABASE_URL`）且**不删 MinIO 对象**，切勿当作对象清理命令。
+  - **DB 与对象存储非原子**：导入失败时 DB 回滚但已上传对象保留；`scripts/reset_datasets.py` 是全库重置（需显式 `MIGRATION_DATABASE_URL`）且**不删对象存储中的文件**，切勿当作对象清理命令。
 - **KITTI**：暂未内置转换脚本，可参考 SUSTechPOINTS `tools/trans_kitti_labels.py` 适配为原生目录树。
 - **坐标系约定**：选错会导致 BEV 车头方向错位，详见[点云坐标系约定](./lidar-axis-convention)。

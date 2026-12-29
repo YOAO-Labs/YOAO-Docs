@@ -2,12 +2,14 @@
 audience: [ops, super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-24
+last_reviewed: 2026-12-29
 ---
 
-# 本机 ML 服务维护
+# 本机 ML 服务维护与插件部署器运维
 
-系统设置「维护镜像与容器」仅面向本机 Compose 启用的五个官方服务：**Grounded SAM 2、SAM 3、YOLO、ONNXTools、RapidOCR**。五者均按部署固定的 manifest digest 拉取镜像（不从源码构建、不装第三方插件）；维护时会优雅停机（放行已接受推理与后台模型构建，清空空闲视频追踪会话与内存缓存），保留权重卷、数据库标注与 GPU fence 高水位。
+本页覆盖两类推理与插件运维链路：
+1. **集中插件部署器与远端节点（推荐）**：通过 `scripts/ops/plugin-deployer-runner.py` 托管推理插件（容器或独立 `uv` 进程）、训练器与第三方格式适配器，并在插件市场 `/plugins/deployers` 与 `/remote-nodes` 集中管理部署主机、部署任务和 SSH 远端节点（见 ADR-0221，团队版与个人版统一通过插件接入推理服务）。
+2. **本机 Compose 官方 ML 维护程序**：系统设置「维护镜像与容器」仅面向本机 Compose 手工运行的五个官方服务（**Grounded SAM 2、SAM 3、Ultralytics YOLO、ONNXTools、RapidOCR**），按部署固定 manifest digest 拉取镜像并优雅重建（放行已接受推理与后台模型构建，清空空闲视频追踪会话与内存缓存），保留权重卷、数据库标注与 GPU fence 高水位。
 
 认证、服务池与 GPU 许可原理见[模型服务接入、路由与认证](../../dev/concepts/ml-backend-routing-and-auth)。
 
@@ -37,7 +39,7 @@ apps/api/.venv/bin/python scripts/ops/ml-backend-runner.py \
   --operations-dir /srv/ai-annotation-platform/data/control/backend-manager
 ```
 
-- **Compose 文件列表必须与容器标签完全一致**：生产加传 `--compose-file .../docker-compose.prod.yml`，并按实际启用服务逐一传入 `docker-compose.ml-{gsam2,sam3,yolo,onnxtools,rapidocr}.yml`。程序固定读取生产 `.env.production` 或开发 `.env`，不支持任意 Compose 文件或临时命令。
+- **Compose 文件列表必须与容器标签完全一致**：生产加传 `--compose-file .../docker-compose.prod.yml`（按需加 `infra/compose/docker-compose.hostvols.yml`），并按实际启用服务逐一传入外部 `YOAO-Plugins` 的 `docker-compose.ml-{gsam2,sam3,yolo,onnxtools,rapidocr}.yml`（其中 YOLO 插件目录已统一为 `ultralytics-yolo`）。程序固定读取生产 `.env.production` 或开发 `.env`，不支持任意 Compose 文件或临时命令。
 - **队列目录**：默认使用 `<YOAO_DATA_DIR>/control/backend-manager/`。生产 Compose 把宿主目录挂到 API 容器的 `/var/lib/yoao/control/backend-manager`。若通过 `ML_BACKEND_OPERATIONS_DIR` 改了宿主目录，给 Runner 的 `--operations-dir` 传同一宿主路径，不要传容器路径。目录权限设为 `0700`，文件设为 `0600`。非 root API 与 Runner 使用同一 UID。
 - **常驻运行**：安装为 systemd 服务，设固定部署用户、`WorkingDirectory`、`UMask=0077` 及 `KillMode=process`（防停 runner 时误杀等待优雅退出的 Docker 客户端）；仅允许单实例持维护锁，维护期间勿停 runner。
 
@@ -45,7 +47,7 @@ apps/api/.venv/bin/python scripts/ops/ml-backend-runner.py \
 
 仅 `super_admin` 可提交/查看任务；任务先写审计再入队，全局串行，前端仅展示固定阶段消息（不暴露宿主机输出、路径或密钥）。
 
-1. **旧容器与新镜像预检**：核对旧容器 Compose project、目录、配置、持久挂载、单 worker Uvicorn PID 1、关闭钩子及受审 `gpu_lifecycle.py` SHA-256（Compose 对应变量：`GSAM2_LIFECYCLE_SHA256`、`SAM3_LIFECYCLE_SHA256`、`YOLO_LIFECYCLE_SHA256`、`ONNXTOOLS_LIFECYCLE_SHA256`、`RAPIDOCR_LIFECYCLE_SHA256`）。按 manifest digest 拉取新镜像，核对 RepoDigest，并以无网络无 GPU 短期容器验证安装包源码与关闭钩子；任一失败均不动旧容器。
+1. **旧容器与新镜像预检**：核对旧容器 Compose project、目录、配置、持久挂载、单 worker Uvicorn PID 1、关闭钩子及受审 `yoao_plugin_sdk.inference.runtime.gpu_lifecycle`（`ManagedGpuLifecycle`）SHA-256（Compose 对应变量：`GSAM2_LIFECYCLE_SHA256`、`SAM3_LIFECYCLE_SHA256`、`YOLO_LIFECYCLE_SHA256`、`ONNXTOOLS_LIFECYCLE_SHA256`、`RAPIDOCR_LIFECYCLE_SHA256`）。按 manifest digest 拉取新镜像，核对 RepoDigest，并以无网络无 GPU 短期容器验证安装包源码与关闭钩子；任一失败均不动旧容器。
 2. **优雅停机与重建**：复核原容器 ID 后执行 `docker stop --signal SIGTERM --timeout -1`（官方保证永不转 SIGKILL；runner 跟踪超时默认 `1800s`，可由 `--phase-timeout` 调整，超时不杀容器）。确认正常退出后执行 `up -d --no-deps --no-build --force-recreate`，保留模型卷与 GPU fence/epoch/账本，完成后由平台重新探活验证新 `boot_id` 与推理。
 
 ## 中断恢复与日志
@@ -65,13 +67,56 @@ Compose 只把部署队列挂载给 API。Runner 通过 HTTP 领取作业。使�
 
 默认 Worker 只读调度凭据和通知解密密钥；GPU 与 CPU 推理 Worker 只读输入通道凭据；独立 Inference 只读推理解密密钥。Beat 不接收插件凭据。非 root 部署器只读自己的部署凭据。调度、通道和部署进程通过 `PLUGIN_CONTROL_API_URL` 访问 API（如 `http://api:8000`，不含 `/api/v1`）。不要给 Beat 或 API 设置这个地址。权限不足时检查启动账号、挂载和命名空间，不要共享整个派生目录。
 
-## 与多节点插件部署器的边界
+## 集中插件部署器、部署任务与远端节点 {#plugin-deployer}
 
-本页 `scripts/ops/ml-backend-runner.py` 仅负责维护本机 Compose 中固定的五个官方 ML 服务。若需在[插件市场](/plugins/manage/)对任意节点执行推理、训练器或第三方格式适配器容器部署、受控镜像构建与启停退役，请在目标宿主机运行独立的 `scripts/ops/plugin-deployer-runner.py`：
+上文 `scripts/ops/ml-backend-runner.py` 仅负责维护本机 Compose 中固定的五个官方 ML 服务。在[插件市场](/plugins/manage/)对任意本机或远端节点执行推理插件（容器 / 独立 `uv` 进程）、训练器或第三方格式适配器部署、受控镜像构建与启停退役，统一在目标宿主机运行 `scripts/ops/plugin-deployer-runner.py`：
 
-- **本地队列模式**：同机 API 和部署器默认共享 `<YOAO_DATA_DIR>/control/plugin-deployer/`。自定义时，把 API 的 `PLUGIN_DEPLOY_OPERATIONS_DIR` 和部署器的 `--transport local --operations-dir <目录>` 指向同一私有目录。不要与维护程序的 `control/backend-manager/` 混用。
-- **远程多节点模式（推荐跨主机 GPU 节点）**：使用 `--transport http`（或用 `scripts/ops/bootstrap-remote-deployer.sh` 引导），无需共享目录或 `apps/api`。按 `--deployment-name` 隔离注册并显式绑定 `--allowed-image-hosts`、非 `host` 的 `--docker-network`、`--allowed-ports`、`--endpoint-host` 与 `0600` 权限 `--token-file`。构建镜像时另配置 `--allowed-build-roots`、`--allowed-git-hosts` 与 `--build-push-registries`。官方 uv 自动取包不要求配置根目录，手动选目录时须配置 `--allowed-build-roots`。
-- SSH 作业在启动阶段中断且找不到匹配的收据时，重启部署器不会解除 `requires_inspection`。先核对原作业、安装 ID 和目标机进程，再按[恢复或清理步骤](/plugins/manage/inference-install#instance-recovery)处理。只有确认没有遗留实例或资源占用后，才可用 `--acknowledge-job <任务 UUID>` 或 `POST /api/v1/admin/plugin-deployments/jobs/{job_id}/acknowledge` 解除锁定。
+### 1. 本机与远端部署器启动
+
+- **本机受管模式（生产/LAN 推荐）**：叠加 `infra/compose/docker-compose.plugin-deployer.yml`（为容器注入 `host.docker.internal` 与 `yoao-plugins` bridge 网络，**不向容器暴露 Docker Socket**），在宿主机安装非 root systemd 单元 `infra/systemd/yoao-plugin-deployer.service.in`。单元通过 `ExecStartPre` 执行 `plugin-deployer-runner.py --transport http --preflight-only` 预检，再以 `--transport http` 领取作业，凭据默认读取 `<YOAO_DATA_DIR>/capabilities/deployer/deployer-runner.cap`（`YOAO_DEPLOYER_CAP_FILE`）。
+- **本地队列模式（开发/同机直连）**：同机 API 和部署器默认共享 `<YOAO_DATA_DIR>/control/plugin-deployer/`。自定义时，把 API 的 `PLUGIN_DEPLOY_OPERATIONS_DIR` 和部署器的 `--transport local --operations-dir <目录>` 指向同一私有目录。不要与维护程序的 `control/backend-manager/` 混用。
+- **远程多节点模式（跨主机 GPU 节点）**：使用 `--transport http`（或用 `scripts/ops/bootstrap-remote-deployer.sh` 引导），无需共享目录或 `apps/api`。按 `--deployment-name` 隔离注册并显式绑定 `--allowed-image-hosts`、非 `host` 的 `--docker-network`、`--allowed-ports`（默认 `18100-18120`）、`--endpoint-host` 与 `0600` 权限凭据（优先使用集中配对下发的 `--node-credential-file`，与 `--token-file` 互斥）。构建镜像时另配置 `--allowed-build-roots`、`--allowed-git-hosts` 与 `--build-push-registries`。官方 `uv` 自动取包不要求配置根目录，手动选目录时须配置 `--allowed-build-roots`。
+
+### 2. 集中管理部署主机与部署任务（`/plugins/deployers`）
+
+超级管理员可在插件市场「部署器」与「部署任务」页集中运维全部节点与任务：
+
+- **部署主机配对、巡检与凭据轮换/吊销**：
+  - `POST /api/v1/admin/plugin-deployments/nodes/pair` 配对新部署主机或轮换节点凭据，`GET /nodes` 列出已登记部署节点。
+  - `POST /api/v1/admin/plugin-deployments/nodes/{deployment}/check` 与 `/onboard` 执行就绪检查和节点纳管。
+  - `POST /api/v1/admin/plugin-deployments/nodes/{node_id}/revoke` 吊销失效或退役部署器的节点凭据。
+- **部署任务分页查询、异常核查与终态清理**：
+  - `GET /api/v1/admin/plugin-deployments/jobs` 按 `deployment`（节点）、`catalog_id`（插件）、`status`（`queued`/`running`/`succeeded`/`failed`/`interrupted`）和 `requires_inspection` 分页检索全部部署记录。
+  - SSH 或本机作业在启动阶段中断且找不到匹配收据时，重启部署器不会解除 `requires_inspection`。可从任务列表直接进入异常实例核对原作业、安装 ID 和目标机进程，按[恢复或清理步骤](/plugins/manage/inference-install#instance-recovery)处置；确认无遗留实例或资源占用后，通过界面或 `POST /api/v1/admin/plugin-deployments/jobs/{job_id}/acknowledge`（或 Runner `--acknowledge-job <任务 UUID>`）解除锁定。
+  - 已结束的终态任务支持按条删除（`DELETE /jobs/{job_id}`）或按选定 ID / 条件批量清理（`POST /jobs/prune`）；进行中或处于 `requires_inspection` 锁定状态的任务返回 `409` 拒绝删除。
+
+### 3. 历史 `uv` 插件实例迁移（`migrate_uv_plugin_instances.py`）
+
+将早期 Runner 托管的 `uv` 推理插件实例迁至统一的 `uv` 源码安装与离线 wheelhouse 契约时，须在挂载了平台操作队列目录与全部 Runner 状态根（含 SSH 控制端状态根）的主机使用 `apps/api/.venv/bin/python` 运行，且每次复跑复用同一私有 `0700` `--backup-root`（必须位于状态根和队列目录之外）：
+
+```bash
+# 1. 只读盘点待迁移 uv 实例
+apps/api/.venv/bin/python scripts/ops/migrate_uv_plugin_instances.py inventory \
+  --api-url https://app.example.com --api-token-file /secure/admin.token \
+  --operations-dir /var/lib/yoao/control/plugin-deployer \
+  --state-root /var/lib/yoao/plugins/state \
+  --backup-root /secure/uv-migration-backup
+
+# 2. 通过平台更新 API 顺序执行切换（仅 Runner 修改在运进程）
+apps/api/.venv/bin/python scripts/ops/migrate_uv_plugin_instances.py migrate \
+  --api-url https://app.example.com --api-token-file /secure/admin.token \
+  --operations-dir /var/lib/yoao/control/plugin-deployer \
+  --state-root /var/lib/yoao/plugins/state \
+  --backup-root /secure/uv-migration-backup
+
+# 3. 出现未收尾异常时按待决清单回退
+apps/api/.venv/bin/python scripts/ops/migrate_uv_plugin_instances.py restore \
+  --api-url https://app.example.com --api-token-file /secure/admin.token \
+  --operations-dir /var/lib/yoao/control/plugin-deployer \
+  --state-root /var/lib/yoao/plugins/state \
+  --backup-root /secure/uv-migration-backup \
+  --backup-manifest /secure/uv-migration-backup/<manifest>.json
+```
 
 ## 宿主机与 SSH 端点的文件位置 {#artifact-paths}
 
@@ -97,6 +142,7 @@ Compose 只把部署队列挂载给 API。Runner 通过 HTTP 领取作业。使�
 | 根密钥 | `keys/master.key`（`0600`），指纹文件为 `keys/master.key.fingerprint`。生产和 LAN Compose 只把 `keys/` 挂给 API。外管密钥见[配套备份与恢复](../upgrade-guide#master-key-cutover)。 |
 | 角色凭据 | `capabilities/` 下按 `schedule`、`channel`、`notification`、`inference`、`deployer` 分开。部署器读取 `capabilities/deployer/deployer-runner.cap`。Compose 用独立卷分发其余角色的凭据。 |
 | 插件部署队列 | `control/plugin-deployer/`。生产和 LAN Compose 用 `plugin_control_state` 卷挂到 API 的 `/var/lib/yoao/control/plugin-deployer`，宿主部署器通过 HTTP 领取作业。 |
+| 格式适配器制品 | `control/plugin-deployer/format-adapter-artifacts/`（或 `FORMAT_ADAPTER_ARTIFACTS_DIR`）。生产和 LAN Compose 用 `format_adapter_artifacts` 卷挂到 `/var/lib/yoao/format-adapter-artifacts`，API 读写，`celery-worker` 与 `celery-worker-export` 只读。 |
 | 分析库 | `analytics/analytics.duckdb`。生产 Compose 绑定宿主 `analytics/`，LAN 用 `duckdb` 卷。两者都挂到 `/var/lib/yoao/analytics`，同步 Worker 可写，API 只读。 |
 | 本机训练 | `training/` 保存槽位配置、令牌和运行状态。生产和 LAN Compose 把它挂到 API 的 `/var/lib/yoao/training`。 |
 | 裸机 Host | `secrets/` 保存服务凭据。`host/logs/` 存日志，`host/tool-bin/` 存工具入口，只有 Beat 在 `host/celery/` 写入 `beat-schedule`。 |
@@ -134,9 +180,12 @@ SSH 执行器从目标机已有的 `<仓库>/apps/training-executor/.venv` 启�
 
 训练冻结包和正式产物属于 `training` 用途绑定的对象存储，不能仅备份槽位目录。只读 SFTP 来源和[站点 Agent](./site-agents)不使用 SSH 插件安装目录，原件由来源方保管。
 
-## 已配对远端节点与自动受限 SSH 通道 {#restricted-channel}
+## 已配对 SSH 远端节点与自动受限通道 {#restricted-channel}
 
-- 部署器须常驻，能访问平台 API 和目标 SSH 服务。升级时同步 `plugin_ssh_deployer.py`、`plugin_data_channel.py` 和 `training_data_channel.py`，安装 Paramiko。即使使用本地队列，也要配置 `--api-url` 与 `--token-file`。不要将部署器令牌交给模型或训练进程。
-- 目标远端主机经 `/api/v1/admin/remote-nodes/*` 一次性确认主机指纹并安装节点专属受限 Ed25519 公钥（`restrict,port-forwarding,permitlisten="127.0.0.1:*"`），私钥由平台根密钥派生的 `node_ssh_key_wrap` 加密存储，Runner 仅在领取活动作业时拉取使用。宿主机或容器命名空间直连对象存储预签名 URL 可达时直接走 `direct_url` 且不打开反向隧道；仅在直连不可达时自动使用随机临时端口（`remote_bind_port=0`）建立仅限回环的受限反向转发，不开放整个管理 API。桥接容器通过目标机的 `docker exec` 在容器内建立回环监听，不能把宿主机的回环地址当作容器地址。探测所在的宿主机或容器须提供 `python3`。
+超级管理员可在「智能与模型 → 远端节点」（`/remote-nodes`）统一管理所有 SSH 目标主机，部署、构建与训练表单共享该节点清单（只有一个合格目标时自动选中；已选目标失效时保留选择并阻断误提交，前往补充节点后可继续原表单）：
+
+- 部署器须常驻，能访问平台 API 和目标 SSH 服务。升级时同步 `plugin_ssh_deployer.py`、`plugin_data_channel.py` 和 `training_data_channel.py`，安装 Paramiko。即使使用本地队列，也要配置 `--api-url` 与 `--token-file` / `--node-credential-file`。不要将部署器令牌交给模型或训练进程。
+- 目标远端主机经 `/api/v1/admin/remote-nodes/*` 支持一次性密码、私钥或手动命令配对（`/fingerprint` 探测指纹 → `/pair` 或 `/{node_id}/re-pair` 写入受限 Ed25519 公钥 `restrict,port-forwarding,permitlisten="127.0.0.1:*"` → 手动模式经 `/{node_id}/confirm-pair` 验证；刷新页面后待确认命令仍保留，无需重新发证）。私钥由平台根密钥派生的 `node_ssh_key_wrap` 加密存储，Runner 仅在领取活动作业时拉取使用。重复配对同一节点会自动淘汰旧代次同前缀公钥。
+- 宿主机或容器命名空间直连对象存储预签名 URL 可达时直接走 `direct_url` 且不打开反向隧道；仅在直连不可达时自动使用随机临时端口（`remote_bind_port=0`）建立仅限回环的受限反向转发，不开放整个管理 API。桥接容器通过目标机的 `docker exec` 在容器内建立回环监听，不能把宿主机的回环地址当作容器地址。探测所在的宿主机或容器须提供 `python3`。
 - 训练节点须已安装有效槽位并关联已配对远端节点。旧节点升级执行器后重新配置槽位，使监督器能读取当前的控制地址；平台自动管理临时转发端口，无须手动编辑槽位文件或重启正在训练的进程。
-- 若目标主机指纹发生变化，平台立即置为 `fingerprint_mismatch` 并暂停全部操作，须核实主机后重新配对；解除配对会立即作废本地私钥、断开推理/训练通道与输入授权，并验证移除远端 `authorized_keys` 条目（远端离线时标为 `cleanup_pending` 并给出手工清理命令）。若 Runner 退出或心跳失效，先恢复部署器，再在[插件市场](/plugins/manage/inference-install#remote-inputs)触发探测恢复，不要手工修改通道状态或把端口监听当作读写成功。
+- 若目标主机指纹发生变化，平台立即置为 `fingerprint_mismatch` 并暂停全部操作，须核实主机身份后执行 `re-pair` 重新配对；解除配对（`/{node_id}/unpair`）会立即作废本地私钥、断开推理/训练通道与输入授权，并验证移除远端 `authorized_keys` 条目（远端离线时标为 `cleanup_pending`，可通过 `/{node_id}/cleanup-command` 获取手工清理命令并在完成后调用 `/{node_id}/mark-cleaned` 闭环）。若 Runner 退出或心跳失效，先恢复部署器，再在[插件市场](/plugins/manage/inference-install#remote-inputs)触发探测恢复，不要手工修改通道状态或把端口监听当作读写成功。

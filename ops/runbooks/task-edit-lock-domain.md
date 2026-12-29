@@ -3,12 +3,14 @@ title: Runbook：任务编辑锁域切换
 audience: [ops]
 type: how-to
 status: stable
-last_reviewed: 2026-11-18
+last_reviewed: 2026-12-29
 ---
 
 # Runbook：任务编辑锁域切换 {#runbook-任务编辑锁域切换}
 
 本手册执行一次前向切换：将活跃写者从历史 `aap:task-edit-lock:<UUID>` advisory 域迁至 `task-edit-lock:<UUID>`，由迁移 `bo0466` 与同版本 API/worker/模块产物共同完成（不改变锁表结构、租约、接管规则、函数签名或授权）。
+
+> **基线说明**：新装数据库已将 `bo0466` 合并进 `0001_baseline.py`，默认直接使用 `task-edit-lock:<UUID>` 域，无需执行本切换；本手册仅适用于维护合并前的历史库及排查残留旧锁域冲突。
 
 ::: danger 只能整体切换
 旧域与新域互不排斥，并存会破坏任务编辑与标注写入互斥。须在停写维护窗口排空全部旧写者后再执行，不可单升数据库或单换部分消费者。

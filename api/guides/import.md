@@ -2,7 +2,7 @@
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-29
 ---
 
 # 外部预测导入端点
@@ -18,7 +18,7 @@ Content-Type: multipart/form-data
 
 | 参数 | 位置 | 取值与语义 |
 | --- | --- | --- |
-| `format` / `yolo_variant` | query | `native_json`（默认）\| `coco` \| `yolo`；`yolo_variant` 为 `det`（默认）\| `obb` \| `seg` |
+| `format` / `yolo_variant` | query | 经统一格式适配器注册表解析：除 `native_json`（默认）\| `coco` \| 历史 `yolo`（配合 `yolo_variant=det\|obb\|seg`）外，图像项目可直接传 `yolo-det` / `yolo-obb` / `yolo-seg` 或已启用外部格式适配器 ID |
 | `dry_run` | query | `true` 走全量校验不落库（不建作业、不写审计） |
 | `file` | form | 必填；原生 JSON / COCO 可重复提交多个 `file`；YOLO 为 zip 包 |
 | `overwrite_existing` | form | 默认 **`true`**（按 task 清旧 `external_import`，不动 `ml_backend`；多文件同次上传共享一次 purge）；`false` 追加 |
@@ -37,7 +37,7 @@ Content-Type: multipart/form-data
 ## COCO Detection 与 YOLO zip
 
 - **COCO**：需 `images[]` + `annotations[]` + `categories[]`；支持 bbox、polygon 与 uncompressed RLE segmentation（RLE 先落内容层成 `raster_mask`，非法不降级 bbox）；按 `images[].file_name` 匹配 `task.file_path`，`score` 映射 `confidence`。
-- **YOLO zip**：需 `classes.txt`/`data.yaml`（缺则回退项目类别顺序）+ 归一化 `[0,1]` `.txt`：
+- **YOLO zip**（`format=yolo-det|yolo-obb|yolo-seg` 或兼容写法 `format=yolo&yolo_variant=det|obb|seg`，同样支持经 `mask-formats/imports` 导入标注或预测）：需 `classes.txt`/`data.yaml`（缺则回退项目类别顺序）+ 归一化 `[0,1]` `.txt`：
   - `det`：`<cls> <cx> <cy> <w> <h>` → `bbox`
   - `obb`：`<cls> <x1> <y1> ... <x4> <y4>` → `rotated_bbox`（非矩形降级 `polygon`；强依赖 `DatasetItem.width/height`）
   - `seg`：`<cls> <x1> <y1> ...` → `polygon`

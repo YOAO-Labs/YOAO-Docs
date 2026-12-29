@@ -3,7 +3,7 @@ title: 测试指南
 audience: [dev]
 type: how-to
 status: stable
-last_reviewed: 2026-12-21
+last_reviewed: 2026-12-29
 ---
 
 # 测试指南
@@ -21,6 +21,7 @@ last_reviewed: 2026-12-21
 | Python 纯规则、便携契约或 owner 包 | 所属 Python 项目 `uv run pytest <文件或 nodeid>`（仅无服务依赖用例可脱离隔离环境）                                              |
 | API 事务、锁、权限、任务或真实存储 | `dev:worktree exec --mode test` 定向 API pytest。Compose 配置和迁移见[模块专项](./how-to/run-specialized-tests#模块边界定向验收)                                               |
 | Web 组件与客户端请求               | `pnpm --filter web test <文件或目录>`（MSW 不替代后端权限/持久化验证）                                                          |
+| 桌面端与原生 Rust 层               | `pnpm --dir apps/desktop test`（Vitest）与 `cargo test --manifest-path native/Cargo.toml`（`yoao-os` / `yoao-host`）            |
 | 浏览器业务、真实媒体或渲染         | `dev:worktree exec --mode e2e` 运行目标 Playwright spec；Mask/点云/视频/源码 Worker 走专项入口                                  |
 | ML 协议、SDK 工件或训练与存储      | [ML CPU runner](/plugins/protocols/inference-v2#协议验证) 或[模块与领域专项](./how-to/run-specialized-tests)                     |
 
@@ -29,7 +30,7 @@ last_reviewed: 2026-12-21
 
 ## 2. 隔离并运行
 
-先按[独立工作树前置条件](./how-to/worktree-environments#前置条件)准备共享 PG/MinIO 与本 checkout 环境；需要真实 worker 时加 `--with-worker`。
+先按[独立工作树前置条件](./how-to/worktree-environments#前置条件)准备共享 PG/RustFS（S3）与本 checkout 环境；需要真实 worker 时加 `--with-worker`。
 
 ### 后端：pytest (`apps/api`)
 
@@ -38,11 +39,11 @@ last_reviewed: 2026-12-21
 
 ```bash
 pnpm dev:worktree -- exec --mode test -- \
-  bash -lc 'cd apps/api && .venv/bin/python -m pytest -q tests/test_smoke.py'
+  bash -lc 'cd apps/api && .venv/bin/python -m pytest -q tests/test_cursor_codec.py'
 ```
 
 - 复验 CI 分片沿用对应 Job 的 `--shard-tier`（PR 层 3 片子集跳过 `pr.full_only`，改动测试经 `--include-tests` 回拉；全量 4 片）与 `--shard-index` / `--shard-count`（分片计划由 `apps/api/tests/plan_shards.py` 生成）；需真实提交或并发锁时用独立连接，不以 SAVEPOINT 冒充 commit。
-- 数据库授权与角色边界测试需要 Docker 和本机 `psql`。pytest 为这些用例单独启动 PostgreSQL，校验本次实例的身份后再迁移、配置权限，结束时销毁实例。`TEST_DATABASE_URL` 和 `MIGRATION_DATABASE_URL` 不能指定授权目标。清理恢复测试另启一次性 MinIO，不读写工作树的存储桶。
+- 数据库授权与角色边界测试需要 Docker 和本机 `psql`。pytest 为这些用例单独启动 PostgreSQL，校验本次实例的身份后再迁移、配置权限，结束时销毁实例。`TEST_DATABASE_URL` 和 `MIGRATION_DATABASE_URL` 不能指定授权目标。清理恢复测试另启一次性 S3（RustFS）容器，不读写工作树的存储桶。
 - 命名与清理约定：`apps/api/tests/test_*.py` 及测试函数按领域与行为命名（`test_<domain>_<capability>.py`），不使用 `slice*`、`w*`、`ism*`、`p2a_`、`r9_`、`d0d_`、`review_fixes`、`_polish`、`_expanded` 等开发批次代号，同时保留真实业务术语（如 `test_annotation_slices.py`、S3、KITTI P2）。删除冗余或脆弱用例前须先证明同风险替代用例通过。
 - API 分片直接安装 `apps/api/uv.lock`。SDK 分发测试从仓库指定的官方发布获取并校验 `yoao-plugin-sdk` 制品。
 - 在 `apps/api` 运行 `uv run --locked python -m scripts.qualify_nuscenes_export` 可复验 NuScenes 导出。该命令生成真实导出包，再使用独立锁定的官方 devkit 读取样本链和点云。

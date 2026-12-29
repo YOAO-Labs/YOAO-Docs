@@ -2,7 +2,7 @@
 audience: [dev]
 type: how-to
 status: stable
-last_reviewed: 2026-11-23
+last_reviewed: 2026-12-29
 ---
 
 # 容器网络与 loopback 限制
@@ -41,7 +41,7 @@ SDK 的 `yoao-plugin dev` 固定监听回环；**只改注册 URL 不能让进�
 
 ```bash
 # 从 worker 容器内 ping 目标 URL
-docker exec ai-annotation-platform-celery-worker-1 \
+docker compose exec celery-worker \
   curl -sf http://172.17.0.1:8001/health
 ```
 

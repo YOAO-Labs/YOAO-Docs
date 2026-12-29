@@ -3,14 +3,14 @@ title: 存储位置、连接器与用途绑定
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-12-21
+last_reviewed: 2026-12-29
 ---
 
 # 存储位置、连接器与用途绑定
 
 平台将外部数据源接入、受控位置注册与九用途目标分配显式分层：
 
-- **存储连接器（`StorageConnection`）**：管理外部 S3/OSS/MinIO 与 SFTP 凭据（Fernet 加密）、SSRF 白名单、条件修订（`expected_revision`）与探测。
+- **存储连接器（`StorageConnection`）**：管理外部 S3/RustFS/MinIO/OSS 与 SFTP 凭据（Fernet 加密）、SSRF 白名单、条件修订（`expected_revision`）与探测。
 - **受控存储位置（`StorageLocation`）**：统一表达平台默认位置、受控本地目录（`filesystem`）、外部对象存储（`s3`）、只读 SFTP（`sftp`）与只读站点 Agent（`agent`），维护授权、节点探测与维护门禁（Gate）。
 - **九用途绑定与保存目标隔离（`StorageBinding` & `SavedTarget`）**：新分配目标与历史已保存对象的物理引用（`storage_ref`）解耦；切换用途绑定仅影响新分配，不搬迁历史对象。
 
@@ -22,10 +22,10 @@ last_reviewed: 2026-12-21
 | :--- | :--- |
 | 路由 | `api/v1/{storage_connections,storage_locations,storage_maintenance,storage,datasets,dataset_sources,dataset_lifecycle,dataset_views,dataset_quality*,dataset_reference_replicas,originals,original_playback,storage_reclamation,storage_migration_*,site_agents,site_agent_transport}.py` |
 | ORM 模型 | `db/models/{storage_connection,dataset_asset,storage_maintenance,dataset,dataset_source,original_cache,managed_original_*,storage_migration_*,storage_usage,site_agent}.py` |
-| 连接与安全 | `services/{storage_connection,connector_guard,storage_presigning}.py`、`core/crypto.py`、`services/assets_connections.py`、`apps/storage-gateway/src/yoao_storage_gateway/{connections_workflow.py,connectors/}`、`alembic/sql/0217_assets_connections.sql` |
+| 连接与安全 | `services/{storage_connection,connector_guard,storage_presigning}.py`、`core/crypto.py`、`services/assets_connections.py`、`apps/storage-gateway/src/yoao_storage_gateway/{connections_workflow.py,connectors/}` |
 | 位置、维护与用途 | `services/{storage_location*,dataset_binding_change,storage_access,storage_maintenance*}.py` |
 | 来源、原件、迁移与 Agent | `services/{dataset*,original_*,managed_original_*,storage_migration_*,site_agents,agent_*,storage_usage*,storage_observation_rates}.py`、`packages/site-storage`、`apps/storage-agent` |
-| 数据库迁移 | `alembic/versions/0086`、`0087`、`0194`–`0267`、`0572` |
+| 数据库迁移 | 全部历史存储迁移已归并入 `alembic/versions/0001_baseline.py`（当前后续增量迁移见 `0002`–`0004`；迁移规范见[新增数据库迁移](../how-to/add-migration)） |
 
 ## 访问端点与签名
 
@@ -82,7 +82,7 @@ flowchart TD
 
 ## 受控目录与节点探测
 
-- `STORAGE_FILESYSTEM_ROOTS` 映射句柄到绝对根（公开 API 不暴露根路径/指纹）；`services/filesystem_storage.py` 强制 Linux 5.6+ `openat2`（`BENEATH | NO_SYMLINKS | NO_XDEV`，无普通 `open` fallback），按节点固定路径摘要与 `dev/inode`。
+- `STORAGE_FILESYSTEM_ROOTS` 映射句柄到绝对根（公开 API 不暴露根路径/指纹）；`services/filesystem_storage.py` 委托 `packages/site-storage`（经 `yoao_native` 覆盖 Linux `openat2(BENEATH | NO_SYMLINKS | NO_XDEV)`、macOS `openat` + `O_NOFOLLOW` 与 Windows `NtCreateFile`，无普通 `open` fallback），按节点固定路径摘要与 `dev/inode`。个人桌面版另支持动态宿主目录授权与持久化 `root_revision`（D1d）。
 - API 与 Worker 各自加载映射，经 `worker_direct` 指定节点探测（本地等 `3s`、远端等 `5s`，证据有效 `5m`）；只读 `GET /storage-locations/{id}/scan-nodes` 仅筛选实际消费来源扫描队列的在线 Worker 并聚合探测与 Agent 在线状态，支持前端单节点静默绑定。
 - `GET /storage-locations` 纯数据库批量组装状态、有效节点探测、`reference_denial_code`（如 SFTP 未获资格时返回 `sftp_root_not_qualified`）与 `storage_source_usage.read_usage_page` 索引规模（零物理 I/O）。`StorageConnectionOut` 直接回传关联 `location_id`。连接编辑按 `connection → location` 加锁，实际配置变更或凭据轮换递增位置 `config_revision` 使旧探测失效；有引用时拒绝改向或删除（[ADR-0092](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0092-controlled-storage-registry.md)、[ADR-0220](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0220-multimodal-dataset-source-intake-and-execution-ownership.md)）。
 

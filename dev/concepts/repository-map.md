@@ -3,7 +3,7 @@ title: 仓库地图：模块归属与调用链
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-29
 ---
 
 # 仓库地图：模块归属与调用链
@@ -15,7 +15,8 @@ last_reviewed: 2026-12-22
 | 区域 | 位置 | 职责与允许依赖 |
 | :--- | :--- | :--- |
 | 前端页面 / 状态 / 授权 | `apps/web/src/pages/**`、`Workbench/state/**`、`hooks/useProjectAccess.ts` | 页面 → hooks → API client → 生成类型；URL/几何状态保持纯函数；授权仅消费后端能力集 |
-| API 路由 / 工作流 / 服务 / Worker | `apps/api/app/{api/v1,application,services,workers}/**` | 路由 → 工作流/服务；服务禁反导入口/工作流/worker；项目授权在 `project_access`，任务准入在 `task_access`，聚合在 `project_aggregates` |
+| 桌面端外壳与原生层 | `apps/desktop/`（Electron）、`native/crates/{yoao-os,yoao-host,yoao-native-py}`（Rust） | 个人桌面版 Electron 壳层（`yoao-asset://` 直读、目录授权、图形策略、更新卸载与远端计算桥接）与跨平台原生 OS 原语 / 本机监督器（Windows AppContainer、macOS Seatbelt、安全根、按需 worker 与回环网关） |
+| API 路由 / 装配 / 工作流 / 服务 / Worker | `apps/api/app/{api/v1,assembly,application,services,workers}/**` | 路由 → 工作流/服务；`assembly/` 按 `YOAO_EDITION`（`team`/`personal`）声明式装配路由、Celery includes/beat、迁移与 Compose 叠加；服务禁反导入口/工作流/worker；项目授权在 `project_access`，任务准入在 `task_access`，聚合在 `project_aggregates` |
 | ML 共享运行时与掩码工具 | 外部 `Plugin-SDK/packages/inference/{runtime,mask-utils}`（固定 wheel） | `ManagedLruPool` 池内核、RLE/多边形无状态工具 |
 | 共享包与外部 SDK | `packages/{python-sdk,site-storage,server-core}`（边界见 `packages/README.md`） | 仅 `packages/python-sdk` 对外发布（内置 `yoao_training_contract` 等便携契约并保留 `training_contract` 兼容别名）；`packages/site-storage`（零依赖）与 `packages/server-core` 标记私有（internal），不含 Node 包（`pnpm-workspace.yaml` 仅含 `apps/web` 与 `apps/desktop`）；`filesystem_storage.py` 安全读统一委托 `yoao-site-storage`，请求审计上下文 `RequestAuditContext` 归入 `apps/storage-gateway` |
 | 核心独立模块 | `apps/{inference,storage-gateway,media,mask-store,media-probe}` | 保留跨语言优化与安全/算力隔离边界的核心服务（详见[核心模块边界与按需部署](./module-deployment)） |
@@ -45,7 +46,7 @@ last_reviewed: 2026-12-22
 
 ### 3.2 ML Backend 调用链
 
-`packages/python-sdk/src/yoao_protocol_v2`（协议 schema/词表）→ `Plugin-SDK` `ManagedLruPool`（池内核）→ 各插件本地 `model_pool.py`/`gpu_lifecycle.py` → 平台 `services/ml_client.py` + `api/v1/ml_backends.py`；共享预测上下文/ROI/进度收敛于 `prediction_{context,roi,progress}.py`，批量清空由 `application/bulk_clear_preannotate.py` 组合。
+`packages/python-sdk/src/yoao_protocol_v2`（协议 schema/词表）→ `Plugin-SDK` `ManagedLruPool`（池内核）→ 各插件本地 `model_pool.py`/`gpu_lifecycle.py` → 平台 `apps/inference/src/yoao_inference/backend_transport.py` + `services/ml_routing/` + `api/v1/{ml_backends,admin_ml_integrations,admin_plugin_deployments}.py`；共享预测上下文/ROI/进度收敛于 `prediction_{context,roi,progress}.py`，批量清空由 `application/bulk_clear_preannotate.py` 组合。推理服务在团队版与个人版统一通过插件市场安装或直连插件注册接入（见 [ADR-0221](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0221-plugin-only-inference-registration.md)）。
 
 ### 3.3 在线学习与训练调用链
 
@@ -80,14 +81,14 @@ last_reviewed: 2026-12-22
 | inference / tracking / quality | ML registry/pool、能力/集成、predictions、tracker、Mask/点云质检、格式与 alias 统计 |
 | learning | dataset、run/study/executor/preview、recipe、evaluation、active-learning、model/policy |
 | insights | Data Manager、dashboard、performance、task views、search、analytics |
-| supporting | plugins、plugin-deployments、notifications、storage、settings、jobs、audit、bug reports、health |
+| supporting | plugins、plugin-deployments（集中部署器/任务）、remote-nodes、notifications、storage、settings、jobs、audit、bug reports、health |
 
 非公开/特殊 HTTP 入口：
 
 | 边界 | 当前注册 | 导出与准入 |
 | :--- | :--- | :--- |
 | 应用隐藏 HTTP | `GET /metrics`、`GET /api/v1/internal/metrics-targets` | 不导出 OpenAPI |
-| 受控 seed | 21 操作（19 POST / 2 GET，`/api/v1/__test/seed/*`） | 仅非生产且开启 `E2E_SEED_ENABLED` 时挂载，逐请求校验测试库；不入公开快照 |
+| 受控 seed | `/api/v1/__test/seed/*`（按业务夹具注册，详见 `_test_seed.py`） | 仅非生产且开启 `E2E_SEED_ENABLED` 时由 `assembly/modules/platform.py` 挂载，逐请求校验测试库；不入公开快照 |
 | 训练 executor HTTP | 10 POST（属上表 learning 子集） | 导出 OpenAPI，使用 executor token，Nginx edge 阻断 internal 前缀 |
 | 框架文档 | `/openapi.json`、`/docs`、`/docs/oauth2-redirect`、`/redoc` | 框架默认入口 |
 
@@ -106,18 +107,18 @@ last_reviewed: 2026-12-22
 
 ### Celery 执行入口
 
-`workers/celery_app.py` 覆盖 **36 个 task-bearing 模块、56 个 first-party tasks、26 个 beat 定时项**（另含 `signals` 与 `heartbeat` bootstep；全 JSON 序列化、UTC 调度）：
+`workers/celery_app.py` 经 `app/assembly/builders.py`（读取 `app/assembly/modules/*.py` 的 `BuiltinModuleManifest`）与 `app/modules/jobs/queue_routes.json` 装配，覆盖 **55 个 task-bearing 模块、93 个 first-party tasks、48 个声明式 Beat 定时项**（另含 `signals`、`heartbeat` bootstep 与 D3a 跨平台池守卫，仅非 Windows `prefork`/`processes` 启用 `worker_max_memory_per_child`；团队专属定时项在 `YOAO_EDITION=personal` 下跳过；全 JSON 序列化、UTC 调度）：
 
-| 家族 | task-bearing 模块（task 数） | tasks | beat 项 |
-| :--- | :--- | ---: | ---: |
-| 推理 / 追踪 / 控制 | `tasks`(1)、`predictions_retry`(1)、`frame_preannotate`(4)、`video_tracker`(1)、`ml_health`(3) | 10 | 3 |
-| 素材派生 | `media`(8)、`image_pyramid`(2) | 10 | 2 |
-| 质检 / Mask 执行 | `video_track_quality`(1)、`mask_qc`(1)、`point_cloud_quality`(1)、`mask_repair`(2)、`mask_format_import`(1) | 6 | 0 |
-| 导入 / 建题 / 导出 | `dataset_import`(1)、`create_tasks`(1)、`cross_frame_job`(1)、`export`(1)、`training_dataset`(1) | 5 | 0 |
-| 学习编排 / 保留 | `sample_evaluations`(2)、`active_learning`(2)、`learning_policy`(1)、`training_study`(1)、`training_preview_cleanup`(1)、`training_observability_cleanup`(1) | 8 | 6 |
-| 支撑持久化 / 维护 | `cleanup`(4)、`audit`(1)、`audit_partition`(2)、`task_events`(1)、`presence`(1)、`deactivation`(1)、`notification_delivery`(1)、`identity_mail_v2_delivery`(1)、`analytics`(1)、`async_jobs_cleanup`(1)、`export_cleanup`(1)、`prediction_partition`(1)、`feedback_reconcile`(1) | 17 | 15 |
+| 装配域（`assembly/modules/`） | 典型 task 模块 | beat 项 |
+| :--- | :--- | ---: |
+| `assets` | `media`、`assets_media`、`image_pyramid`、`dataset_{scan,registration,source_sync,import_delivery,quality,quality_review}`、`original_cache`、`managed_original_{verification,reclaim}`、`storage_{probe,usage,migration_inventory,migration_copy}`、`import_staging_cleanup` | 17 |
+| `learning` | `training_dataset`、`training_{study,preview_cleanup,observability_cleanup}`、`sample_evaluations`、`active_learning`、`learning_policy` | 7 |
+| `inference` | `tasks`、`frame_preannotate`、`predictions_retry`、`prediction_input_cleanup`、`prediction_partition`、`video_tracker`、`ml_health`、`plugin_updates` | 5 |
+| `insights` | `analytics`、`feedback_reconcile` 等只读/对账维护 | 4 |
+| `identity` / `labeling` / `jobs` | `deactivation`、`presence`、`create_tasks`、`cross_frame_job`、`mask_{qc,repair,format_import}`、`video_track_quality`、`point_cloud_quality`、`export`、`export_cleanup`、`jobs_dispatch`、`async_jobs_cleanup`、`task_events` | 9 |
+| `audit` / `notifications` / `platform` / `workspace` | `audit`、`audit_partition`、`notification_delivery`、`notification_channel_delivery`、`cleanup`、`avatar_cleanup`、`bug_attachment_cleanup` | 6 |
 
-静态 exact-name 路由（共 52 条，其余走 `default` 或动态队列）：`default`(11)、`ml`(3)、`media`(16)、`image-pyramid`(1)、`cleanup`(8)、`gpu`(1)、`export`(2)、`ml.cpu`(2)、`audit`(2)、`maintenance`(5)、`gpu.control`(1)。禁止在未迁移在途消息时改名或重排签名（如 `app.workers.point_cloud_quality.run`、`app.workers.video_track_quality.run`）。
+静态 exact-name 路由（`app/modules/jobs/queue_routes.json` 共 **67 条**，其余走 `default` 或 `jobs.recovery` / `worker_direct` 动态队列）：`media`(18)、`cleanup`(15)、`default`(14)、`maintenance`(7)、`ml`(3)、`ml.cpu`(2)、`audit`(2)、`export`(2)、`image-pyramid`(2)、`gpu.control`(1)、`gpu`(1)。禁止在未迁移在途消息时改名或重排签名（如 `app.workers.point_cloud_quality.run`、`app.workers.video_track_quality.run`）。
 
 ### 运维 CLI 与独立执行器
 

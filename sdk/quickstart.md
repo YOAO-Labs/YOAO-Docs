@@ -3,22 +3,26 @@ title: Python SDK / CLI 快速上手
 audience: [dev]
 type: tutorial
 status: beta
-last_reviewed: 2026-12-16
+last_reviewed: 2026-12-29
 ---
 
 # Python SDK / CLI 快速上手
 
-> **版本与稳定性**：SDK、CLI 与 TUI 共用独立于平台的 SemVer；`yoao --version` 输出 `yoao <sdk>@platform<target>`（仅表示已对账的平台基线，非跨版本兼容承诺）。公开 API 以[Python SDK 参考](./python-client)为准；REST 覆盖全部 558 项公开接口（10 项执行器内部协议排除）。
+> **版本与稳定性**：SDK、CLI 与 TUI 共用独立于平台的 SemVer（当前 `0.21.0`，目标平台基线 `0.26.2`）；`yoao --version` 输出 `yoao <sdk>@platform<target>`（仅表示已对账的平台基线，非跨版本兼容承诺）。公开 API 以[Python SDK 参考](./python-client)为准；REST 清单当前已覆盖 **600** 项公开接口（另有 **15** 项执行器内部训练协议排除，最新覆盖状态以离线命令 `yoao capabilities --json` 为准）。
 
 ## 安装与凭据
 
-要求 Python >= 3.11。按[发布清单](../dev/release#distribution)核验 `yoao-sdk` wheel，并准备包含完整依赖的 wheelhouse。不要把 `yoao-plugin-sdk` 当成平台 SDK，也不要假定公共 PyPI 已提供对应版本。
+要求 Python >= 3.10。直接从 PyPI 安装并按需选择 extras（离线或自建环境也可改为指向本地校验后的 wheel/wheelhouse 路径；不要把 `yoao-plugin-sdk` 当成平台 SDK）：
 
 ```bash
-python -m pip install --no-index --find-links /path/to/verified-wheelhouse yoao-sdk          # 仅 Python API
-python -m pip install --no-index --find-links /path/to/verified-wheelhouse 'yoao-sdk[cli]'   # 含 yoao CLI
-python -m pip install --no-index --find-links /path/to/verified-wheelhouse 'yoao-sdk[tui]'   # 含 TUI 面板
+python -m pip install yoao-sdk              # 仅 Python API 与五组便携协议契约
+python -m pip install 'yoao-sdk[cli]'       # 含 yoao CLI
+python -m pip install 'yoao-sdk[tui]'       # 含 TUI 面板
+python -m pip install 'yoao-sdk[plugins]'   # 含本机插件部署与训练器命令
+python -m pip install 'yoao-sdk[protocol]'  # 含 FastAPI / cryptography / PyJWT 协议运行时
 ```
+
+核心包仅依赖 `httpx` 与 `pydantic`（Python 3.10 额外引入纯 Python `tomli`），同时内置五组便携协议契约（`yoao_task_contract`、`yoao_lifecycle_contract`、`yoao_inference_contract`、`yoao_protocol_v2`、`yoao_training_contract`，并保留 `training_contract` 兼容别名）。
 
 认证统一使用 `Authorization: Bearer <token>`（接受 `ak_` API Key 或 JWT）。凭据解析优先级：显式参数 → 环境变量 `YOAO_BASE_URL` / `YOAO_API_KEY` → `~/.config/yoao/config.toml`（权限 `0600`）。
 

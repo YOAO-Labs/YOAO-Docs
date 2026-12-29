@@ -2,7 +2,7 @@
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-12-17
+last_reviewed: 2026-12-29
 ---
 
 # 预标注流水线（Prediction Pipeline）
@@ -82,7 +82,9 @@ pnpm dev:worktree -- exec --mode test -- sh -c 'cd apps/api && .venv/bin/python 
 ## 能力协商、模态分流与预标模式
 
 - **能力快照**：`check_health` 探 `/setup` 后调用 `yoao_inference.capabilities.extract_capabilities` 写入 `ml_backend_registry.health_meta["capabilities"]`（`supported_prompts`、`supported_inputs`、`supported_trackers`、`modalities`、`is_interactive`、`warnings`；探测失败 fail-open）。绑定项目时 `PATCH /projects/{id}` 实时校验模态兼容性，不兼容返回 `422`。
-- **前端模态分流（`/ai-pre` 与 `/projects/:id/preannotate/*`）**：`image` 走批量/多阶段 `batch_predict`；`video` 可选整段追踪或逐帧检测（`execution_unit="frame"` 从 `project.video_sampling` 推导抽帧步长并向模型透传阶段/作业 `prompt`，交互视频追踪独立存于 `VideoTrackerJob.staged_result`，见[视频 AI 追踪架构](./video-ai-tracking)）；`lidar` 不执行批量预标，但开放外部预测导入、就绪批次审阅跳转与按来源清理预测。
+- **前端模态分流（`/ai-pre` 与 `/projects/:id/preannotate/*`）**：`image` 走批量/多阶段 `batch_predict`；`video` 可选整段追踪或逐帧检测（`execution_unit="frame"` 在受理时按每段视频冻结 FPS 抽帧采样方案并加速保留帧提取，向模型透传阶段/作业 `prompt`，交互视频追踪独立存于 `VideoTrackerJob.staged_result`，见[视频 AI 追踪架构](./video-ai-tracking)）；`lidar` 不执行批量预标，但开放外部预测导入、就绪批次审阅跳转与按来源清理预测。
+- **能力指纹与交互参数 UI 提示隔离**：插件参数 Schema 中的 `x-ui` 交互展示提示不参与服务池能力指纹计算，避免纯界面提示改动造成池成员指纹分裂。
+- **GPU 冷启动并发与陈旧账本重置**：GPU 仲裁与冷启动路径已修复冷启动期间的 503 竞争问题；当异常残留陈旧 GPU 账本时，须经已认证的 Inference 所有者执行受签账本重置（已纳入 SDK wire 契约），禁止绕过所有者手清 Redis。
 - **托管整段视频固定输入**：按 canonical 来源完整读取、同 FD probe、每 attempt 固定版本临时副本与私有结果资格执行；Mask 内容 GET 独立复核权限与原件，采纳时在 `attributes_meta._video_prediction` 记录受服务端保护的血缘（详见[托管视频的固定输入](/api/guides/predictions#托管视频的固定输入)）。
 - **动态参数透传**：`PreannotateRequest.params` 中非 `None` 项覆盖项目级 `box_threshold` / `text_threshold` 兜底值，并按 backend 记忆于 `User.preferences.ai.params_by_backend`。
 - **幂等预标模式（`predict_mode`）**：

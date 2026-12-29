@@ -2,12 +2,12 @@
 audience: [dev, ops]
 type: explanation
 status: stable
-last_reviewed: 2026-12-24
+last_reviewed: 2026-12-29
 ---
 
 # 部署拓扑
 
-平台的核心应用边界由 Web、API、按队列隔离的 7 类 Celery Worker / Beat、PostgreSQL、Redis 和对象存储组成。ML Backend 与在线学习训练执行器（`training-executor`）是通过 HTTP 协议协作的独立计算服务，既可与核心应用同机部署，也可运行在独立 GPU 主机中。
+平台的核心应用边界由 Web、API、按队列隔离的 8 类 Celery Worker / Beat、PostgreSQL、Redis 和对象存储（默认 RustFS 1.1.0）组成。推理插件与在线学习训练执行器（`training-executor`）是通过 HTTP 协议协作的独立计算服务，既可与核心应用同机部署，也可运行在独立 GPU 主机中；单机场景另提供集成 Electron 与 Rust 原生监督器的个人桌面版（YOAO Personal）。
 
 ## 部署形态与演进
 
@@ -19,14 +19,14 @@ last_reviewed: 2026-12-24
 
 ### 同机协作
 
-生产核心栈由 `docker-compose.yml` 叠加 `docker-compose.prod.yml` 启动；需要官方推理服务时，在共享 `docker-compose.ml.yml` 之外叠加对应的插件文件并启用其 profile。使用同一 Compose project 时，worker 可以通过 service DNS 访问 `grounded-sam2-backend:8001` 等实例，无需绕经宿主回环。
+生产核心栈由 `docker-compose.yml` 叠加 `docker-compose.prod.yml` 启动；需要官方或自定义推理服务时，统一通过插件市场安装（配合宿主机非 root 部署器及 `infra/compose/docker-compose.plugin-deployer.yml`）或直连插件注册接入（见 [ADR-0221](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0221-plugin-only-inference-registration.md)），不再维护仓库根静态 `docker-compose.ml*.yml` 叠加文件。
 
-同机不等于必须同启所有模型。Grounded-SAM-2、SAM 3、YOLO、ONNXTools 和 RapidOCR 都是可选 profile，应按显存预算组合。容量上限取决于媒体尺寸、模型、worker 并发和存储性能，不用固定“标注员数”判定。
+同机不等于必须同启所有模型。Grounded-SAM-2、SAM 3、Ultralytics YOLO、ONNXTools、RapidOCR 与 LibreYOLO 均按插件实例按需启停与显存预算组合。容量上限取决于媒体尺寸、模型、worker 并发和存储性能，不用固定“标注员数”判定。
 
 ### 应用与 ML 计算分离
 
 - ML Backend 注册 URL 必须是 worker 可达的 LAN 地址或内部域名，不能填只对 ML 主机自身有效的 loopback。
-- worker 签发给 ML Backend 的媒体 URL 可用 `ML_BACKEND_STORAGE_HOST=<minio-host>:9000` 切换成 ML 网络视角。该值只写 host 与端口，协议由对象存储配置决定。
+- worker 签发给 ML Backend 的媒体 URL 可用 `ML_BACKEND_STORAGE_HOST=<s3-host>:9000` 切换成 ML 网络视角。该值只写 host 与端口，协议由对象存储配置决定。
 - 浏览器和远程 SDK 使用另一个视角：`S3_PUBLIC_URL` 必须是客户端可达的 HTTPS 地址或同源路径。它与 `ML_BACKEND_STORAGE_HOST` 不能互相替代。
 
 详见 [容器网络与 loopback 限制](../troubleshooting/container-networking)。
@@ -57,18 +57,26 @@ Kubernetes 编排目前不是既定路线；如果 Compose 和服务池已无法
 - **目标机制品矩阵与引用计数权重缓存**：本机、已配对远端节点、离线打包与更新统一按目标机 `os`/`arch`/`device`/`python_version` 解析官方目录矩阵；`PluginArtifactCache` 跨兼容版本复用权重并在卸载时按引用计数安全清理，不误删仍在用文件。
 - **远端节点一次性配对与自动受限反向隧道**：无常驻 Runner 的远端主机经 `/api/v1/admin/remote-nodes/*` 一次性确认主机指纹并安装受限 Ed25519 公钥（`restrict,port-forwarding,permitlisten="127.0.0.1:*"`），私钥由 `YOAO_MASTER_KEY` 派生的 `node_ssh_key_wrap` 子密钥加密存储，日常部署、运维与隧道均自动复用（指纹漂移立即触发 `fingerprint_mismatch` 暂停操作，解除配对立即作废本地密钥、断开会话与授权并核验远端 `authorized_keys` 清理）。输入传输按实际运行位置自动选择：同机走本地路径；远端先从模型/容器进程探测预签名 URL，可达时直连 `direct_url` 且不建隧道；仅当直连失败且节点已配对时才自动打开随机临时端口（`0`）的受限反向隧道（单对象短时只读授权，不转发完整 API、对象存储、数据库或宿主目录），未配对的外部直连服务绝不被自动接管。
 
+### 个人桌面版拓扑（YOAO Personal：`apps/desktop` + `native/`）
+
+单机桌面形态以 `YOAO_EDITION=personal` + `YOAO_RUNTIME=desktop` 运行，零 Docker 依赖，由 Electron 壳层与 Rust 原生层共同编排（见 [ADR-0222](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0222-personal-runtime-dependencies.md)）：
+
+- **Rust 原生原语与监督器（`native/crates/{yoao-os,yoao-host,yoao-native-py}`）**：`yoao-os` 提供跨平台安全根打开、进程出生身份校验、macOS Seatbelt 与 Windows AppContainer 沙箱；`yoao-host` 托管统一回环网关、内嵌运行时启动与回滚、按需导出/金字塔 worker 生命周期与 Windows 温热 Job 池。
+- **自包含内嵌运行时**：macOS（`.dmg`）、Linux（AppImage）与 Windows（NSIS / 便携 ZIP）安装包随附构建校验过的 PostgreSQL 16、Valkey/Garnet、Python 运行环境、LGPL FFmpeg（macOS 使用 OpenH264 编码）与 libvips；同库保留受限后台登录角色边界，初始化时通过私有文件接口创建口令文件。
+- **Electron 桥接与受控资产直读**：`apps/desktop` 通过一次性本地会话交换（`POST /api/v1/auth/local-session/exchange`）与严格 `Origin`/`Host` 校验隔离浏览器访问；受控 `yoao-asset://` 协议按动态目录授权与单次许可提供本地原件直读（配本地 COOP/COEP 与 GPU 崩溃自动回退）；另支持 D4b 远端 GPU 节点配对、休眠恢复与退出运行任务提示。
+
 ### 受控训练计算节点（Training Executor）与在线学习协同
 
 模型训练是长耗时、高算力占用的批处理任务，与秒级响应的 ML 推理和普通 Celery 异步任务有本质区别：
 
-- **拉取式执行器与规范资源标识**：训练使用独立的 `training-executor` 监督器（支持 `infra/compose/docker-compose.training.yml` 容器与 `yoao-training-executor@.service.in` 宿主机服务），通过 `/api/v1/admin/training/nodes/provision` 统一分配规范资源 ID（`<node>/<GPU-UUID>`、`<node>/cpu-N`、`<node>/augmentation-preview/cpu-0`），绝不以易变的槽位序号替代物理卡。
-- **物理 GPU 独占锁与独立状态目录**：每个训练槽维护独立状态目录并利用 OS 文件锁（`flock`）保证物理 GPU 严格独占，每节点仅运行一个 CPU 预览进程，彻底杜绝多实验并发导致的 CUDA OOM。
+- **拉取式执行器与规范资源标识**：训练使用独立的 `training-executor` 监督器（`apps/training-executor` 与 `infra/systemd/yoao-training-executor@.service.in` 宿主机服务），通过 `/api/v1/admin/training/nodes/provision` 统一分配规范资源 ID（`<node>/<GPU-UUID>`、`<node>/cpu-N`、`<node>/augmentation-preview/cpu-0`），绝不以易变的槽位序号替代物理卡。
+- **物理 GPU 独占锁与独立状态目录**：每个训练槽维护独立状态目录并利用 OS 文件锁（`flock`）保证物理 GPU 严格独占，每节点仅运行一个 CPU 预览进程，彻底杜绝多实验并发导致的 CUDA OOM。单卡个人/同机场景另支持训练 GPU 交接与条件推理恢复，以及基于 CoW 与 GC 租约的同机只读冻结数据集复用。
 - **槽位受限凭据与 Worker 协同边界**：执行器令牌按节点、用途（`training`/`preview`）与物理设备槽位隔离签发（平台仅存校验摘要，租约签发密钥不下发），强制拦截跨槽领取与撤权令牌。同时，消费 `default`、`ml.cpu` 与 `export` 队列的 Celery Worker 需同步配置相同的训练功能开关与训练目录，驱动自动学习策略、超参搜索、逐样本评估与主动选样。
-- **存储拓扑与增量同步**：训练包与产物独立存储于 MinIO `training` 桶（不可变、不设置生命周期过期），双向可达时执行器使用短期预签名 URL（`direct_url`），直连不可达的已配对远端节点自动经随机临时端口的受限训练反向隧道按冻结清单增量同步并校验归属、摘要与加载成员。
+- **存储拓扑与增量同步**：训练包与产物独立存储于对象存储 `training` 桶（不可变、不设置生命周期过期），双向可达时执行器使用短期预签名 URL（`direct_url`），直连不可达的已配对远端节点自动经随机临时端口的受限训练反向隧道按冻结清单增量同步并校验归属、摘要与加载成员。
 
 ## 生产入口与端口
 
-需要在现有主机上保留开发环境并新增独立生产业务数据时，另有[局域网生产部署](/ops/deploy/lan-production)：`docker-compose.lan-prod.yml` 使用独立 Compose 项目，Caddy 在局域网 3030/8080 终结内部 HTTPS；PostgreSQL 实例、MinIO 实例和模型服务复用，新数据库、九个桶、Redis、Worker、Beat、DuckDB 和 CA 卷独立。下面的 8088 拓扑仍适用于整栈生产覆盖文件，两个入口不要叠加使用。
+需要在现有主机上保留开发环境并新增独立生产业务数据时，另有[局域网生产部署](/ops/deploy/lan-production)：`docker-compose.lan-prod.yml` 使用独立 Compose 项目 `yoao-production`，Caddy 在局域网 3030/8080 终结内部 HTTPS；PostgreSQL 实例、对象存储（RustFS/S3）实例和模型服务复用，新数据库、九个桶、Redis、Worker、Beat、DuckDB 和 CA 卷独立。下面的 8088 拓扑仍适用于整栈生产覆盖文件，两个入口不要叠加使用。
 
 <ExcalidrawDiagram
   src="/diagrams/shared/deployment/production-network-boundaries.svg"
@@ -83,12 +91,12 @@ Kubernetes 编排目前不是既定路线；如果 Compose 和服务池已无法
 | 外层反向代理               | HTTPS 443                                        | 唯一公网入口                                                                                |
 | web                        | `${PROXY_BIND_HOST:-127.0.0.1}:8088` → 容器 80   | 反代同机绑回环；异机只绑容器主机内网 IP                                                     |
 | API                        | `${PROXY_BIND_HOST:-127.0.0.1}:8080` → 容器 8000 | 仅回环 / 内网，不作为公网 SDK 入口                                                          |
-| PostgreSQL / Redis / MinIO | Compose 内网 5432 / 6379 / 9000                  | prod 叠加文件用 `!reset []` 移除宿主端口                                                    |
-| 可选 ML Backend            | 当前 profile 发布 8001–8005                      | 只允许 worker 所在可信网络访问；现有 ML 叠加文件不会自动绑定内网 IP，需防火墙或部署覆盖收紧 |
-| 可选 Training Executor     | 无暴露外部端口（拉取式客户端）                   | 仅出站访问 API 内部接口与 MinIO 预签名 URL；凭据文件通过 Docker secret 隔离                 |
+| PostgreSQL / Redis / RustFS | Compose 内网 5432 / 6379 / 9000                  | prod 叠加文件用 `!reset []` 移除宿主端口                                                    |
+| 可选 ML 推理插件           | 宿主机部署器 `18100–18120` 或外部直连端口        | 只允许 worker 所在可信网络访问；跨主机须配合 `YOAO_PLUGIN_TOKEN_FILE` 与 TLS / 防火墙收紧   |
+| 可选 Training Executor     | 无暴露外部端口（拉取式客户端）                   | 仅出站访问 API 内部接口与对象存储预签名 URL；凭据文件通过 `0600` 权限或 secret 隔离         |
 | 可选监控                   | 9090 / 3001 / 9093                               | 默认 profile 不启动；启动后只限内网 / VPN                                                   |
 
-客户端通过 `S3_PUBLIC_URL` 获取对象的预签名 URL，不意味着要把 MinIO 原生 9000 端口直接公开。可以使用受 TLS 保护的同源反代路径或独立对象存储域名。详细边界见 [端口暴露与网络安全](/ops/deploy/network-security)。
+客户端通过 `S3_PUBLIC_URL` 获取对象的预签名 URL，不意味着要把对象存储原生 9000 端口直接公开。可以使用受 TLS 保护的同源反代路径或独立对象存储域名。详细边界见 [端口暴露与网络安全](/ops/deploy/network-security)。
 
 ## 数据卷与持久化
 
@@ -101,11 +109,11 @@ Kubernetes 编排目前不是既定路线；如果 Compose 和服务池已无法
 - `pgdata` 是 PostgreSQL 业务真值，必须备份。数据库恢复要与 Alembic 版本和对象存储快照协调。
 - RustFS 的 `/data` 来源是 `${S3_DATA_DIR:-rustfsdata}`：默认为 `rustfsdata` 命名卷，也可设为宿主绝对路径的 bind mount（请勿直接挂载旧 MinIO 数据目录）。它包含原始媒体、派生媒体、导入导出、反馈附件与审计归档等多个 bucket。
 - Redis 当前**没有持久卷**。它不是业务系统真值，但丢失 broker、锁、限流和路由账本状态后，在途或排队作业不能假定自动恢复，应以 PostgreSQL 作业记录进行重试或对账。
-- `gsam2_*`、`sam3_*` 和 `yolo_checkpoints` 为模型权重 / 缓存卷，可重新下载但恢复时间较长。ONNXTools 与 RapidOCR 的模型是运维注入的只读目录，需保留下载源或单独备份。
+- 模型权重与插件包由 `PluginArtifactCache` 在宿主缓存/状态目录按引用计数统一管理，可重新下载但恢复时间较长；受限或离线权重需保留已核验下载源或离线归档。
 - 基础和生产 Compose 将 `${YOAO_DATA_DIR:-./data}/analytics` 绑定到容器的 `/var/lib/yoao/analytics`。LAN 使用 `duckdb` 命名卷。同步 Worker 写入 `analytics.duckdb`，API 只读。
 - `prometheus_data`、`grafana_data` 和 `alertmanager_data` 分别保留可观测历史、看板配置和告警运行状态。
 
-[宿主机卷配置](/ops/deploy/docker-compose#host-volumes)中的 `DATA_ROOT` 只重定向 PostgreSQL、MinIO、Prometheus 和 Grafana 的四个命名卷，分别对应 `infra/postgres/`、`infra/minio/`、`infra/prometheus/` 和 `infra/grafana/`。它不改变平台的 `YOAO_DATA_DIR`。密钥、队列、插件和训练状态的实际位置见[宿主机与 SSH 文件位置](/ops/deploy/ml-backend-maintenance#artifact-paths)。
+[宿主机卷配置](/ops/deploy/docker-compose#host-volumes)（`infra/compose/docker-compose.hostvols.yml`）中的 `DATA_ROOT` 只重定向 PostgreSQL、RustFS、Prometheus 和 Grafana 的四个命名卷，分别对应 `infra/postgres/`、`infra/rustfs/`、`infra/prometheus/` 和 `infra/grafana/`。它不改变平台的 `YOAO_DATA_DIR`。密钥、队列、插件和训练状态的实际位置见[宿主机与 SSH 文件位置](/ops/deploy/ml-backend-maintenance#artifact-paths)。
 
 ## 相关
 

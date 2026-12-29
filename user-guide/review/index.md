@@ -2,12 +2,12 @@
 audience: [reviewer]
 type: how-to
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-29
 ---
 
 # 审核流程
 
-> 适用角色：审核员（项目质检员）、项目管理员、超级管理员。
+> 适用角色：团队版审核员（项目质检员）、项目管理员、超级管理员。个人版（`YOAO_EDITION=personal`）不启用审核流程并隐藏 `/review` 与 `/projects/:id/review`。
 > **核心原则**：**禁止自审**——系统基于贡献者证据自动拦截提交者或任何参与编辑过该任务的人进行审核。
 
 ## 两个入口与认领锁定规则

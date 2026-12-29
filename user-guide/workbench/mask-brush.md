@@ -2,12 +2,12 @@
 audience: [annotator]
 type: how-to
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-29
 ---
 
 # Mask 像素编辑器
 
-图片项目默认开启原生 Raster Mask（保存逐像素 RLE；按项目关闭后仍可只读查看已有 Mask 并以 polygon 兼容提交）。手动编辑 Mask 不触发交互式 AI 推理。
+图片项目默认开启原生 Raster Mask（保存逐像素 RLE；按项目关闭后仍可只读查看已有 Mask 并以 polygon 兼容提交）。手动编辑 Mask 不触发交互式 AI 推理；图片进入 Mask 编辑态时会自动隐藏悬浮选中信息卡以减少画布遮挡。
 
 <DocsVideo
   src="/media/mask-brush/mask-draw.mp4"

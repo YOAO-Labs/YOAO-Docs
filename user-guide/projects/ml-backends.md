@@ -2,7 +2,7 @@
 audience: [project_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-29
 ---
 
 # 启用模型服务 {#启用-ml-后端}

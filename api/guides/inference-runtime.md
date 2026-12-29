@@ -2,7 +2,7 @@
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-17
+last_reviewed: 2026-12-29
 ---
 
 # Inference 私有运行配置
@@ -23,7 +23,7 @@ last_reviewed: 2026-12-17
 | 后端控制 | `INFERENCE_BACKEND_CONTROL_URL` / `_TOKEN(_FILE)` | `/v1/backends/control` |
 | GPU 权威 | `INFERENCE_GPU_URL` / `_TOKEN(_FILE)` | `/internal/inference/gpu/v1/*` |
 
-- **专用 PostgreSQL LOGIN**：先跑迁移、`pg-module-owners-grants.sql`、`pg-lan-production-grants.sql`，再按 `infra/docker/pg-inference-grants.sql` 各分节（`-v grant_<cap>=1` / `-v grant_owner=1`）为 18 个闭合 profile 授权（含 `setup`/`health_observation`/`execution`/`gpu_authority`/`gpu_collector` 等，拒绝超级权限、表/序列访问或合账号）。
+- **专用 PostgreSQL LOGIN**：先跑迁移、`pg-module-owners-grants.sql`、`pg-lan-production-grants.sql`，再按 `infra/docker/pg-inference-grants.sql` 各分节（`-v grant_<cap>=1` / `-v grant_owner=1`）为各闭合 profile 授权（含 `setup`/`health_observation`/`execution`/`gpu_authority`/`gpu_collector` 等，拒绝超级权限、表/序列访问或合账号）。
 
 ## 启动私有 HTTP Runtime {#inference-compose}
 
@@ -34,7 +34,7 @@ docker compose --project-directory . --env-file /path/to/inference.env \
 
 - **Secret 挂载**：在 owner env 中配置 26 个 `INFERENCE_RUNTIME_*_FILE`（17 个 DSN、7 个 bearer、1 个 GPU Redis 身份、1 个 Ed25519 私钥环，UID/GID `10008` 只读挂载）。`GET /health` 要求 7 项能力全部就绪；容器只读根文件系统、32 MiB `/tmp`、仅回环发布；`INFERENCE_MAX_CONCURRENCY` 默认 8（满载直拒）。CPU-only 新环境设 `GPU_ARBITER_MODE=off`、`GPU_ARBITER_ROLLOUT_ENABLED=false`、`GPU_ARBITER_RESOURCES_JSON={}`（仍须保留完整 DSN/Redis/签名配置）。
 - **开发接入**：复用已核验镜像叠 `infra/compose/docker-compose.inference-development.yml`（`--no-build`）；开发 Celery 叠 `infra/compose/docker-compose.inference-workers-development.yml`（按 `default`/`gpu`/`cpu`/`gpu-control` 各配私有目录与 token）。
-- 部署验证使用上面的 `--wait` 命令检查实际配置的服务就绪。要单独回归探测、健康观察和路由准入，在应用仓库根目录运行 `uv run --directory apps/inference --extra test --extra runtime pytest -q tests/test_probe.py tests/test_health.py tests/test_routing.py`。
+- 部署验证使用上面的 `--wait` 命令检查实际配置的服务就绪。要在应用仓库根目录回归探测、健康观察、路由与退役检查，运行 `uv run --project apps/inference --locked --extra runtime --extra test python -m pytest apps/inference/tests packages/python-sdk/tests/contracts/inference_contract`。
 
 ## 权限、事务、Workspace 探测与健康写回
 
@@ -44,10 +44,10 @@ docker compose --project-directory . --env-file /path/to/inference.env \
 
 Workspace 仅传 `registry_id`、`probe_subject`、timeout 与 `CapabilityLimits` 至 `INFERENCE_BACKEND_PROBE_URL`；Inference 请求 `/setup` 返回绑定后的 modalities（不泄露 URL/auth；owner 失败返 `503`，真实 backend setup 失败保持 `null` fail-open）。
 
-### 健康观察
+### 健康观察与环境同步退役
 
 - `/health` 与条件 `/setup` 在 Inference owner 内执行，密封证据回调用方 UOW 复核锁序（`registry → resource → promotion barrier → membership`）写回（慢观察不覆盖新结果）。同事务原生健康数据边界为 `yoao_inference_health_data_v1`（生产 LOGIN `yoao_inference_health_data_client`）。
-- 推理实例由插件安装流程创建。升级时从 `INFERENCE_REQUIRED_CAPABILITIES` 中移除 `registry_ingress`，并撤下该能力专用的地址、令牌和数据库连接配置。
+- 旧环境变量自动同步端点 `/v1/registry/{env-sync,env-sync-status}`（原 `INFERENCE_REGISTRY_INGRESS_URL`）已退役并返回 `404`；所有推理服务统一通过插件安装或 `POST /api/v1/admin/ml-integrations/connect` 接入。
 
 ## 持久路由执行权
 
