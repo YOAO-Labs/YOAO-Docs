@@ -3,7 +3,7 @@ title: yoao tui 终端运维台
 audience: [dev]
 type: reference
 status: beta
-last_reviewed: 2026-12-07
+last_reviewed: 2026-12-29
 ---
 
 # yoao tui 终端运维台
@@ -11,7 +11,7 @@ last_reviewed: 2026-12-07
 `yoao tui` 面向 SSH / 服务器终端，提供 Projects、Datasets、Jobs、Training、ML Backends、看板与绩效 7 个视图；写操作严格限定为**项目导出、Job 软取消、失败项重试与导出包下载**（其余高风险运维走 `yoao` CLI）。支持 Textual 8.x（包依赖锁定主版本上界）。
 
 ```bash
-python -m pip install --no-index --find-links /path/to/verified-wheelhouse 'yoao-sdk[tui]'
+python -m pip install 'yoao-sdk[tui]'   # 离线环境可改用 --no-index --find-links <wheelhouse>
 yoao tui
 ```
 

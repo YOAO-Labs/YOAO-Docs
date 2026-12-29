@@ -3,14 +3,14 @@ title: Python SDK 参考
 audience: [dev]
 type: reference
 status: beta
-last_reviewed: 2026-12-07
+last_reviewed: 2026-12-29
 ---
 
 # Python SDK 参考
 
 包名 `yoao-sdk`，导入名 `yoao`（同步 `Client`，底层 httpx + Pydantic v2）。本包用于调用平台公开 API，与插件作者套件 [Plugin-SDK](/plugins/sdk/) 分离（边界见[核心模块边界与按需部署](/dev/concepts/module-deployment#api-sdk-and-plugin-sdk)）。
 
-> **兼容范围**：仅保证 `Client`、公开资源命名空间与顶层导出的模型、异常及离线发现函数（`list_capabilities` / `describe_operation`）；内部传输层 `yoao._http` 不受兼容承诺。REST 覆盖全部 558 项公开接口（10 项执行器内部协议排除）。
+> **兼容范围**：仅保证 `Client`、公开资源命名空间与顶层导出的模型、异常及离线发现函数（`list_capabilities` / `describe_operation`）；内部传输层 `yoao._http` 不受兼容承诺。REST 清单当前已覆盖 **600** 项公开接口（**15** 项执行器内部训练协议排除，平台基线 `0.26.2`，实时状态以 `list_capabilities()` 为准）。
 
 ## Client 构造、版本与传输行为
 
@@ -31,7 +31,7 @@ with Client(base_url="http://localhost:8000", api_key="ak_...", timeout=30.0) as
 | 命名空间 | 核心方法 | 关键行为与约束 |
 | --- | --- | --- |
 | `projects` | `list`/`query`/`create`/`get`/`update`/`delete`/`stats`/`access`/`readiness` | `create` 的 `template_id` 与 `source_project_id` 互斥；改 `guide_assets` 须带 `guide_assets_revision`（只能删减/重排，409 重读，见[指南图片合同](/api/guides/projects#标注指引图片)）；`access()` 返回解析后的 `ProjectAccess` |
-| `datasets` | `list`/`create`/`get`/`update`/`delete`/`list_items`/`delete_item`/`list_projects`/`upload_files`/`upload_zip`/`link_project`/`preview_unlink`/`unlink_project`/`preview_lifecycle`/`set_lifecycle` | `list` 默认 `state="active"`；`upload_zip` ≤200MB/≤5000 文件；`update` 区分省略与显式 `None`；`set_lifecycle` 须带 `preview_lifecycle` 返回的 5 分钟 `impact_token` 与 `expected_revision`；`unlink_project` 重放须复用调用方 `idempotency_key` |
+| `datasets` | `list`/`create`/`get`/`update`/`delete`/`list_items`/`delete_item`/`list_projects`/`upload_files`/`upload_zip`/`get_backfill_media_status`/`link_project`/`preview_unlink`/`unlink_project`/`preview_lifecycle`/`set_lifecycle` | `list` 默认 `state="active"`；`upload_zip` ≤200MB/≤5000 文件；`update` 区分省略与显式 `None`；`get_backfill_media_status` 查询视频元数据回填持久化回执（`DatasetBackfillMediaStatusResult`）；`set_lifecycle` 须带 `preview_lifecycle` 返回的 5 分钟 `impact_token` 与 `expected_revision`；`unlink_project` 重放须复用调用方 `idempotency_key` |
 | `tasks` | `list`/`get`/`next`/`submit`/`skip`/`withdraw`/`reopen`/`accept_rejection`/`claim_review`/`approve_review`/`reject_review` | `list` 游标翻页时 `total=None`；`next()` 无可领任务返回 `None` |
 | `annotations` | `list`/`create`/`update`/`delete`/`bulk_update`/`import_file` | `bulk_update` 不支持修改 `geometry` |
 | `batches` | `list`/`get`/`create`/`update`/`delete`/`transition`/`reject`/`reset`/`distribute`/`bulk_activate\|approve\|reject\|reassign`/`export`/`download_voc` | 批量方法不拆包、不自动重试，保留 `succeeded/skipped/failed`；`bulk_reassign` 显式 `None` 清除分配 |
@@ -39,11 +39,12 @@ with Client(base_url="http://localhost:8000", api_key="ak_...", timeout=30.0) as
 | `predictions` | `import_file` | **`overwrite_existing` 默认 `False`**（比后端默认更保守，覆盖须显式传 `True`） |
 | `jobs` | `list`/`get`/`cancel`/`retry_failed`/`wait` | `cancel` 为协作式软取消；`wait(timeout=600, poll_interval=2, on_progress=...)` 终态失败/取消抛 `JobFailedError(.job)`，超时抛 `JobTimeoutError` |
 | `exports` | `create`/`wait`/`download`/`download_voc` | 视频 `scope` 与点云 `lidar` 须经 `ExportRequestBody` body 传递（禁入 query kwargs）；`download_voc` 为同步认证 POST 流式 ZIP，不可与异步 `create` 混用（见[范围导出与 VOC](./cookbook#_9-范围导出与同步-voc)） |
-| `ml_backends` / `ml_registry` / `service_pools` | 项目启用与健康；全局注册/卸载；服务池 CRUD、`drain/resume`、`preview/accept_capability_drift`、`topology`/`runtime_snapshot` | `MLBackend.id`（物理实例）与 `pool_id`（逻辑池）不可互换；`accept_capability_drift` 须显式传 `expected_fingerprint` |
+| `ml_backends` / `ml_registry` / `service_pools` | 项目启用与健康；全局 `inspect_connect`/`connect`/`disconnect`/`list`/`update`/`delete`/`check_health`/`unload`；服务池 CRUD、`drain/resume`、`preview/accept_capability_drift`、`topology`/`runtime_snapshot` | `MLBackend.id`（物理实例）与 `pool_id`（逻辑池）不可互换；旧手工 `ml_registry.create` 与 `project_ml.create_backend` 已移除，统一经 `connect` 或插件接入；`accept_capability_drift` 须显式传 `expected_fingerprint` |
 | `dashboard` / `api_keys` | `admin`/`reviewer`/`annotator`/`people`/`me_performance`；`list`/`create`/`update`/`patch`/`rotate`/`revoke` | `people` 对 `project_admin` 必传 `project`；`ApiKeyCreated.plaintext` 一次性返回；`patch(expires_in_days=None)` 清有效期，`update(expires_in_days=None)` 保持不改 |
 | `data_manager` / `task_views` | `schema`/`summary`/`matches`/`query_objects`/`query_tracks`/`assignment_preview\|apply`/`export_tasks`；视图 CRUD/`query`/`query_view` | 详见[Data Explorer 与保存视图](./data-explorer) |
 | `notifications` / `feedbacks` / `pipelines` | 通知与偏好；反馈线程/回复/补丁/软删；编排 CRUD/`apply`/`preannotate` | 详见[通知、反馈与预标注](./workflows#阅读完整反馈线程并明确处理) · [编排与预标注](./workflows#保存编排与复制到目标项目) |
-| 其余业务与运维命名空间 | `files`/`scenes`、`videos`/`task_videos`/`video_tracker`/`video_review`/`project_templates`/`storage`、`comments`/`annotation_history`/`bug_reports`/`mask_formats`/`mask_qc`/`point_cloud_quality`、`task_context`/`image_pyramids`/`cross_frame_jobs`/`task_locks`/`point_cloud`/`scene_tracks`/`annotation_operations`、`auth`/`account`/`avatars`/`users`/`groups`/`invitations`/`health`/`ml_capabilities`/`system_settings`/`audit_logs`/`storage_connections`/`admin_operations`/`ml_diagnostics`/`project_ml`、`project_performance`/`search`/`guide_assets`/`failed_predictions`、`streams` | 分别详见对应分域指南 |
+| `plugins` / `trainer_plugins` | 推理安装（`register_direct`/`probe`/`activate`/`disable`/`set_desired_state`/`quiesce`/`retire`/`cancel_prepared`/`publish_icon`/资产审批）；训练器（`list`/`get`/`list_trials`/`start_trial`/`get_trial`/`cancel_trial`/`retry_trial`/`enable`/`disable`/`retire`） | 训练器已移除手工 `register`/`qualify`，改由执行器试训（`TrainerTrialJob`）自动核验；`publish_icon` 清洗并发布受管插件图标 |
+| 其余业务与运维命名空间 | `files`/`scenes`、`videos`/`task_videos`/`video_tracker`/`video_review`/`project_templates`/`storage`、`comments`/`annotation_history`/`bug_reports`/`mask_formats`/`mask_qc`/`point_cloud_quality`、`task_context`/`image_pyramids`/`cross_frame_jobs`/`task_locks`/`point_cloud`/`scene_tracks`/`annotation_operations`、`auth`/`account`/`avatars`/`users`/`groups`/`invitations`/`health`/`ml_capabilities`/`system_settings`/`audit_logs`/`storage_connections`/`admin_operations`/`ml_diagnostics`（含 `inference_readiness`/`reset_gpu_arbiter_ledger`，已移除 `runtime_hints`）/`project_ml`、`project_performance`/`search`/`guide_assets`/`failed_predictions`、`streams` | 分别详见对应分域指南 |
 
 > **现有列表扩展筛选**：`projects.list`（`type_key`/`data_type`/`member_id`/`project_role`/`created_from`/`created_to`）、`datasets.list`（`has_scenes`）、`tasks.list`（`assignee_id`/`batch_id`/`unbatched`/`reject_reason_type`/`class_name`）、`annotations.list`（`video_segment_id`）、`jobs.list`（`search`）、`feedbacks.list`（`root_only`/`include_counts`，未传 `include_counts=True` 时 `total`/`status_counts` 为 `None` 而非 `0`）。
 

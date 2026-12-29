@@ -2,7 +2,7 @@
 audience: [dev, ops]
 type: reference
 status: stable
-last_reviewed: 2026-12-24
+last_reviewed: 2026-12-29
 ---
 
 # ML Backend
@@ -15,31 +15,33 @@ last_reviewed: 2026-12-24
 GET /api/v1/admin/ml-integrations/all · POST /admin/ml-integrations/probe
 POST /api/v1/admin/ml-integrations/connect/inspect · POST .../connect
 POST /api/v1/admin/ml-integrations/registry/:registry_id/disconnect
-POST/PUT/DELETE /api/v1/admin/ml-integrations/registry[/:registry_id] · POST .../health
-POST/GET /api/v1/admin/ml-integrations/plugins/installations[/:id]
+PUT/DELETE /api/v1/admin/ml-integrations/registry/:registry_id · POST .../health · POST .../unload
+POST/GET /api/v1/admin/ml-integrations/plugins/installations[/:id] · POST .../plugins/direct
 PUT .../plugins/installations/:id/credentials · PUT .../plugins/installations/:id/scheduling
-POST .../plugins/installations/:id/{activate,disable,quiesce,retire,cancel-prepared,remove}
+POST .../plugins/installations/:id/{probe,activate,disable,desired-state,quiesce,retire,cancel-prepared,remove}
 GET .../plugins/remove-jobs[/:job_id] · POST .../plugins/remove-jobs/:job_id/recheck
 GET/PUT .../plugins/installations/:id/assets
-GET /api/v1/plugins/{catalog,catalog-status,custom-catalog,instances,manageable-projects}
-POST /api/v1/plugins/{catalog/sync,inspect-url}
+GET /api/v1/plugins/{catalog,catalog-status,custom-catalog,instances,manageable-projects} · GET /api/v1/plugins/icons/:sha256.:ext
+POST /api/v1/plugins/{catalog/sync,inspect-url} · POST /api/v1/admin/plugins/{icons,custom-catalog} · DELETE /api/v1/admin/plugins/custom-catalog/:catalog_id
 POST /api/v1/plugins/instances/:extension_point/:instance_id/start
-GET /api/v1/admin/plugin-deployments/status · POST .../resolve-image · POST .../resolve-target · POST .../nodes/:deployment/{check,onboard}
+GET /api/v1/admin/plugin-deployments/status · POST .../resolve-image · POST .../resolve-target · POST .../inspect-source · POST .../nodes/:deployment/{check,onboard}
 GET /api/v1/admin/plugin-deployments/nodes · POST .../nodes/pair · POST .../nodes/:node_id/revoke
+GET /api/v1/admin/plugin-deployments/installations/:installation_id/legacy-takeover-preflight · POST .../legacy-host-reboot-takeover
 POST /api/v1/admin/remote-nodes/fingerprint · GET /api/v1/admin/remote-nodes[/:node_id]
 POST /api/v1/admin/remote-nodes/pair · POST /api/v1/admin/remote-nodes/:node_id/{confirm-pair,re-pair,unpair,mark-cleaned} · GET .../:node_id/cleanup-command
-GET/POST /api/v1/admin/plugin-deployments/jobs · GET/DELETE .../jobs/:job_id · POST .../jobs/{prune,:job_id/acknowledge}
+GET/POST /api/v1/admin/plugin-deployments/jobs · GET/DELETE .../jobs/:job_id · POST .../jobs/{prune,:job_id/acknowledge,:job_id/enable-projects}
 POST /api/v1/admin/plugin-deployments/runners/{heartbeat,claim,jobs/:job_id/progress,channel-state,paired-node-credentials,paired-node-fingerprint-mismatch}
-GET /api/v1/admin/inference-data-channels[/:registry_id] · POST .../inference-data-channels/:registry_id/probe
+GET /api/v1/admin/inference-data-channels[/:registry_id] · POST .../inference-data-channels/:registry_id/{probe,batch-route,batch-grant} · GET .../inputs/:grant_token
 GET /api/v1/admin/training/nodes/:node_id/data-channel
 POST /api/v1/admin/plugin-bundles/manual-plan · POST /api/v1/admin/plugin-bundles/exports
 GET/DELETE /api/v1/admin/plugin-bundles/exports/:export_id · POST .../cancel · GET .../download
-GET /api/v1/admin/plugin-deployments/updates/status · POST .../updates/check
-PUT /api/v1/admin/plugin-deployments/updates/:installation_id/policy · POST .../:installation_id/apply
+GET /api/v1/admin/plugin-deployments/updates/status · POST .../updates/{check,scheduled}
+GET /api/v1/admin/plugin-deployments/updates/:installation_id/bindings · PUT .../:installation_id/policy · POST .../:installation_id/apply
 ```
 
-- **地址直连、原地更新凭据与安全档位（`default` / `strict`）**：所有推理服务统一走单一 `direct_plugin` 接入路径。`POST /connect/inspect` 与 `POST /connect` 支持仅填 `IP:端口` 自动探测 `/health` 与 `/setup` 能力，按结构化认证结果按需携带服务 Bearer 令牌完成登记与项目服务池绑定（已登记未绑定支持中断续办与部分项目启用失败后的局部重试，试跑直达 `/projects/:id/preannotate`）；插件自身返回 `401/403` 时返回可识别的服务认证错误并**保留平台登录会话**、不降级为匿名调用。外部直连实例（`execution_mode=direct`）支持经 `PUT /api/v1/admin/ml-integrations/plugins/installations/:id/credentials` 原地更新访问令牌（提交前实时探活校验，探测失败返回 `422` 且不覆盖已保存凭据，`strict` 档位禁止清空凭据）。`POST /registry/:id/disconnect` 或统一异步移除接口解除平台连接且不停止外部进程。默认安全档位 `PLUGIN_SECURITY_PROFILE=default` 放行回环与 RFC1918 私网并支持可选 Bearer 令牌，硬阻断公网明文 HTTP、元数据、链路本地与重定向；设为 `PLUGIN_SECURITY_PROFILE=strict` 时要求内网目标命中 `TRUSTED_INTERNAL_NETWORKS` 且强制携带 Bearer 令牌。预检与实际请求均校验解析结果并固定连接目标，阻断危险 IPv6 映射与重定向绕过。
-- **部署任务**：超级管理员用 `GET /api/v1/admin/plugin-deployments/jobs` 查询全部保留记录。可按 `deployment`、`status`、`requires_inspection`、`catalog_id` 筛选。`limit` 范围为 1 到 200，默认 50。下一页传 `cursor=上页的 next_cursor`，筛选变化时清空游标。首页默认返回匹配总数，后续页可传 `include_total=true`。`/status` 的进行中数量覆盖全局，附带的近期任务不能代替全量列表。
+- **地址直连、原地更新凭据与安全档位（`default` / `strict`）**：所有推理服务统一走单一 `direct_plugin` 接入路径（旧手工 `POST /admin/ml-integrations/registry` 与 `POST /projects/:id/ml-backends` 已移除）。`POST /connect/inspect` 与 `POST /connect` 支持仅填 `IP:端口` 自动探测 `/health` 与 `/setup` 能力，按结构化认证结果按需携带服务 Bearer 令牌完成登记与项目服务池绑定（已登记未绑定支持中断续办与部分项目启用失败后的局部重试，试跑直达 `/projects/:id/preannotate`）；插件自身返回 `401/403` 时返回可识别的服务认证错误并**保留平台登录会话**、不降级为匿名调用。外部直连实例（`execution_mode=direct`）支持经 `PUT /api/v1/admin/ml-integrations/plugins/installations/:id/credentials` 原地更新访问令牌（提交前实时探活校验，探测失败返回 `422` 且不覆盖已保存凭据，`strict` 档位禁止清空凭据）。`POST /registry/:id/disconnect` 或统一异步移除接口解除平台连接且不停止外部进程。默认安全档位 `PLUGIN_SECURITY_PROFILE=default` 放行回环与 RFC1918 私网并支持可选 Bearer 令牌，硬阻断公网明文 HTTP、元数据、链路本地与重定向；设为 `PLUGIN_SECURITY_PROFILE=strict` 时要求内网目标命中 `TRUSTED_INTERNAL_NETWORKS` 且强制携带 Bearer 令牌。预检与实际请求均校验解析结果并固定连接目标，阻断危险 IPv6 映射与重定向绕过。
+- **部署任务与项目启用**：超级管理员用 `GET /api/v1/admin/plugin-deployments/jobs` 查询全部保留记录（可按 `deployment`、`status`、`requires_inspection`、`catalog_id` 筛选；`limit` 1–200 默认 50，纯游标分页；`/status` 附带的近期任务不能代替全量列表）。`GET /api/v1/admin/plugin-deployments/jobs/:job_id` 亦允许 `project_admin` 查看**本人发起**的 `start_inference_container` 脱敏进度（其他任务返 `403`）。部署任务成功后，管理员可调 `POST /api/v1/admin/plugin-deployments/jobs/:job_id/enable-projects` 严格为该作业冻结的 `target_project_ids` 启用已安装服务（作业未成功返 `409`）。
+- **期望运行态、遗留宿主机重启接管与自定义目录**：超级管理员可通过 `POST /api/v1/admin/ml-integrations/plugins/installations/:id/desired-state`（带 `expected_revision` 及可选 `expected_intent_revision`）更新受管实例的期望运行态（`running`/`stopped`）；对于缺少 `host_boot_id` 的历史离线 GPU 容器实例，可先调 `GET /api/v1/admin/plugin-deployments/installations/:id/legacy-takeover-preflight` 预检，再在开启接管开关时由超管经 `POST .../legacy-host-reboot-takeover` 发起一次性受审计接管。共享第三方插件目录与图标清洗由 `POST /api/v1/admin/plugins/custom-catalog`、`DELETE .../custom-catalog/:catalog_id` 与 `POST /api/v1/admin/plugins/icons` 管理。
 - **手动配对恢复**：`GET /api/v1/admin/remote-nodes/:node_id` 仅在 `pending_pair` 状态返回原 `pairing_command`。恢复命令不会换钥，仍须调用 `confirm-pair` 验证。
 - **自动目标解析与单次确认异步移除**：`POST /api/v1/admin/plugin-deployments/resolve-target` 根据在线部署节点返回 `single_target_auto`、`selected_deployment` 与避开已占用端口的 `suggested_host_port`（单节点在线时自动选中，多节点时要求选择）。`POST /api/v1/admin/ml-integrations/plugins/installations/:id/remove` 返回 `202` 启动异步移除作业（受管 `container`/`uv_venv` 为 `removal_kind="uninstall"`，外部直连为 `removal_kind="disconnect"`）：立即停止新请求派发，重复提交幂等复用活动作业（`deduplicated: true`），外部直连不断开宿主进程；可通过 `GET /api/v1/admin/ml-integrations/plugins/remove-jobs[/:job_id]` 查询 `queued | draining | removing | succeeded | failed | uncertain` 状态，若超时或清理结果待确认（`uncertain`），通过 `POST .../remove-jobs/:job_id/recheck` 复核并推进清理。
 - **可管理兼容项目列表**：`GET /api/v1/plugins/manageable-projects`（`super_admin` 与 `project_admin` 可调用，可选 `registry_id` / `pool_id` / `plugin_id`）返回 `{ edition: "team" | "personal", items: [...] }`，包含各可管理项目的数据模态兼容性（`compatible` / `incompatible_reason`）、`already_enabled` 与 `explicitly_disabled` 状态，供连接或安装后勾选启用项目。

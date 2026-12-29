@@ -2,7 +2,7 @@
 audience: [dev, super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-29
 ---
 
 # 系统设置
@@ -16,6 +16,7 @@ last_reviewed: 2026-12-22
 | `POST /api/v1/settings/system/reset` | 原子删除指定 `keys` 覆盖恢复部署默认并写审计 |
 | `POST /api/v1/settings/system/test-smtp` | 用已保存配置向当前管理员发真实测试邮件（限 3 次/分） |
 | `GET /api/v1/settings/plugins` | 读取 `version` 与插件运行就绪态（`plugin_security_profile`、`trusted_internal_networks`、训练与通知轮询配置；不再提供插件出网白名单写端点） |
+| `GET/PATCH /api/v1/admin/notification-channels[/{id}]` · `POST .../{probe,enable,disable}` | 管理内置组织与个人通知渠道（已移除动态注册与退役接口；`enable` 要求已保存并校验组织应用凭据，否则返 `422`）；普通用户经 `/api/v1/notification-channels` 读写本人渠道绑定与地址校验 |
 
 ## 字段语义与并发控制
 
