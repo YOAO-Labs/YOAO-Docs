@@ -130,18 +130,6 @@ last_reviewed: 2026-12-29
 | `S3_DATA_DIR` | `/mnt/fast-disk/yoao/rustfs` | 留空时继续使用 Docker 托管的 rustfsdata 命名卷（请勿直接挂载旧 MinIO 数据目录）。 |
 | `ML_BACKEND_STORAGE_HOST` | `172.17.0.1:9000` | ML backend 在 docker compose 网内、平台 api 在 host 进程时, SAM 容器无法 hit host 的 localhost:9000; 设为 docker bridge 网关地址即可。 Linux: 172.17.0.1:9000; macOS/Win Docker Desktop: host.docker.internal:9000; 生产 (api/sam/minio 同 K8s 网) 留空。 |
 
-## Optional startup observation URL and registration hint; empty avoids implicit registration.
-
-| 变量 | 默认值 | 说明 |
-|---|---|---|
-| `ML_BACKEND_DEFAULT_URL` | `—` | — |
-
-## 模型市场「容器直连观测」面板要观测的后端容器 URL 列表 (逗号分隔 / JSON list)。
-
-| 变量 | 默认值 | 说明 |
-|---|---|---|
-| `ML_BACKEND_OBSERVE_URLS` | `—` | 与项目注册解耦: 没有任何项目注册 backend 时, 运维也能在模型市场直连这些容器看 健康度 / 变体目录 / 试启动。留空则回退到 ML_BACKEND_DEFAULT_URL (若其非空)。 例: ML_BACKEND_OBSERVE_URLS=http://172.17.0.1:8001,http://172.17.0.1:8002,http://172.17.0.1:8003 (8001=grounded-sam2, 8002=sam3, 8003=yolo) |
-
 ## 性能监控的宿主机归属。键是后端注册 UUID（也可以是同一端点的绑定 UUID），值是部署内唯一的节点 ID。
 
 | 变量 | 默认值 | 说明 |
@@ -707,10 +695,6 @@ last_reviewed: 2026-12-29
 | `INFERENCE_HEALTH_OBSERVATION_TOKEN` | `—` | — |
 | `INFERENCE_HEALTH_OBSERVATION_TOKEN_FILE` | `—` | — |
 | `INFERENCE_HEALTH_OBSERVATION_TIMEOUT_SECONDS` | `90` | — |
-| `INFERENCE_REGISTRY_INGRESS_URL` | `—` | — |
-| `INFERENCE_REGISTRY_INGRESS_TOKEN` | `—` | — |
-| `INFERENCE_REGISTRY_INGRESS_TOKEN_FILE` | `—` | — |
-| `INFERENCE_REGISTRY_INGRESS_TIMEOUT_SECONDS` | `90` | — |
 | `INFERENCE_ROUTING_URL` | `—` | — |
 | `INFERENCE_ROUTING_TOKEN` | `—` | — |
 | `INFERENCE_ROUTING_TOKEN_FILE` | `—` | — |
@@ -732,7 +716,7 @@ last_reviewed: 2026-12-29
 | `INFERENCE_HOST` | `127.0.0.1` | Select a nonempty direct value OR its _FILE. Never pass these DSNs to API/Celery. |
 | `INFERENCE_PORT` | `8768` | — |
 | `INFERENCE_MAX_CONCURRENCY` | `8` | — |
-| `INFERENCE_REQUIRED_CAPABILITIES` | `pipelines,backend_probe,health_observation,registry_ingress,routing,execution,backend_control,gpu` | — |
+| `INFERENCE_REQUIRED_CAPABILITIES` | `pipelines,backend_probe,health_observation,routing,execution,backend_control,gpu` | — |
 | `INFERENCE_ROUTING_HEALTH_MAX_AGE_SECONDS` | `90` | — |
 | `INFERENCE_ROUTING_LEASE_TTL_SECONDS` | `120` | — |
 | `INFERENCE_CONTROL_TOKEN` | `—` | — |
@@ -747,8 +731,6 @@ last_reviewed: 2026-12-29
 | `INFERENCE_HEALTH_OBSERVATION_DATABASE_URL_FILE` | `—` | — |
 | `INFERENCE_HEALTH_DATA_DATABASE_URL` | `—` | — |
 | `INFERENCE_HEALTH_DATA_DATABASE_URL_FILE` | `—` | — |
-| `INFERENCE_REGISTRY_INGRESS_DATABASE_URL` | `—` | — |
-| `INFERENCE_REGISTRY_INGRESS_DATABASE_URL_FILE` | `—` | — |
 | `INFERENCE_ROUTING_DATABASE_URL` | `—` | — |
 | `INFERENCE_ROUTING_DATABASE_URL_FILE` | `—` | — |
 | `INFERENCE_GPU_DATABASE_URL` | `—` | — |
@@ -787,8 +769,6 @@ last_reviewed: 2026-12-29
 | `INFERENCE_RUNTIME_HEALTH_OBSERVATION_DATABASE_URL_FILE` | `—` | — |
 | `INFERENCE_RUNTIME_HEALTH_OBSERVATION_TOKEN_FILE` | `—` | — |
 | `INFERENCE_RUNTIME_HEALTH_DATA_DATABASE_URL_FILE` | `—` | — |
-| `INFERENCE_RUNTIME_REGISTRY_INGRESS_DATABASE_URL_FILE` | `—` | — |
-| `INFERENCE_RUNTIME_REGISTRY_INGRESS_TOKEN_FILE` | `—` | — |
 | `INFERENCE_RUNTIME_ROUTING_DATABASE_URL_FILE` | `—` | — |
 | `INFERENCE_RUNTIME_ROUTING_TOKEN_FILE` | `—` | — |
 | `INFERENCE_RUNTIME_MODEL_EXECUTION_TOKEN_FILE` | `—` | — |

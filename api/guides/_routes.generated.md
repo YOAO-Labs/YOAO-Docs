@@ -71,10 +71,8 @@
 | POST | `/connect/inspect` |
 | POST | `/connect` |
 | POST | `/registry/{registry_id}/disconnect` |
-| GET | `/runtime-hints` |
 | GET | `/all` |
 | GET | `/gpu-resources` |
-| POST | `/registry` |
 | PUT | `/registry/{registry_id}` |
 | DELETE | `/registry/{registry_id}` |
 | POST | `/registry/{registry_id}/health` |
@@ -680,7 +678,6 @@
 
 | Method | Path |
 |---|---|
-| POST | `/` |
 | GET | `/` |
 | GET | `/available` |
 | PUT | `/{backend_id}/enablement` |
@@ -1440,4 +1437,4 @@
 
 ---
 
-_共 120 模块 / 883 路由_
+_共 120 模块 / 880 路由_
