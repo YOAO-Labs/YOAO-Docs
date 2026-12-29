@@ -25,9 +25,10 @@ GET /api/v1/plugins/{catalog,catalog-status,custom-catalog,instances,manageable-
 POST /api/v1/plugins/{catalog/sync,inspect-url}
 POST /api/v1/plugins/instances/:extension_point/:instance_id/start
 GET /api/v1/admin/plugin-deployments/status · POST .../resolve-image · POST .../resolve-target · POST .../nodes/:deployment/{check,onboard}
+GET /api/v1/admin/plugin-deployments/nodes · POST .../nodes/pair · POST .../nodes/:node_id/revoke
 POST /api/v1/admin/remote-nodes/fingerprint · GET /api/v1/admin/remote-nodes[/:node_id]
 POST /api/v1/admin/remote-nodes/pair · POST /api/v1/admin/remote-nodes/:node_id/{confirm-pair,re-pair,unpair,mark-cleaned} · GET .../:node_id/cleanup-command
-POST/GET/DELETE /api/v1/admin/plugin-deployments/jobs[/:job_id] · POST .../jobs/{prune,:job_id/acknowledge}
+GET/POST /api/v1/admin/plugin-deployments/jobs · GET/DELETE .../jobs/:job_id · POST .../jobs/{prune,:job_id/acknowledge}
 POST /api/v1/admin/plugin-deployments/runners/{heartbeat,claim,jobs/:job_id/progress,channel-state,paired-node-credentials,paired-node-fingerprint-mismatch}
 GET /api/v1/admin/inference-data-channels[/:registry_id] · POST .../inference-data-channels/:registry_id/probe
 GET /api/v1/admin/training/nodes/:node_id/data-channel
@@ -38,6 +39,8 @@ PUT /api/v1/admin/plugin-deployments/updates/:installation_id/policy · POST ...
 ```
 
 - **地址直连、原地更新凭据与安全档位（`default` / `strict`）**：所有推理服务统一走单一 `direct_plugin` 接入路径。`POST /connect/inspect` 与 `POST /connect` 支持仅填 `IP:端口` 自动探测 `/health` 与 `/setup` 能力，按结构化认证结果按需携带服务 Bearer 令牌完成登记与项目服务池绑定（已登记未绑定支持中断续办与部分项目启用失败后的局部重试，试跑直达 `/projects/:id/preannotate`）；插件自身返回 `401/403` 时返回可识别的服务认证错误并**保留平台登录会话**、不降级为匿名调用。外部直连实例（`execution_mode=direct`）支持经 `PUT /api/v1/admin/ml-integrations/plugins/installations/:id/credentials` 原地更新访问令牌（提交前实时探活校验，探测失败返回 `422` 且不覆盖已保存凭据，`strict` 档位禁止清空凭据）。`POST /registry/:id/disconnect` 或统一异步移除接口解除平台连接且不停止外部进程。默认安全档位 `PLUGIN_SECURITY_PROFILE=default` 放行回环与 RFC1918 私网并支持可选 Bearer 令牌，硬阻断公网明文 HTTP、元数据、链路本地与重定向；设为 `PLUGIN_SECURITY_PROFILE=strict` 时要求内网目标命中 `TRUSTED_INTERNAL_NETWORKS` 且强制携带 Bearer 令牌。预检与实际请求均校验解析结果并固定连接目标，阻断危险 IPv6 映射与重定向绕过。
+- **部署任务**：超级管理员用 `GET /api/v1/admin/plugin-deployments/jobs` 查询全部保留记录。可按 `deployment`、`status`、`requires_inspection`、`catalog_id` 筛选。`limit` 范围为 1 到 200，默认 50。下一页传 `cursor=上页的 next_cursor`，筛选变化时清空游标。首页默认返回匹配总数，后续页可传 `include_total=true`。`/status` 的进行中数量覆盖全局，附带的近期任务不能代替全量列表。
+- **手动配对恢复**：`GET /api/v1/admin/remote-nodes/:node_id` 仅在 `pending_pair` 状态返回原 `pairing_command`。恢复命令不会换钥，仍须调用 `confirm-pair` 验证。
 - **自动目标解析与单次确认异步移除**：`POST /api/v1/admin/plugin-deployments/resolve-target` 根据在线部署节点返回 `single_target_auto`、`selected_deployment` 与避开已占用端口的 `suggested_host_port`（单节点在线时自动选中，多节点时要求选择）。`POST /api/v1/admin/ml-integrations/plugins/installations/:id/remove` 返回 `202` 启动异步移除作业（受管 `container`/`uv_venv` 为 `removal_kind="uninstall"`，外部直连为 `removal_kind="disconnect"`）：立即停止新请求派发，重复提交幂等复用活动作业（`deduplicated: true`），外部直连不断开宿主进程；可通过 `GET /api/v1/admin/ml-integrations/plugins/remove-jobs[/:job_id]` 查询 `queued | draining | removing | succeeded | failed | uncertain` 状态，若超时或清理结果待确认（`uncertain`），通过 `POST .../remove-jobs/:job_id/recheck` 复核并推进清理。
 - **可管理兼容项目列表**：`GET /api/v1/plugins/manageable-projects`（`super_admin` 与 `project_admin` 可调用，可选 `registry_id` / `pool_id` / `plugin_id`）返回 `{ edition: "team" | "personal", items: [...] }`，包含各可管理项目的数据模态兼容性（`compatible` / `incompatible_reason`）、`already_enabled` 与 `explicitly_disabled` 状态，供连接或安装后勾选启用项目。
 - **注册约束**：`gpu_resource_id` 与 `vram_budget_mb` 成对填写或同为 `null`；URL 在未退役实例内全局唯一（已退役插件记录不占唯一约束），`/probe` 拒内嵌凭据/query/fragment/控制字符。认证方式统一为 `auth_method`（`none` / `token`）+ `auth_token`；暂停/停用态下可通过 `PUT /installations/:id/scheduling` 调整调度配额配置。

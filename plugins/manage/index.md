@@ -24,7 +24,7 @@ YOAO 对所有扩展点强制执行「发现不等于资格」：管理员显式
 | 角色 | 允许操作 | 关键接口 |
 | --- | --- | --- |
 | 所有登录角色 | 浏览官方与已导入自定义目录、打开右侧两标签抽屉（「概览」/「配置」）阅读双语 `README` / `INSTALL`、启用个人声明式主题、在「我的接收与订阅」绑定与验证内置通知渠道 | `GET /api/v1/plugins/catalog`、`GET /api/v1/plugins/catalog-status`、`POST /api/v1/plugins/inspect-url` |
-| `project_admin` | 查看脱敏的「已部署实例」视图、查询本人可管理的兼容项目以启用已就绪推理服务，并启动超级管理员已部署且核验通过的插件实例（无停用、移除或安全配置权） | `GET /api/v1/plugins/instances`、`GET /api/v1/plugins/manageable-projects`、`POST /api/v1/plugins/instances/{extension_point}/{instance_id}/start` |
+| `project_admin` | 查看脱敏的「已部署实例」视图、查询本人可管理的兼容项目以启用已就绪推理服务，并启动超级管理员已部署且核验通过的插件实例。推理容器需有当前模型资产清单的审批记录和可用的部署器。仅能查看本人发起的容器启动进度，不能停用、移除实例或修改安全配置。 | `GET /api/v1/plugins/instances`、`GET /api/v1/plugins/manageable-projects`、`POST /api/v1/plugins/instances/{extension_point}/{instance_id}/start` |
 | `super_admin` | 远端同步官方目录（默认 `YOAO-Labs/YOAO-Plugins`）、维护平台持久化自定义目录、插件与内置通知渠道治理、单步连接与原地更新直连凭据、受控宿主机部署与单次确认异步移除 | `POST /api/v1/plugins/catalog/sync`、`/api/v1/plugins/custom-catalog`、`/api/v1/admin/plugin-deployments/*`、`POST /api/v1/admin/ml-integrations/plugins/installations/{id}/remove`、`GET /api/v1/settings/plugins` |
 
 - **右侧两标签详情抽屉与精简目录头部**：点击任意插件卡片在当前目录打开右侧抽屉，仅保留「概览」（`pTab=overview`）与「配置」（`pTab=configure`，历史 `pTab=setup` / `readme` / `subscribe` 链接自动归一）两个标签；抽屉顶部突出下一步主操作，技术摘要、修订与文件清单默认折叠，按 `Escape` 关闭并恢复触发卡片焦点。目录头部已移除角色徽章与门禁计数干扰，保留搜索、分类筛选、深链与来源项目返回导航（`project_id` / `return_to`）。
@@ -50,6 +50,14 @@ YOAO 对所有扩展点强制执行「发现不等于资格」：管理员显式
 - **管理权限区分**：用户自行启动的直连实例仅支持试跑、查看版本与解除连接，不读宿主日志、不停止外部进程、不代为升级，也不会被自动接管为 SSH 托管；平台本机或在已配对远端节点安装的受管实例在核对安装身份后支持日志查看、重启、权重准备、更新、回滚与卸载（远端主机经 `/api/v1/admin/remote-nodes/*` 配对一次即可复用节点专属受限 Ed25519 密钥，无需在日常操作中反复输入 SSH 密码或私钥；主机指纹漂移立即熔断，解除配对立即失效）。
 
 ## 受控宿主机与多节点插件部署器
+
+超级管理员从「插件市场 → 部署器」管理执行安装或构建的主机。只有需要在其他机器上通过 SSH 执行操作时，才需另到「远端节点」核对目标机指纹。SSH 配对成功不代表执行部署的主机已经在线。
+
+1. 在「部署器」配对新主机，按页面说明在该主机安装凭据并启动 Runner。复制并妥善保存一次性凭据，关闭后不能再次查看。
+2. 等待新心跳，核对主机名与可用能力。重名时先查看已有主机。仅在需要替换凭据时轮换，旧凭据会立即失效。
+3. 返回原配置。浏览器保留原标签页，桌面版使用管理页的返回按钮。只有一个合格目标时自动选中。原目标失效后，请恢复连接或另选主机。
+
+「部署任务」按节点、插件和状态筛选全部记录。插件详情列出最近 3 条相关任务。清理仅删除当前页选中的已结束记录，不会停止服务。待核查任务请根据提示检查主机或进入相应实例处理。
 
 插件市场不要求填写平台密钥。API 不挂载 Docker Socket，普通 Worker 不能领取部署任务。要在插件市场执行推理、训练器或第三方格式适配器隔离的本机/远程安装、离线包导出与更新回滚，须运行非 root 独立执行器 `scripts/ops/plugin-deployer-runner.py`（初始化器 `scripts/ops/yoao_host.py` 与 `infra/compose/docker-compose.plugin-deployer.yml` 统一完成配置）：
 
