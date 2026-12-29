@@ -15,7 +15,7 @@ last_reviewed: 2026-12-24
 
 ## 包信息与可选依赖（extras）
 
-- **包名**：`yoao-plugin-sdk`（当前版本 `0.2.0`，Python `>=3.10`，License：MIT）
+- **包名**：`yoao-plugin-sdk`（当前版本 `0.2.1`，Python `>=3.10`，License：MIT）
 - **基础依赖**：仅 `pydantic>=2.5`，不锁定 PyTorch、TorchVision 或 OpenCV 版本
 - **CLI 入口**：`yoao-plugin = "yoao_plugin_sdk.cli:main"`（基础命令：`version`、`validate`、`init`、`format check`、`trainer check`；推理 extra 增加 `dev`、`check`、`build`）
 
