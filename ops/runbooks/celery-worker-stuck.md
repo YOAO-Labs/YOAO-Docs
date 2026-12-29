@@ -3,7 +3,7 @@ title: Runbook：Celery Worker 卡死
 audience: [ops]
 type: how-to
 status: stable
-last_reviewed: 2026-10-26
+last_reviewed: 2026-12-29
 ---
 
 # Runbook：Celery Worker 卡死 {#runbook-celery-worker-卡死}
@@ -32,6 +32,10 @@ last_reviewed: 2026-10-26
 | `jobs.recovery`                        | `celery-worker-jobs-recovery` | 未确认 Jobs 派发恢复（不消费模型任务）   |
 
 定时任务未触发时同步检查 `celery-beat`。
+
+恢复 Worker 重启后若出现 `Discarding revoked task`，先检查后续的 `recover_job_dispatches` 是否持续成功。过期的轮询消息会被丢弃。若后续轮询也失败，检查 `JOBS_DISPATCH_DATABASE_URL` 和 `JOBS_PUBLICATION_DATABASE_URL` 对应的凭据及其文件挂载。该 Worker 无需通用 `DATABASE_URL`。
+
+只有将自身任务 ID 写入 `async_jobs.celery_task_id` 的任务才应在装饰器上声明 `tracks_async_job=True`，让失败和撤销信号更新业务状态。审计归档属于此类任务，恢复轮询不属于。
 
 ## 只读诊断 {#快速诊断}
 

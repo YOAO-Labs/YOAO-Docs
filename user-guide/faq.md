@@ -12,6 +12,10 @@ last_reviewed: 2026-12-01
 
 ## 个人桌面版如何设置本地存储？
 
+个人桌面版已内置 PostgreSQL、FFmpeg 和 FFprobe，无需另行安装。Mac 下载页中以 `-ffmpeg-source.zip` 结尾的文件是配套源码，运行应用无需下载。
+
+首次启动或升级后，应用会自动配置后台任务所需的本地数据库账号。已提交但未成功投递的任务会自动重试。已标为失败的任务需要重新发起。
+
 首次打开 YOAO Personal 时，选择「下载并安装 RustFS」。下载过程中可以取消并重试。安装后，YOAO 自动启动和关闭本机存储服务，后续启动可离线使用。
 
 已有 RustFS 或需要离线安装时，从 [RustFS 官方发布页](https://github.com/rustfs/rustfs/releases) 下载与设置页版本一致的压缩包。Windows 选 x86_64，Linux 选 x86_64 musl，Apple 芯片的 Mac 选 aarch64。解压后点击「选择已安装的程序」，选中 Windows 上的 `rustfs.exe` 或 Linux 和 macOS 上的 `rustfs`，并保留该程序的执行权限。

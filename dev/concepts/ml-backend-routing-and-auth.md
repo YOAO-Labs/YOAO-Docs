@@ -18,7 +18,7 @@ last_reviewed: 2026-10-19
 | 服务池 | 能力指纹一致的实例组（注册自动建单实例池，每实例至多属一池） | 可互换承接请求的实例集合 |
 | 项目启用 / 候选模型 / 当前发布 | 项目对服务池的引用、冻结训练权重与人工确认发布 | 项目可调服务与受控预标版本 |
 
-- 访问 Token 对应服务实例（同一实例多权重、多项目共用；项目权限由平台检查）。路由 lineage 同时保存 `pool_id` 与实际 `registry_id`；从环境移除实例仅标 `disconnected` 保留历史。
+- 访问 Token 对应服务实例（同一实例多权重、多项目共用；项目权限由平台检查）。路由 lineage 同时保存 `pool_id` 与实际 `registry_id`。只有通过安装信息校验且已激活的推理插件才能接收新请求。
 
 ## 一个推理请求如何到达 Backend
 
@@ -55,7 +55,7 @@ flowchart TD
 
 ## 平台凭据分工
 
-Backend 访问凭据为部署本地生成的 32 字节（64 位十六进制）随机 Bearer Token（`Authorization: Bearer <token>`，跨不可信网络须走 HTTPS），默认仅 `/health` 与 `/metrics` 公开：
+推理服务的访问凭据绑定插件实例，跨不可信网络传递时使用 HTTPS。
 
 | 凭据 | 交互双方 | 授权范围 |
 | :--- | :--- | :--- |
@@ -63,28 +63,14 @@ Backend 访问凭据为部署本地生成的 32 字节（64 位十六进制）�
 | Backend 访问 Token | 平台 API/worker → Backend | 服务入口认证（保护 `/setup`/推理/加载/卸载/追踪，不授予平台权限） |
 | GPU 准入与控制签名凭据 | 平台仲裁组件 → 受管 Backend | 带资源、代际、范围与有效期的执行/控制许可 |
 
-## 系统托管凭据如何生成和同步
+## 直连服务与插件身份
 
-系统托管支持五个官方 provider（由 `ML_MANAGED_BACKEND_URLS` 固定各 provider 可信 HTTP origin；默认启用 YOLO/ONNXTools/RapidOCR，SAM 需显式配置）：
-
-| provider | Compose 服务 | 默认宿主机凭据文件 |
-| :--- | :--- | :--- |
-| `gsam2` / `sam3` | `grounded-sam2-backend` / `sam3-backend` | `data/inference-auth/{gsam2,sam3}/token` |
-| `yolo` / `onnxtools` / `rapidocr` | `{yolo,onnxtools,rapidocr}-backend` | `data/inference-auth/{yolo,onnxtools,rapidocr}/token` |
-
-- API 启动为可信 provider 创建/复用私有文件（子目录 `0700`、文件 `0600`），各容器仅只读挂载自身子目录，worker 读已同步注册表值。平台禁代理/重定向并校验 `/managed-auth` 返回正确 provider 与 `managed` 模式，再由 Native owner 锁 Registry 比对地址与认证修订原子写入（并发变更返冲突）。
-- **认证优先级与边界**：
-  - `none` 仅限确认匿名调用的外部服务；留空编辑手动 Token 保留旧值（不关闭认证）。
-  - 手动变量 `AAP_BACKEND_AUTH_TOKEN`（≥32 字符）覆盖文件凭据，YOLO 的 `YOLO_MANAGED_MODELS_TOKEN` 优先级更高；修改环境变量或挂载须重建目标容器（见[本机 ML 服务维护](../../ops/deploy/ml-backend-maintenance)）。
-  - 再次初始化仅复用文件并同步，**不轮换凭据**；更换凭据须两端协调后重验健康。
+直连时，平台校验服务身份、插件清单和认证配置。平台部署的插件由安装流程管理凭据。两种接入方式都使用插件生命周期，移除连接不删除历史预测。
 
 ## 常见状态排查
 
 | 现象 | 已证明 | 下一步核对 |
 | :--- | :--- | :--- |
-| 本地凭据已初始化 | 私有文件可读有效 | 服务镜像升级、只读挂载与认证模式匹配 |
 | `/health` 成功或 healthy | 进程可响应健康探针 | 受保护接口认证、模型与 GPU 准入 |
 | Backend 返回 `403` | 未通过入口认证 | 文件、手动变量优先级、注册表认证方式与两端值一致 |
 | 认证保存返回并发冲突 | 握手期间实例配置变更 | 刷新最新配置后重试 |
-
-实现入口：`services/managed_inference_auth.py`、`services/ml_client.py`、`services/ml_routing/`、`yoao_backend_runtime.backend_auth`；决策参考 [ADR-0050](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0050-ml-backend-service-pools-and-request-routing.md)。

@@ -13,7 +13,8 @@ last_reviewed: 2026-12-17
 
 ```http
 GET /api/v1/admin/ml-integrations/all · POST /admin/ml-integrations/probe
-POST/PUT/DELETE /api/v1/admin/ml-integrations/registry[/:registry_id] · POST .../health
+POST /api/v1/admin/ml-integrations/connect
+DELETE /api/v1/admin/ml-integrations/registry/:registry_id · POST .../health
 POST/GET /api/v1/admin/ml-integrations/plugins/installations[/:id]
 POST .../plugins/installations/:id/{activate,disable,quiesce,retire,cancel-prepared}
 GET/PUT .../plugins/installations/:id/assets
@@ -24,8 +25,8 @@ POST/GET/DELETE /api/v1/admin/plugin-deployments/jobs[/:job_id] · POST .../jobs
 POST /api/v1/admin/plugin-deployments/runners/{heartbeat,claim,jobs/:job_id/progress}
 ```
 
-- **注册约束**：`gpu_resource_id` 与 `vram_budget_mb` 成对填写或同为 `null`；URL 在未退役实例内全局唯一（迁移 `bo0555` 将唯一约束改为排除 `retired` 插件的部分唯一索引），拒绝 `localhost` / `127.0.0.1` / `0.0.0.0` / `::1`（返 `422`）；`/probe` 拒内嵌凭据/query/fragment/控制字符。认证方式用 `auth_method`（`none`/`token`/托管）+ `auth_token`。
-- **编辑与删除保护**：仅改 `auth_method`/`auth_token` 可直接保存（递增内部认证修订并清空健康缓存）；修改 URL/GPU/驱逐优先级/`extra_params` 对已有运行时 epoch 的 GPU 实例须先完成 retirement（混合修改返 `409 gpu_backend_retirement_required`）。删除与移除成员要求 `ML_BACKEND_ROUTER_MODE=enforce`、`draining` 且新鲜路由账本 `inflight=0`（否则 `409`/`503`；写锁内重验拓扑，冲突返 `409 ml_backend_topology_changed` / `project_busy`）。
+- 个人版和团队版均通过插件接入推理服务。直连时使用 `/connect` 校验服务身份和插件清单。普通 `/probe` 只做诊断。全局和项目级的手动注册接口、环境变量自动注册以及 `runtime-hints` 均已移除。
+- 插件配置与移除由插件安装接口管理。历史非插件记录不能用于新推理。删除与移除成员要求 `ML_BACKEND_ROUTER_MODE=enforce`、`draining` 且新鲜路由账本 `inflight=0`（否则 `409`/`503`；写锁内重验拓扑，冲突返 `409 ml_backend_topology_changed` / `project_busy`）。
 - **独立插件安装与受控宿主机部署器**：API 不访问 Docker socket，超管可通过插件市场（经 `scripts/ops/plugin-deployer-runner.py` 本地队列或 `--transport http` 多节点远程执行器，支持 `resolve-image`、`nodes/{deployment}/{check,onboard}`、`build_plugin_image` 及任务删除/清理）或 `yoao plugins` CLI 执行（见[插件安装与管理](/plugins/manage/)、[安装推理插件](/plugins/manage/inference-install#可安装推理插件)与[旧收据迁移](/plugins/manage/legacy-migration#历史清单与本地收据迁移)）。激活/注册受管插件自动启用对应单实例服务池，退役或撤销预留自动清理成员与空池（迁移 `bo0557`）。`project_admin` 可通过 `GET /api/v1/plugins/instances` 查看脱敏运行态并仅对超管已核验实例调用 `POST .../start`。`manifest.models[]` 与 `manifest.pools` 须与实际 `/setup`/健康及资格一致（ORT CUDA 额外核对每个真实 session 的 provider 链，拒整 session CPU 回退）。预训练变体组合在 HTTP 发送前复核审批；`disable` 不等于 `safe_to_stop`，须完成 `quiesce`（绑定容器 ID 证明）后才可停容器或 `retire`；`cancel-prepared` 仅取消无启动/发布引用的预留。
 
 ## 项目启用与服务池绑定
@@ -71,7 +72,7 @@ GET  /api/v1/projects/:id/ml-backends/:bid/setup
 
 ### 实例能力清单端点
 
-`GET /api/v1/ml-capabilities/instances` 返回 `state="connected"` 的全局注册项（`source="env"|"manual"`）模型快照，**裁剪** `url`、`gpu_info`/`cache`/`pool` 与 `params` 防泄露内网拓扑。
+`GET /api/v1/ml-capabilities/instances` 返回已激活且未断开的推理插件的模型能力，不包含服务地址、GPU 状态或缓存信息。`source` 只记录来源，不能判断插件是否可用。
 
 ## 交互式示例候选与同步预测
 

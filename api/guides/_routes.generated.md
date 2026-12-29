@@ -51,18 +51,28 @@
 | POST | `/jobs` |
 | GET | `/jobs/{job_id}` |
 
+## `admin_inference_data_channels.py`
+
+| Method | Path |
+|---|---|
+| GET | `/` |
+| GET | `/{registry_id}` |
+| POST | `/{registry_id}/probe` |
+| POST | `/{registry_id}/batch-route` |
+| POST | `/{registry_id}/batch-grant` |
+| GET | `/inputs/{grant_token}` |
+
 ## `admin_ml_integrations.py`
 
 | Method | Path |
 |---|---|
 | GET | `/overview` |
 | POST | `/probe` |
-| GET | `/runtime-hints` |
-| GET | `/managed-auth` |
-| POST | `/managed-auth/initialize` |
+| POST | `/connect/inspect` |
+| POST | `/connect` |
+| POST | `/registry/{registry_id}/disconnect` |
 | GET | `/all` |
 | GET | `/gpu-resources` |
-| POST | `/registry` |
 | PUT | `/registry/{registry_id}` |
 | DELETE | `/registry/{registry_id}` |
 | POST | `/registry/{registry_id}/health` |
@@ -86,19 +96,58 @@
 | GET | `/inference-readiness` |
 | POST | `/gpu-arbiter/resources/reset-ledger` |
 
+## `admin_plugin_bundles.py`
+
+| Method | Path |
+|---|---|
+| POST | `/manual-plan` |
+| POST | `/exports` |
+| GET | `/exports/{export_id}` |
+| POST | `/exports/{export_id}/cancel` |
+| DELETE | `/exports/{export_id}` |
+| GET | `/exports/{export_id}/download` |
+| POST | `/runners/claim` |
+| GET | `/runners/exports/{export_id}/cancel-state` |
+| POST | `/runners/exports/{export_id}/progress` |
+| PUT | `/runners/exports/{export_id}/upload` |
+| POST | `/runners/exports/{export_id}/fail` |
+
 ## `admin_plugin_deployments.py`
 
 | Method | Path |
 |---|---|
 | GET | `/status` |
 | POST | `/resolve-image` |
+| POST | `/resolve-target` |
 | POST | `/nodes/{deployment}/check` |
 | POST | `/nodes/{deployment}/onboard` |
+| POST | `/nodes/pair` |
+| GET | `/nodes` |
+| POST | `/nodes/{node_id}/revoke` |
+| GET | `/installations/{installation_id}/legacy-takeover-preflight` |
+| POST | `/installations/{installation_id}/legacy-host-reboot-takeover` |
 | POST | `/runners/heartbeat` |
 | POST | `/runners/claim` |
 | POST | `/runners/jobs/{job_id}/progress` |
+| GET | `/runners/pending-inspection` |
+| POST | `/runners/jobs/{job_id}/reconcile` |
+| GET | `/runners/installations/{installation_id}/in-flight` |
+| POST | `/runners/installations/{installation_id}/fixed-sample-smoke` |
+| GET | `/runners/installations/cutover-status` |
+| POST | `/runners/installations/cutover-abandon` |
+| POST | `/runners/installations/cutover` |
+| GET | `/runners/installations/{installation_id}/retirement-check` |
+| GET | `/updates/status` |
+| POST | `/updates/scheduled` |
+| POST | `/updates/check` |
+| PUT | `/updates/{installation_id}/policy` |
+| POST | `/updates/{installation_id}/apply` |
+| POST | `/runners/channel-state` |
+| POST | `/runners/paired-node-credentials` |
+| POST | `/runners/paired-node-fingerprint-mismatch` |
 | POST | `/jobs` |
 | GET | `/jobs/{job_id}` |
+| POST | `/jobs/{job_id}/enable-projects` |
 | POST | `/jobs/{job_id}/acknowledge` |
 | DELETE | `/jobs/{job_id}` |
 | POST | `/jobs/prune` |
@@ -111,14 +160,29 @@
 | POST | `/installations` |
 | GET | `/installations` |
 | GET | `/installations/{installation_id}` |
+| PUT | `/installations/{installation_id}/scheduling` |
 | POST | `/installations/{installation_id}/probe` |
 | GET | `/installations/{installation_id}/assets` |
 | PUT | `/installations/{installation_id}/assets` |
 | POST | `/installations/{installation_id}/activate` |
 | POST | `/installations/{installation_id}/disable` |
+| POST | `/installations/{installation_id}/desired-state` |
 | POST | `/installations/{installation_id}/quiesce` |
 | POST | `/installations/{installation_id}/retire` |
 | POST | `/installations/{installation_id}/cancel-prepared` |
+| PUT | `/installations/{installation_id}/credentials` |
+| POST | `/installations/{installation_id}/remove` |
+| GET | `/remove-jobs` |
+| GET | `/remove-jobs/{job_id}` |
+| POST | `/remove-jobs/{job_id}/recheck` |
+
+## `admin_plugins.py`
+
+| Method | Path |
+|---|---|
+| POST | `/icons` |
+| POST | `/custom-catalog` |
+| DELETE | `/custom-catalog/{catalog_id}` |
 
 ## `admin_preannotate.py`
 
@@ -127,6 +191,20 @@
 | GET | `/admin/preannotate-queue` |
 | POST | `/admin/preannotate-queue/bulk-clear` |
 | GET | `/admin/preannotate-summary` |
+
+## `admin_remote_nodes.py`
+
+| Method | Path |
+|---|---|
+| POST | `/fingerprint` |
+| GET | `/` |
+| GET | `/{node_id}` |
+| POST | `/pair` |
+| POST | `/{node_id}/re-pair` |
+| POST | `/{node_id}/confirm-pair` |
+| POST | `/{node_id}/unpair` |
+| POST | `/{node_id}/mark-cleaned` |
+| GET | `/{node_id}/cleanup-command` |
 
 ## `admin_system_health.py`
 
@@ -139,9 +217,12 @@
 | Method | Path |
 |---|---|
 | GET | `/admin/trainer-plugins` |
+| GET | `/admin/trainer-plugins/trials` |
+| POST | `/admin/trainer-plugins/trials` |
+| GET | `/admin/trainer-plugins/trials/{trial_id}` |
+| POST | `/admin/trainer-plugins/trials/{trial_id}/cancel` |
 | GET | `/admin/trainer-plugins/{plugin_id}` |
-| POST | `/admin/trainer-plugins` |
-| POST | `/admin/trainer-plugins/{plugin_id}/qualify` |
+| POST | `/admin/trainer-plugins/{plugin_id}/trials` |
 | POST | `/admin/trainer-plugins/{plugin_id}/enable` |
 | POST | `/admin/trainer-plugins/{plugin_id}/disable` |
 | POST | `/admin/trainer-plugins/{plugin_id}/retire` |
@@ -224,6 +305,7 @@
 | Method | Path |
 |---|---|
 | POST | `/login` |
+| POST | `/local-session/exchange` |
 | GET | `/me` |
 | POST | `/forgot-password` |
 | POST | `/reset-password` |
@@ -376,6 +458,7 @@
 
 | Method | Path |
 |---|---|
+| GET | `/dataset-sources/capabilities` |
 | POST | `/dataset-sources` |
 | GET | `/dataset-sources` |
 | GET | `/dataset-sources/{source_id}` |
@@ -468,10 +551,13 @@
 
 | Method | Path |
 |---|---|
+| GET | `/admin/format-adapters/environment` |
 | GET | `/admin/format-adapters` |
 | GET | `/admin/format-adapters/{format_id}` |
-| POST | `/admin/format-adapters` |
-| POST | `/admin/format-adapters/{format_id}/probe` |
+| POST | `/admin/format-adapters/official/{plugin_id}/enable` |
+| POST | `/admin/format-adapters/bundles/upload` |
+| POST | `/admin/format-adapters/bundles/stage-url` |
+| POST | `/admin/format-adapters/bundles/install` |
 | POST | `/admin/format-adapters/{format_id}/activate` |
 | POST | `/admin/format-adapters/{format_id}/disable` |
 | POST | `/admin/format-adapters/{format_id}/retire` |
@@ -590,7 +676,6 @@
 
 | Method | Path |
 |---|---|
-| POST | `/` |
 | GET | `/` |
 | GET | `/available` |
 | PUT | `/{backend_id}/enablement` |
@@ -638,13 +723,11 @@
 | Method | Path |
 |---|---|
 | GET | `/admin/notification-channels` |
-| POST | `/admin/notification-channels` |
 | GET | `/admin/notification-channels/{channel_id}` |
 | POST | `/admin/notification-channels/{channel_id}/probe` |
 | PATCH | `/admin/notification-channels/{channel_id}` |
 | POST | `/admin/notification-channels/{channel_id}/enable` |
 | POST | `/admin/notification-channels/{channel_id}/disable` |
-| POST | `/admin/notification-channels/{channel_id}/retire` |
 | GET | `/notification-channels` |
 | PUT | `/notification-channels/{channel_id}/binding` |
 | POST | `/notification-channels/{channel_id}/verify-address` |
@@ -692,9 +775,12 @@
 | GET | `/catalog-status` |
 | GET | `/instances` |
 | POST | `/instances/{extension_point}/{instance_id}/start` |
+| GET | `/icons/{sha256}.{ext}` |
 | POST | `/inspect-url` |
 | GET | `/catalog` |
+| GET | `/custom-catalog` |
 | POST | `/catalog/sync` |
+| GET | `/manageable-projects` |
 
 ## `point_cloud_quality.py`
 
@@ -905,6 +991,7 @@
 | GET | `/{location_id}/directories` |
 | POST | `/{location_id}/probe` |
 | GET | `/{location_id}/probes` |
+| GET | `/{location_id}/scan-nodes` |
 
 ## `storage_maintenance.py`
 
@@ -983,8 +1070,6 @@
 | POST | `/system/reset` |
 | POST | `/system/test-smtp` |
 | GET | `/plugins` |
-| PUT | `/plugins/allowlists` |
-| DELETE | `/plugins/allowlists/{key}` |
 
 ## `task_views.py`
 
@@ -1350,4 +1435,4 @@
 
 ---
 
-_共 115 模块 / 813 路由_
+_共 120 模块 / 878 路由_

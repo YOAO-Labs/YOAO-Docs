@@ -3,7 +3,7 @@ title: 环境变量参考
 audience: [dev, ops]
 type: reference
 status: stable
-last_reviewed: 2026-12-17
+last_reviewed: 2026-12-29
 ---
 
 # 环境变量参考
@@ -57,53 +57,47 @@ last_reviewed: 2026-12-17
 | `EXPORT_EXECUTION_DATABASE_URL` | `—` | 仅 export worker 挂载执行控制凭据；不得向 API 注入此凭据。 |
 | `EXPORT_EXECUTION_DATABASE_URL_FILE` | `—` | — |
 
-## 对象存储 (MinIO / S3 兼容)
+## 对象存储 (S3 兼容：RustFS / MinIO / SeaweedFS / 托管 S3)
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `MINIO_ENDPOINT` | `localhost:9000` | 宿主 API 使用的 MinIO 地址，不含协议前缀。 |
-| `MINIO_ENDPOINT_DOCKER` | `minio:9000` | — |
-| `MINIO_PUBLIC_URL` | `/minio` | 浏览器可达的 MinIO 根地址。DEV 用同源 /minio，由 Vite :3000 代理到 localhost:9000，远程浏览器无需额外打通 9000 端口。生产应改为完整外网 URL。 容器中的 ML Backend 访问地址仍由 ML_BACKEND_STORAGE_HOST 独立控制。 |
-| `MINIO_ACCESS_KEY` | `minioadmin` | MinIO 访问密钥（相当于 AWS Access Key ID） 沿用 compose 自带 minio 时，这两项同时作为 minio 容器的 root 凭据（docker-compose.yml 绑定）， 后端/worker 与 minio 容器自动共用同一份；用托管 S3/OSS 时填对方的 AK/SK 即可。 |
-| `MINIO_SECRET_KEY` | `minioadmin` | MinIO 密钥（相当于 AWS Secret Access Key）；生产环境务必更换 |
+| `S3_ENDPOINT` | `localhost:9000` | 宿主 API 使用的 S3 地址，不含协议前缀。 |
+| `S3_ENDPOINT_DOCKER` | `rustfs:9000` | — |
+| `S3_PUBLIC_URL` | `/minio` | 浏览器可达的对象存储根地址。DEV 用同源 /minio，由 Vite :3000 代理到 localhost:9000（或 S3_PROXY_TARGET），远程浏览器无需额外打通 9000 端口。生产应改为完整外网 URL。 容器中的 ML Backend 访问地址仍由 ML_BACKEND_STORAGE_HOST 独立控制。 |
+| `S3_ACCESS_KEY` | `minioadmin` | 对象存储访问密钥（相当于 AWS Access Key ID） 沿用 compose 自带 rustfs 时，这两项同时作为 rustfs 容器的 root 凭据（docker-compose.yml 绑定）， 后端/worker 与 rustfs 容器自动共用同一份；用托管 S3 / OSS / 其他 S3 兼容服务时填对方的 AK/SK 即可。 |
+| `S3_SECRET_KEY` | `minioadmin` | 对象存储密钥（相当于 AWS Secret Access Key）；生产环境务必更换 |
 | `AAP_SOURCE_FENCE_ACCESS_KEY` | `—` | 仅原生源端封闭运维命令使用，在操作进程中导出，不加入API或Worker配置。 |
 | `AAP_SOURCE_FENCE_SECRET_KEY` | `—` | 显式登记来源的root密钥，不写入描述文件、状态或报告。 |
 | `AAP_TARGET_FENCE_ACCESS_KEY` | `—` | 仅整组切换回滚运维CLI使用的独立B凭据，不回退为A凭据，不加入API或Worker配置。 |
 | `AAP_TARGET_FENCE_SECRET_KEY` | `—` | — |
-| `MINIO_BUCKET` | `annotations` | 存放标注文件（图片、音频等）的桶名称 |
-| `MINIO_DATASETS_BUCKET` | `datasets` | 数据集源文件桶（图片/视频/文本原始文件） |
-| `MINIO_BUG_REPORTS_BUCKET` | `bug-reports` | Bug 反馈截图桶（180 天 lifecycle） |
-| `MINIO_MEDIA_CACHE_BUCKET` | `media-cache` | 派生媒体缓存桶（thumbnails / 视频帧 / chunks / playback，30 天 lifecycle，可重生） |
+| `S3_BUCKET` | `annotations` | 存放标注文件（图片、音频等）的桶名称 |
+| `S3_DATASETS_BUCKET` | `datasets` | 数据集源文件桶（图片/视频/文本原始文件） |
+| `S3_BUG_REPORTS_BUCKET` | `bug-reports` | Bug 反馈截图桶（180 天 lifecycle） |
+| `S3_MEDIA_CACHE_BUCKET` | `media-cache` | 派生媒体缓存桶（thumbnails / 视频帧 / chunks / playback，30 天 lifecycle，可重生） |
 | `POINT_CLOUD_LOD_DIR` | `/srv/yoao/point-cloud-lod` | 可选：已发布的点云分层数据目录。API 只读挂载，未配置时工作台读取原始点云。 |
-| `MINIO_AUDIT_ARCHIVE_BUCKET` | `audit-archive` | 审计冷分区归档桶（永久保留，合规相关，建议开启 versioning + object lock） |
-| `MINIO_IMPORT_BUCKET` | `import` | 导入预标注产物桶（7 天 lifecycle，短生命周期） |
-| `MINIO_EXPORT_BUCKET` | `export` | 导出标注产物桶（7 天 lifecycle，短生命周期） |
-| `MINIO_AVATARS_BUCKET` | `avatars` | 用户头像桶（永久保留，不可重生，纳入备份；不挂 lifecycle） |
-| `MINIO_TRAINING_BUCKET` | `training` | Immutable training datasets, model artifacts and SHA256 base-model assets; no automatic expiration. Bucket names are scoped to one endpoint/environment; node caches are prepared independently. |
-| `MINIO_INPUTS_BUCKET` | `accepted-inputs` | 已受理的不可变输入对象使用独立启用版本控制的桶，不配置自动过期。 |
+| `S3_AUDIT_ARCHIVE_BUCKET` | `audit-archive` | 审计冷分区归档桶（永久保留，合规相关，建议开启 versioning + object lock） |
+| `S3_IMPORT_BUCKET` | `import` | 导入预标注产物桶（7 天 lifecycle，短生命周期） |
+| `S3_EXPORT_BUCKET` | `export` | 导出标注产物桶（7 天 lifecycle，短生命周期） |
+| `S3_AVATARS_BUCKET` | `avatars` | 用户头像桶（永久保留，不可重生，纳入备份；不挂 lifecycle） |
+| `S3_TRAINING_BUCKET` | `training` | Immutable training datasets, model artifacts and SHA256 base-model assets; no automatic expiration. Bucket names are scoped to one endpoint/environment; node caches are prepared independently. |
+| `S3_INPUTS_BUCKET` | `accepted-inputs` | 已受理的不可变输入对象使用独立启用版本控制的桶，不配置自动过期。 |
 
-## 项目受控训练，默认关闭。API 与独立 executor 使用同一随机凭据（至少 32 字符）。
+## 项目受控训练默认关闭。API 分域签发训练与预览租约，监督器使用节点登记时发放的槽位凭据。
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `TRAINING_ENABLED` | `false` | default worker 同步以下开关、凭据、资源与目录；更改后需重新创建该服务。 |
-| `TRAINING_EXECUTOR_TOKEN` | `—` | — |
+| `TRAINING_ENABLED` | `false` | — |
 | `TRAINING_NODE_ID` | `local` | — |
 | `TRAINING_GPU_UUID` | `—` | — |
 | `TRAINING_GPU_UUIDS` | `—` | — |
 | `TRAINING_CPU_SLOTS` | `0` | — |
 | `TRAINING_HEARTBEAT_TIMEOUT_SECONDS` | `60` | Trainer plugins are registered, qualified, and enabled through the platform admin API (yoao_learning_v1.trainer_plugins) rather than a static catalog JSON env var. |
-| `TRAINING_IMAGE` | `—` | 仅供 docker-compose.training.yml：先准备已发布镜像，Compose 不构建镜像。 TRAINING_IMAGE 为仓库名（可带标签），不得包含 @digest；凭据文件不进入镜像。 TRAINING_IMAGE_DIGEST 必须为 registry manifest digest（RepoDigests），不能用镜像 .Id。 Compose 用同一 repository@sha256 引用选择镜像并生成 TRAINING_IMAGE_REFERENCE。 |
-| `TRAINING_IMAGE_DIGEST` | `—` | — |
-| `TRAINING_API_URL` | `http://host.docker.internal:8000/api/v1/internal/training` | — |
-| `TRAINING_EXECUTOR_TOKEN_PATH` | `—` | — |
-| `TRAINING_MODELS_PATH` | `./training/models` | Executor /models and YOLO Backend /model-assets share this read-only host directory only on the same host. On different hosts, prepare separate local directories from the same authoritative bucket. |
-| `TRAINING_SUPERVISOR_MODE` | `—` | — |
+| `TRAINING_API_URL` | `http://127.0.0.1:8000/api/v1/internal/training` | 宿主训练由已打包的 python -m training_executor.worker 按槽直接运行（不再分发训练桥接容器与 TRAINING_IMAGE* 必填项）。 |
+| `TRAINING_ENABLE_EMBEDDED_PREVIEW` | `1` | 多槽同机部署时仅在明确指定的单个槽设为 1，其余槽设为 0，避免重复内嵌 CPU 预览线程。 |
 | `TRAINING_DEVICE_KIND` | `gpu` | — |
 | `TRAINING_CPU_SLOT` | `0` | — |
 | `TRAINING_CONTAINER_RUNTIME` | `docker` | — |
-| `TRAINING_LOCAL_PLUGINS_JSON` | `—` | — |
-| `TRAINING_LOCAL_PLUGINS_FILE` | `—` | — |
+| `TRAINING_LOCAL_PLUGIN_ROOTS` | `—` | 可选：训练执行器动态扫描本地训练器包的根目录列表（冒号分隔，留空自动扫描数据目录下的 trainer-plugins）。 |
 
 ## 超大图 Image Pyramid
 
@@ -129,24 +123,12 @@ last_reviewed: 2026-12-17
 | `IMAGE_PYRAMID_VIPS_CONCURRENCY` | `4` | 独立 worker 内 libvips 的像素流水线线程数；不要跟宿主 100+ 核数线性放大 RSS。 |
 | `IMAGE_PYRAMID_SRGB_PROFILE` | `/usr/share/color/icc/sRGB.icc` | 容器由 icc-profiles-free 提供；宿主开发若路径不同可覆盖。 |
 
-## 可选：把 MinIO 数据目录 bind 到宿主机路径，用于测试不同磁盘的对象存储性能。
+## 可选：把 RustFS 数据目录 bind 到宿主机路径，用于测试不同磁盘的对象存储性能。
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `MINIO_DATA_DIR` | `/mnt/fast-disk/ai-annotation-platform/minio` | 留空时继续使用 Docker 托管的 miniodata 命名卷。 |
+| `S3_DATA_DIR` | `/mnt/fast-disk/yoao/rustfs` | 留空时继续使用 Docker 托管的 rustfsdata 命名卷（请勿直接挂载旧 MinIO 数据目录）。 |
 | `ML_BACKEND_STORAGE_HOST` | `172.17.0.1:9000` | ML backend 在 docker compose 网内、平台 api 在 host 进程时, SAM 容器无法 hit host 的 localhost:9000; 设为 docker bridge 网关地址即可。 Linux: 172.17.0.1:9000; macOS/Win Docker Desktop: host.docker.internal:9000; 生产 (api/sam/minio 同 K8s 网) 留空。 |
-
-## Optional startup observation URL and registration hint; empty avoids implicit registration.
-
-| 变量 | 默认值 | 说明 |
-|---|---|---|
-| `ML_BACKEND_DEFAULT_URL` | `—` | — |
-
-## 模型市场「容器直连观测」面板要观测的后端容器 URL 列表 (逗号分隔 / JSON list)。
-
-| 变量 | 默认值 | 说明 |
-|---|---|---|
-| `ML_BACKEND_OBSERVE_URLS` | `—` | 与项目注册解耦: 没有任何项目注册 backend 时, 运维也能在模型市场直连这些容器看 健康度 / 变体目录 / 试启动。留空则回退到 ML_BACKEND_DEFAULT_URL (若其非空)。 例: ML_BACKEND_OBSERVE_URLS=http://172.17.0.1:8001,http://172.17.0.1:8002,http://172.17.0.1:8003 (8001=grounded-sam2, 8002=sam3, 8003=yolo) |
 
 ## 性能监控的宿主机归属。键是后端注册 UUID（也可以是同一端点的绑定 UUID），值是部署内唯一的节点 ID。
 
@@ -178,79 +160,23 @@ last_reviewed: 2026-12-17
 | `ML_BACKEND_ROUTER_PASSIVE_FAILURE_THRESHOLD` | `3` | Passive circuit: consecutive transport failures before ejection + open duration. |
 | `ML_BACKEND_ROUTER_EJECT_SECONDS` | `30` | — |
 
-## Official plugin repositories, immutable registry manifest digests and
+## Restricted local operation queue; the separate host runner owns Docker access.
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `GSAM2_IMAGE` | `—` | independently reviewed lifecycle source hashes. Required only for the corresponding opt-in Compose overlay. Use the manifest digest, not an image ID. |
-| `GSAM2_IMAGE_DIGEST` | `—` | — |
-| `GSAM2_LIFECYCLE_SHA256` | `—` | — |
-| `SAM3_IMAGE` | `—` | — |
-| `SAM3_IMAGE_DIGEST` | `—` | — |
-| `SAM3_LIFECYCLE_SHA256` | `—` | — |
-| `YOLO_IMAGE` | `—` | — |
-| `YOLO_IMAGE_DIGEST` | `—` | — |
-| `YOLO_LIFECYCLE_SHA256` | `—` | — |
-| `ONNXTOOLS_IMAGE` | `—` | — |
-| `ONNXTOOLS_IMAGE_DIGEST` | `—` | — |
-| `ONNXTOOLS_LIFECYCLE_SHA256` | `—` | — |
-| `RAPIDOCR_IMAGE` | `—` | — |
-| `RAPIDOCR_IMAGE_DIGEST` | `—` | — |
-| `RAPIDOCR_LIFECYCLE_SHA256` | `—` | — |
-| `ONNXTOOLS_MODELS_PATH` | `./data/onnxtools-models` | Reviewed model files are mounted read-only; no download is implied. |
-| `RAPIDOCR_MODELS_PATH` | `./data/rapidocr-models` | — |
-
-## profile gpu-yolo · 与 grounded-sam2 / sam3 三 backend 独立启停
-
-| 变量 | 默认值 | 说明 |
-|---|---|---|
-| `YOLO_DEVICE` | `cuda:0` | — |
-| `YOLO_MODEL_POOL_CAP` | `2` | — |
-| `YOLO_MANAGED_MODELS_TOKEN` | `—` | Optional manual override. Empty uses the system-managed per-service credential. Existing manual credentials are never overwritten; use the same Token in its registry. |
-| `ML_MANAGED_AUTH_DIR` | `./data/inference-auth` | Private credentials are created only for deployment-owned trust-map entries. |
-| `ML_MANAGED_BACKEND_URLS` | `—` | Credential trust map, not discovery. SAM requires an explicit mapping; unrelated defaults remain. |
-| `ML_MANAGED_BACKEND_URLS` | `{"gsam2":"http://172.17.0.1:8001","sam3":"http://172.17.0.1:8002","yolo":"http://172.17.0.1:8003","onnxtools":"http://172.17.0.1:8004","rapidocr":"http://172.17.0.1:8005"}` | — |
-| `ML_BACKEND_OPERATIONS_DIR` | `./data/backend-manager` | Restricted local operation queue; the separate host runner owns Docker access. |
-| `PLUGIN_DEPLOY_OPERATIONS_DIR` | `./data/plugin-deployer` | Restricted plugin deployment queue shared by API and host-side plugin-deployer-runner.py. |
-| `YOLO_BUILD_TIMEOUT` | `30` | — |
-| `YOLO_IDLE_UNLOAD_SECONDS` | `600` | — |
-| `YOLO_IDLE_CHECK_INTERVAL` | `60` | — |
-| `STRICT_OFFLINE` | `1: checkpoints/ 缺权重直接返 400, 不去 GH release 下载.` | — |
-| `YOLO_STRICT_OFFLINE` | `0` | — |
-| `YOLO_MANAGED_LIFECYCLE_VERIFIED` | `0` | 仅在当前部署完成 YOLO 多模型池真实 GPU load → full unload → baseline 验收后设为 1。 只接受字面量 0 或 1；其他值拒绝启动。未验证时 /setup 不发布 managed_lifecycle，且拒绝切入 enforce gate。 |
-| `YOLO_LOG_LEVEL` | `INFO` | — |
-| `GPU_LIFECYCLE_VERIFY_KEYS_JSON` | `—` | Managed GPU lifecycle Ed25519 public-key ring (kid -&gt; unpadded base64url key). Empty keeps the backend in legacy-compatible mode; a non-empty invalid value fails startup. |
-| `GPU_LIFECYCLE_REGISTRY_ID` | `—` | YOLO signed admission/control requires the exact per-instance registry UUID and platform resource identity `&lt;node&gt;/&lt;physical-device-token&gt;`; never infer either from a claim. |
-| `GPU_LIFECYCLE_RESOURCE_ID` | `—` | — |
-| `GSAM2_GPU_LIFECYCLE_REGISTRY_ID` | `—` | SAM services have separate identities even when their overlays share a Compose project. |
-| `GSAM2_GPU_LIFECYCLE_RESOURCE_ID` | `—` | — |
-| `SAM3_GPU_LIFECYCLE_REGISTRY_ID` | `—` | — |
-| `SAM3_GPU_LIFECYCLE_RESOURCE_ID` | `—` | — |
-
-## ONNXTools 固定句柄池与受管生命周期
-
-| 变量 | 默认值 | 说明 |
-|---|---|---|
-| `ONNXTOOLS_DET_MODEL` | `rtdetr-2024080100.onnx` | 检测模型文件名。 |
-| `ONNXTOOLS_VA_MODEL` | `va_260612.onnx` | ONNXTools 车辆属性分类模型文件名。 |
-| `ONNXTOOLS_CONF_THRES` | `0.5` | ONNXTools 检测置信度阈值。 |
-| `ONNXTOOLS_BUILD_TIMEOUT` | `30` | 调用方等待冷启动的秒数；超时后真实 builder 仍受跟踪。 |
-| `ONNXTOOLS_IDLE_UNLOAD_SECONDS` | `600` | 全池空闲卸载阈值（秒）；非正数关闭。 |
-| `ONNXTOOLS_IDLE_CHECK_INTERVAL` | `60` | 空闲检查周期（秒）。 |
-| `ONNXTOOLS_MANAGED_LIFECYCLE_VERIFIED` | `0` | 仅在当前部署完成真实 GPU 四 session warmup → full unload → baseline 验证后设为 1；只接受字面量 0 或 1。 |
-| `ONNXTOOLS_LOG_LEVEL` | `INFO` | ONNXTools 日志级别。 |
-
-## RapidOCR 动态 composite 引擎池与受管生命周期
-
-| 变量 | 默认值 | 说明 |
-|---|---|---|
-| `RAPIDOCR_DEVICE` | `gpu` | 构造设备：gpu 优先 CUDAExecutionProvider，cpu 只构造 CPU session。 |
-| `RAPIDOCR_POOL_CAP` | `3` | composite 引擎数上限；每个引擎固定持有 det/cls/rec 三个 ORT session。 |
-| `RAPIDOCR_BUILD_TIMEOUT` | `30` | 调用方等待冷启动的秒数；超时后真实 builder 仍受跟踪。 |
-| `RAPIDOCR_IDLE_UNLOAD_SECONDS` | `600` | 整池空闲卸载阈值（秒）；非正数关闭。 |
-| `RAPIDOCR_IDLE_CHECK_INTERVAL` | `60` | 空闲检查周期（秒）。 |
-| `RAPIDOCR_MANAGED_LIFECYCLE_VERIFIED` | `0` | 仅在当前镜像、权重与物理 GPU 的满池实卡验收通过后设为 1；只接受字面量 0 或 1。 |
-| `RAPIDOCR_LOG_LEVEL` | `INFO` | RapidOCR 日志级别。 |
+| `ML_BACKEND_OPERATIONS_DIR` | `—` | Defaults to &lt;YOAO_DATA_DIR&gt;/control/backend-manager. |
+| `YOAO_RUNTIME_CONFIG` | `—` | Shared host runtime startup config JSON consumed by yoao-host.py, yoao-init.py, runtime_manifest, and local plugin-deployer-runner.py. |
+| `YOAO_MASTER_KEY` | `—` | Root master key (only mounted to trusted api service; never mounted to plugins, general workers, or remote nodes). Leave both unset on new installations. For an external key, set exactly one and retain it separately. |
+| `YOAO_MASTER_KEY_FILE` | `—` | — |
+| `YOAO_DATA_DIR` | `./data` | Unified persistent data root (keys/, capabilities/, control/, plugins/, training/, analytics/, host/). Master key lives at &lt;YOAO_DATA_DIR&gt;/keys/master.key (0600); only the API receives keys/. |
+| `YOAO_CACHE_DIR` | `—` | Optional disposable cache root (default $XDG_CACHE_HOME/yoao or ~/.cache/yoao). |
+| `PLUGIN_DEPLOY_OPERATIONS_DIR` | `—` | Restricted plugin deployment queue shared by API and host-side plugin-deployer-runner.py. Defaults to &lt;YOAO_DATA_DIR&gt;/control/plugin-deployer. |
+| `PLUGIN_CONTROL_API_URL` | `—` | Consumers only: internal API origin, without /api/v1. Leave empty on the API. |
+| `PLUGIN_DEPLOYER_DEPLOYMENT_NAME` | `local` | — |
+| `PLUGIN_DEPLOYER_DOCKER_NETWORK` | `yoao-plugins` | — |
+| `PLUGIN_DEPLOYER_ALLOWED_IMAGE_HOSTS` | `ghcr.io,docker.io` | — |
+| `PLUGIN_DEPLOYER_ALLOWED_PORTS` | `18100-18120` | — |
+| `PLUGIN_DEPLOYER_ENDPOINT_HOST` | `127.0.0.1` | — |
 
 ## Prometheus http_sd 服务发现端点 /api/v1/internal/metrics-targets 的可选 bearer token。
 
@@ -267,15 +193,15 @@ last_reviewed: 2026-12-17
 | `MEDIA_PROBE_TOKEN_FILE` | `—` | 独立媒体执行进程可用 secret 文件替代 MEDIA_PROBE_TOKEN；二者不要同时传入。 主 API 网关仍使用上面的实际 token 值；Compose 文件路径需由自有 override 挂载。 |
 | `MEDIA_PROBE_TIMEOUT_SECONDS` | `90` | HTTP 各 I/O 阶段超时秒数，包含上传／等待／读取；ffprobe 自身仍有独立的 30 秒上限。 |
 | `MEDIA_PROBE_MAX_FILE_BYTES` | `1073741824` | 独立探测服务单次文件输入上限（字节），仅由 apps/media-probe 读取。 |
-| `MEDIA_PROBE_HOST_PORT` | `8092` | docker-compose.modules.yml 的宿主回环端口，仅供显式本地独立部署。 |
-| `ASSET_CLEANUP_DATABASE_URL` | `—` | docker-compose.assets-cleanup.yml 启动独立清理进程，与 Assets Source 共用 ASSETS_SOURCE_NETWORK。 宿主进程可直接设置 ASSET_CLEANUP_DATABASE_URL / S3_ACCESS_KEY / S3_SECRET_KEY； 每项与对应 *_FILE 二选一。Compose 的 *_FILE 是宿主 secret 文件路径。 |
+| `MEDIA_PROBE_HOST_PORT` | `8092` | infra/compose/docker-compose.modules.yml 的宿主回环端口，仅供显式本地独立部署。 |
+| `ASSET_CLEANUP_DATABASE_URL` | `—` | infra/compose/docker-compose.assets-cleanup.yml 启动独立清理进程，与 Assets Source 共用 ASSETS_SOURCE_NETWORK。 宿主进程可直接设置 ASSET_CLEANUP_DATABASE_URL / S3_ACCESS_KEY / S3_SECRET_KEY； 每项与对应 *_FILE 二选一。Compose 的 *_FILE 是宿主 secret 文件路径。 |
 | `ASSET_CLEANUP_S3_ACCESS_KEY` | `—` | — |
 | `ASSET_CLEANUP_S3_SECRET_KEY` | `—` | — |
 | `ASSET_CLEANUP_DATABASE_URL_FILE` | `—` | — |
 | `ASSET_CLEANUP_S3_ACCESS_KEY_FILE` | `—` | — |
 | `ASSET_CLEANUP_S3_SECRET_KEY_FILE` | `—` | — |
 | `ASSET_CLEANUP_BUCKET` | `—` | — |
-| `ASSET_CLEANUP_INPUTS_BUCKET` | `accepted-inputs` | 独立进程须与 MINIO_INPUTS_BUCKET 完全一致；Compose overlay 从 MINIO_INPUTS_BUCKET 取值。 |
+| `ASSET_CLEANUP_INPUTS_BUCKET` | `accepted-inputs` | 独立进程须与 S3_INPUTS_BUCKET 完全一致；Compose overlay 从 S3_INPUTS_BUCKET 取值。 |
 | `ASSET_CLEANUP_S3_ENDPOINT` | `—` | — |
 | `ASSET_CLEANUP_S3_REGION` | `us-east-1` | — |
 | `ASSET_CLEANUP_POLL_SECONDS` | `5` | — |
@@ -289,7 +215,6 @@ last_reviewed: 2026-12-17
 | `VIDEO_CHUNK_WARMUP_LOOKAHEAD` | `1` | chunk warmup look-ahead：请求命中 chunk N 时顺带预解码 N+1..N+K。默认 1 仅预热紧邻的下一个 chunk，设 0 关闭。 |
 | `VIDEO_FRAME_CACHE_TTL_DAYS` | `14` | 单帧 WebP/JPEG 缓存对象未访问多少天后由 Celery beat 清理。 |
 | `VIDEO_CHUNK_CACHE_TTL_DAYS` | `30` | 视频 chunk 缓存对象未访问多少天后由 Celery beat 清理。 |
-| `VIDEO_FRAME_MEMORY_CACHE_ITEMS` | `64` | AI worker 通过内部 frame_service.get_frame_array 读取单帧时的进程内 LRU 上限。 |
 | `VIDEO_SEGMENT_SIZE_FRAMES` | `18000` | 每个协作 segment 包含的帧数。30fps 下默认 18000 帧约等于 10 分钟。 |
 | `VIDEO_SEGMENT_LOCK_TTL_SECONDS` | `300` | segment claim/heartbeat 锁 TTL，单位秒。 |
 | `VIDEO_TRACKER_WINDOW_SIZE_FRAMES` | `300` | AI tracker 调 ML Backend 时单次请求最多覆盖的帧数；长区间会由 worker 自动分窗，降低 GPU OOM 风险。 |
@@ -330,9 +255,12 @@ last_reviewed: 2026-12-17
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `CONNECTOR_HOST_ALLOWLIST` | `—` | 普通 API／Worker 不配置此密钥；启用自定义目标时，通过下方 Source 专用文件提供。 新部署生成: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())" 存储连接器主机白名单部署默认值（CIDR/IP/域名，CSV 或 JSON 数组）。 超管通过 /storage-connections/allowlist 写入 DB 后会覆盖该默认值。 本地连接宿主机 SFTP 示例: CONNECTOR_HOST_ALLOWLIST=172.17.0.1/32,172.26.1.17/32 |
+| `CONNECTOR_ENCRYPTION_KEY` | `—` | 普通 API／Worker 不配置此密钥；启用自定义目标时，通过下方 Source 专用文件提供。 统一初始化与检查：python3 scripts/ops/yoao-init.py init / check；支持逗号分隔多密钥轮换（主密钥在前）。 |
+| `CONNECTOR_ENCRYPTION_KEY_FILE` | `—` | — |
+| `CONNECTOR_HOST_ALLOWLIST` | `—` | 存储连接器主机白名单部署默认值（CIDR/IP/域名，CSV 或 JSON 数组）。 超管通过 /storage-connections/allowlist 写入 DB 后会覆盖该默认值。 本地连接宿主机 SFTP 示例: CONNECTOR_HOST_ALLOWLIST=172.17.0.1/32,172.26.1.17/32 |
 | `CONNECTOR_DEPLOYMENT_SFTP_HOST` | `—` | 可选：超级管理员「添加部署主机」快捷项预填的 SFTP hostname/IP；留空不展示。 只配置地址，不包含凭据、路径或白名单规则。目标仍须显式加入 CONNECTOR_HOST_ALLOWLIST。 |
 | `STORAGE_FILESYSTEM_ROOTS` | `{}` | 部署允许的只读根；位置和子目录通过存储位置 API 动态登记。 API 与指定 worker 各自配置实际可见路径，默认空映射拒绝所有根。 示例：STORAGE_FILESYSTEM_ROOTS={"ceph":"/mnt/cephfs","local":"/mnt/storage"} |
+| `STORAGE_DYNAMIC_GRANTS_FILE` | `—` | 宿主管理的动态文件夹授权注册表路径（由 yoao-host grants 维护，留空则仅使用静态 STORAGE_FILESYSTEM_ROOTS） |
 | `STORAGE_SFTP_ROOTS` | `{}` | 已验收只读 chroot 的 SFTP 账号资格；整个账号命名空间必须属于该位置，连接 base_path 必须为 /。 JSON 根句柄 → {host, port, username, host_key}；host_key 为完整 SSH 公钥（类型与 base64）。默认不开放。 自定义根由独立 Source 复核；变更前先禁用相关位置，不能用配置变更撤销已取得的访问。 |
 | `STORAGE_MAINTENANCE_PROTOCOL_ENABLED` | `false` | 位置维护控制默认关闭；新代码始终登记受控访问。 仅在该部署命名空间全部 API/Worker 退出旧协议并完成核验后启用，空账本不是部署资格。 |
 | `DATASET_IMPORT_MAX_FILES` | `50000` | 连接器导入单个 job 最多扫描 / 导入的文件数；超限直接失败，避免误扫全桶。 |
@@ -423,56 +351,11 @@ last_reviewed: 2026-12-17
 |---|---|---|
 | `CORS_ALLOW_HEADERS` | `["Authorization","Content-Type","X-Request-ID","Idempotency-Key"]` | Allowed cross-origin clients can read the echoed Idempotency-Key response header. |
 
-## Grounded-SAM-2 official plugin (GPU profile)
-
-| 变量 | 默认值 | 说明 |
-|---|---|---|
-| `SAM_VARIANT` | `tiny` | Enable YOAO-Plugins plugins/inference/grounded-sam2/docker-compose.yml with --profile gpu after preparing approved assets. 模型变体 (按精度/显存递增): tiny | small | base_plus | large; 默认 tiny (4060 友好). |
-| `DINO_VARIANT` | `T` | GroundingDINO 变体: T (Swin-T, 默认) | B (Swin-B, 更准但显存翻倍). |
-| `BOX_THRESHOLD` | `0.35` | DINO 检测阈值; 业务图召回不足可下调到 0.25, 误检多则上调到 0.45. |
-| `TEXT_THRESHOLD` | `0.25` | DINO 文本-标签匹配阈值; 短语 prompt 通常 0.25 即可. |
-| `GSAM2_LOG_LEVEL` | `INFO` | Backend 日志级别 (DEBUG / INFO / WARNING). |
-| `IDLE_UNLOAD_SECONDS` | `600` | B-28+ · 空闲多少秒后自动卸载模型释放显存 (默认 600s); &lt;=0 关闭定时卸载, 仍可手动 /unload. |
-| `IDLE_CHECK_INTERVAL` | `60` | B-28+ · idle 检查器轮询间隔 (默认 60s). |
-| `MODEL_POOL_CAP` | `1` | ModelPool 同容器内并存的变体数上限 (LRU 驱逐). 显存预算: 4060(8G) 用 1, 3090(24G) 1-2, A100 2-4. 默认 1 = 维持单变体常驻行为, 切变体走"驱逐旧+冷启新". |
-| `MODEL_POOL_BUILD_TIMEOUT` | `30` | pool 满 + 并发 miss 时排队等待显存的超时 (秒), 超时返回 503 "显存繁忙". |
-| `VIDEO_MODEL_POOL_CAP` | `1` | Startup does not download variants. An administrator prepares approved SAM, DINO and bert-base-uncased files in the persistent checkpoint volume. sam2_video tracker 独立显存池 (与图片池预算分离, 互不驱逐). 同容器内并存的 video 变体上限 (LRU); 默认 1. |
-| `VIDEO_MODEL_POOL_BUILD_TIMEOUT` | `60` | video 池满 + 并发 miss 排队等显存的超时 (秒), 超时 503; video build 比图片慢, 默认 60. |
-| `VIDEO_TRACKER_MAX_WINDOW_FRAMES` | `16` | 单次 init_state 一次性加载的最大帧数 (安全上限, 防超长窗口灌爆显存); 超此值的窗口拒绝. |
-| `VIDEO_TRACKER_MAX_CONTEXT_FRAMES` | `64` | 同一 SAM2 predictor session 可覆盖的最大源帧数。大于 window 才启用跨窗 context；提高前需按目标 GPU 验收峰值。 |
-| `VIDEO_IDLE_UNLOAD_SECONDS` | `600` | video 池独立 idle 卸载 (与图片池 IDLE_UNLOAD_SECONDS 各自计时); &lt;=0 关闭. |
-| `GROUNDED_SAM2_MANAGED_LIFECYCLE_VERIFIED` | `0` | 仅在 Grounded-SAM2 完成实卡 image/video/双池/full-unload 验收后设为 1。 只接受字面量 0 或 1；其他值拒绝启动。未验证时 /setup 不发布 managed_lifecycle，且拒绝切入 enforce gate。 |
-
-## SAM 3 official plugin (GPU profile gpu-sam3)
-
-| 变量 | 默认值 | 说明 |
-|---|---|---|
-| `SAM3_EMBEDDING_CACHE_SIZE` | `32` | Embedding cache LRU 容量; A100 充裕可调到 64, 4060 别部 sam3. |
-| `SAM3_SCORE_THRESHOLD` | `0.5` | SAM 3 PCS text / exemplar 路径 score 过滤阈值; 召回不足下调到 0.3, 误检多调到 0.6. |
-| `SAM3_LOG_LEVEL` | `INFO` | Backend 日志级别 (DEBUG / INFO / WARNING). |
-| `SAM3_IDLE_UNLOAD_SECONDS` | `600` | 空闲 N 秒后自动卸载模型释放显存 (sam3 开 inst FP16 ~5.8GB, 与 grounded-sam2 并存强烈建议保留); &lt;=0 关闭定时卸载, 仍可通过 POST /unload 手动卸载. 下次 /predict 自动懒重载 (冷启动 ~8-12s). |
-| `SAM3_IDLE_CHECK_INTERVAL` | `60` | idle 检查器轮询间隔 (默认 60s). |
-| `SAM3_MODEL_POOL_BUILD_TIMEOUT` | `120` | 三个模型池等待冷构建的超时 (秒); 超时后真实 builder 仍由 backend 跟踪至结束。 |
-| `SAM3_VIDEO_MAX_WINDOW_FRAMES` | `16` | Multiplex video single-window bound; qualify larger values on the target GPU. |
-| `SAM3_PVS_MAX_WINDOW_FRAMES` | `16` | SAM3 interactive PVS 单窗与同一 session context 的帧数上限。context 大于 window 才启用跨窗续追。 |
-| `SAM3_PVS_MAX_CONTEXT_FRAMES` | `64` | — |
-| `SAM3_MANAGED_LIFECYCLE_VERIFIED` | `0` | 仅在当前部署完成 image/multiplex/PVS 真实推理与全池显存回落验收后设为 1。 只接受字面量 0 或 1；其他值拒绝启动。未验证时 /setup 不发布 managed_lifecycle，且拒绝切入 enforce gate。 |
-
-## ML Backend GPU 分卡 (多卡机器可选)
-
-| 变量 | 默认值 | 说明 |
-|---|---|---|
-| `GSAM2_GPU_DEVICE_ID` | `0` | 各 GPU plugin overlay 的 deploy.reservations.devices.device_ids 固定物理显卡， Compose 同时传给容器作为物理卡身份。 NVIDIA runtime 可能把 PID 1 的 NVIDIA_VISIBLE_DEVICES 重写为 void；后端会 报告 Compose 从同一 *_GPU_DEVICE_ID 派生的 token，不用逻辑 cuda:0 猜测物理卡。 默认 GSAM2/YOLO/ONNXTOOLS/RAPIDOCR 占卡 0、SAM3 占卡 1, 双卡机器可错开显存。 单卡机器必须把 SAM3_GPU_DEVICE_ID 覆盖成 0, 否则容器找不到卡 1 起不来。 每个 backend 只允许一个物理 GPU/MIG；0,1、多 UUID 或已暴露 GPU 的 all 会在启动时拒绝。 |
-| `SAM3_GPU_DEVICE_ID` | `1` | — |
-| `YOLO_GPU_DEVICE_ID` | `0` | — |
-| `ONNXTOOLS_GPU_DEVICE_ID` | `0` | — |
-| `RAPIDOCR_GPU_DEVICE_ID` | `0` | — |
-
 ## DuckDB 离线分析视图（ROADMAP §1.6）
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `DUCKDB_PATH` | `./data/duckdb/analytics.duckdb` | Celery worker 每日 02:30 UTC 增量同步 task_events + audit_logs 到这个 DuckDB 文件; FastAPI /admin/analytics 端点以 read_only 模式读取它出固定面板. Docker 部署: worker 容器把 host ./data/duckdb 挂到 /var/lib/duckdb; 本地 API 进程跑 host 时直接读 host 文件 (单 writer 多 reader). PostgreSQL *_test / *_e2e 库未显式配置时，自动使用当前 checkout 下 .artifacts/analytics/数据库标识哈希.duckdb；测试 seed 与 API 必须 使用同一 checkout 和数据库。显式路径优先，但截图 seed 拒绝共享开发默认文件。 |
+| `DUCKDB_PATH` | `./data/analytics/analytics.duckdb` | Celery worker 每日 02:30 UTC 增量同步 task_events + audit_logs 到这个 DuckDB 文件; FastAPI /admin/analytics 端点以 read_only 模式读取它出固定面板. Docker 部署: worker 容器把 host ${YOAO_DATA_DIR:-./data}/analytics 挂到 /var/lib/yoao/analytics; 本地 API 进程跑 host 时直接读 host 文件 (单 writer 多 reader). PostgreSQL *_test / *_e2e 库未显式配置时，自动使用当前 checkout 下 .artifacts/analytics/数据库标识哈希.duckdb；测试 seed 与 API 必须 使用同一 checkout 和数据库。显式路径优先，但截图 seed 拒绝共享开发默认文件。 |
 
 ## 部署环境
 
@@ -485,9 +368,9 @@ last_reviewed: 2026-12-17
 | 变量 | 默认值 | 说明 |
 |---|---|---|
 | `LAN_BIND_IP` | `192.168.1.20` | 固定局域网网卡地址；3030 和 8080 都由 Caddy 提供 HTTPS。 |
-| `AAP_SHARED_NETWORK` | `ai-annotation-platform_default` | 现有 PostgreSQL / MinIO / 模型服务所在 Docker 网络。 |
-| `AAP_IMAGE_TAG` | `local-production` | 应用镜像的源代码标识；每次部署保留旧标识用于回退。 |
-| `AAP_PRODUCTION_STATE_DIR` | `/srv/aap-production` | 权限 0700 的本机目录；migration-database-url 文件只提供给一次性迁移服务。 |
+| `YOAO_SHARED_NETWORK` | `ai-annotation-platform_default` | 现有 PostgreSQL / MinIO / 模型服务所在 Docker 网络。 |
+| `YOAO_IMAGE_TAG` | `local-production` | 应用镜像的源代码标识；每次部署保留旧标识用于回退。 |
+| `YOAO_PRODUCTION_STATE_DIR` | `/srv/yoao-production` | 权限 0700 的本机目录；migration-database-url 文件只提供给一次性迁移服务。 |
 
 ## Playwright 专用 seed/login/cleanup 路由总闸，默认关闭。开启后仍只允许连接
 
@@ -501,8 +384,8 @@ last_reviewed: 2026-12-17
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `DATA_ROOT` | `/srv/annotation-data` | 默认 docker compose 用 Docker 托管的命名卷 (落在 /var/lib/docker/volumes)。 想把所有命名卷 (pgdata/minio/模型权重/监控) 集中到宿主机统一目录便于 备份/迁移/指定磁盘, 叠加 docker-compose.hostvols.yml 并设 DATA_ROOT: export DATA_ROOT=/srv/annotation-data   # 绝对路径, 子目录须先 mkdir docker compose -f docker-compose.yml -f docker-compose.hostvols.yml up -d 想固化成默认 (免每次敲 -f), 取消下面两行注释: |
-| `COMPOSE_FILE` | `docker-compose.yml:docker-compose.hostvols.yml` | — |
+| `DATA_ROOT` | `/srv/annotation-data` | 叠加 infra/compose/docker-compose.hostvols.yml 时使用宿主机绝对路径。 新部署先在该目录下创建 infra/postgres、infra/minio、infra/prometheus、infra/grafana。 只重定向 pgdata、rustfsdata、prometheus_data、grafana_data，不影响 YOAO_DATA_DIR 或模型权重卷。 |
+| `COMPOSE_FILE` | `docker-compose.yml:infra/compose/docker-compose.hostvols.yml` | 开发环境固定使用这些 Compose 文件时取消注释。 |
 
 ## 工作树运行时内部标识
 
@@ -511,7 +394,7 @@ last_reviewed: 2026-12-17
 | `YOAO_WORKTREE_MODE` | `—` | 由 pnpm dev:worktree 向子进程注入 dev/test/e2e；不要手工配置。 pytest / Playwright 据此拒绝在 dev 模式运行破坏性测试；测试连接、队列和存储也由入口覆盖。 |
 | `YOAO_WORKTREE_RESOURCE_ROOT` | `—` | 启动器注入当前 checkout 的规范绝对路径；夹具据此核对 manifest 和资源归属。不要手工配置。 |
 
-## Identity 签发由 API 内嵌提供，邮件由 docker-compose.identity.yml 独立投递
+## Identity 签发由 API 内嵌提供，邮件由 infra/compose/docker-compose.identity.yml 独立投递
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
@@ -522,70 +405,14 @@ last_reviewed: 2026-12-17
 | `IDENTITY_EMBEDDED_SIGNING_SECRET_FILE` | `—` | — |
 | `IDENTITY_AUTH_DATABASE_URL` | `—` | 可选函数专用准入 LOGIN；两项二选一，使用 postgresql://，留空沿用当前应用连接。 |
 | `IDENTITY_AUTH_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_KEY_DATABASE_URL` | `—` | 内嵌 API key 命令可用独立的两项函数 LOGIN；每对 DSN / 文件最多一项。 |
-| `IDENTITY_KEY_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_SESSION_DATABASE_URL` | `—` | 内嵌核心会话命令可用独立三函数 LOGIN；登录计数复用 REDIS_URL。 |
-| `IDENTITY_SESSION_DATABASE_URL_FILE` | `—` | — |
 | `IDENTITY_ACCOUNT_DATABASE_URL` | `—` | 自助账户命令的三函数 LOGIN，与单函数在线扫描 LOGIN 分开授权。 |
 | `IDENTITY_ACCOUNT_DATABASE_URL_FILE` | `—` | — |
 | `IDENTITY_PRESENCE_DATABASE_URL` | `—` | — |
 | `IDENTITY_PRESENCE_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_GROUP_DATABASE_URL` | `—` | 内嵌 API 分组目录／指派可选 GROUP 两函数 LOGIN；留空使用当前 caller transaction。 |
-| `IDENTITY_GROUP_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_DIRECTORY_DATABASE_URL` | `—` | User directory reads use an optional two-function Identity LOGIN; leave empty for the caller transaction. |
-| `IDENTITY_DIRECTORY_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_ADMIN_PASSWORD_DATABASE_URL` | `—` | Administrator password reset uses its own optional two-function Identity LOGIN. |
-| `IDENTITY_ADMIN_PASSWORD_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_PLATFORM_ROLE_DATABASE_URL` | `—` | Platform-role previews and changes use a separate optional two-function LOGIN. |
-| `IDENTITY_PLATFORM_ROLE_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_SUSPENSION_DATABASE_URL` | `—` | Administrator suspension and reactivation use an optional two-function LOGIN. |
-| `IDENTITY_SUSPENSION_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_DELETION_DATABASE_URL` | `—` | Administrator soft deletion uses an optional two-function LOGIN. |
-| `IDENTITY_DELETION_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_OFFBOARDING_DATABASE_URL` | `—` | Offboarding preview and commit use an optional three-function Identity LOGIN. |
-| `IDENTITY_OFFBOARDING_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_BRIEFS_DATABASE_URL` | `—` | Optional function-only profile reads; empty uses the API caller transaction. |
-| `IDENTITY_BRIEFS_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_INVITATION_DATABASE_URL` | `—` | 邀请 producer 可用窄 LOGIN；专用邮件 sender 的凭据见下方，不给 API。 |
-| `IDENTITY_INVITATION_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_INVITATION_MAIL_TIMEOUT_SECONDS` | `60` | — |
-| `IDENTITY_INVITATION_FRONTEND_BASE_URL` | `http://localhost:5173` | — |
-| `IDENTITY_DEACTIVATION_DATABASE_URL` | `—` | 自助注销用户命令与到期 operator 命令使用不同能力；每对 DSN／文件最多设置一项。 |
-| `IDENTITY_DEACTIVATION_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_DEACTIVATION_OPERATOR_DATABASE_URL` | `—` | — |
-| `IDENTITY_DEACTIVATION_OPERATOR_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_RECOVERY_DATABASE_URL` | `—` | 内嵌恢复 producer 默认用调用方事务；选用显式 DSN 时必须指向同一 owner database。 远程 issuer 模式由 issuer 持有 Recovery DSN 和加密 key，不向 API 挂载。 |
-| `IDENTITY_RECOVERY_DATABASE_URL_FILE` | `—` | — |
+| `IDENTITY_INVITATION_MAIL_TIMEOUT_SECONDS` | `60` | 邀请邮件投递超时（秒）；专用邮件 sender 的凭据见下方，不给 API。 |
 | `IDENTITY_RECOVERY_MAIL_KEY` | `—` | 本地 producer 与 sender 使用同一独立 Fernet key，值／文件二选一。 旧待投递邮件须沿用原 key；旧环境自动派生过时离线从原有效 JWT root 派生一次，不把 JWT root 给 sender。 |
 | `IDENTITY_RECOVERY_MAIL_KEY_FILE` | `—` | — |
-| `IDENTITY_RUNTIME_DATABASE_URL_FILE` | `—` | 以下参数供自管外部 issuer 的部署使用，包括独立签名密钥、私有 bearer、各函数 LOGIN 与登录 Redis。 Redis 身份只需 login_failed:* 及客户端连接所需命令。签发密钥需与该部署原有效 JWT 密钥一致。 |
-| `IDENTITY_RUNTIME_KEY_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_RUNTIME_SESSION_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_RUNTIME_ACCOUNT_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_RUNTIME_PRESENCE_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_RUNTIME_GROUP_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_RUNTIME_DIRECTORY_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_RUNTIME_ADMIN_PASSWORD_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_RUNTIME_PLATFORM_ROLE_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_RUNTIME_SUSPENSION_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_RUNTIME_DELETION_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_RUNTIME_OFFBOARDING_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_RUNTIME_INVITATION_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_RUNTIME_DEACTIVATION_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_RUNTIME_DEACTIVATION_OPERATOR_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_RUNTIME_RECOVERY_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_RUNTIME_LOGIN_REDIS_URL_FILE` | `—` | — |
-| `IDENTITY_RUNTIME_TOKEN_FILE` | `—` | — |
-| `IDENTITY_RUNTIME_ADMISSION_TOKEN_FILE` | `—` | — |
-| `IDENTITY_RUNTIME_ACTOR_STATUS_DATABASE_URL_FILE` | `—` | — |
-| `IDENTITY_RUNTIME_SIGNING_SECRET_FILE` | `—` | 上述 admission-only bearer／单函数状态 DSN 由独立 issuer 按需持有，不用于 API 的常规绑定。 |
-| `IDENTITY_RUNTIME_EXPIRE_MINUTES` | `1440` | — |
-| `IDENTITY_RUNTIME_EMAIL_VERIFICATION_REQUIRED` | `false` | — |
-| `IDENTITY_RUNTIME_LOGIN_CAPTCHA_THRESHOLD` | `5` | — |
-| `IDENTITY_RUNTIME_LOGIN_FAILED_WINDOW_SECONDS` | `3600` | — |
-| `IDENTITY_RUNTIME_ALLOW_OPEN_REGISTRATION` | `false` | — |
-| `IDENTITY_RUNTIME_FRONTEND_BASE_URL` | `http://localhost:3000` | — |
-| `IDENTITY_MAIL_NETWORK` | `default` | docker-compose.identity.yml 启动 identity-mail-v2。两个 DSN 分别使用 MailV2 四函数和 Settings SMTP 三函数 LOGIN。 邮件进程与签发端使用相同的 Fernet key。Compose 网络默认为 default，局域网生产部署使用 shared。 |
+| `IDENTITY_MAIL_NETWORK` | `default` | infra/compose/docker-compose.identity.yml 启动 identity-mail-v2。两个 DSN 分别使用 MailV2 四函数和 Settings SMTP 三函数 LOGIN。 邮件进程与签发端使用相同的 Fernet key。Compose 网络默认为 default，局域网生产部署使用 shared。 |
 | `IDENTITY_RUNTIME_MAIL_V2_DATABASE_URL_FILE` | `—` | — |
 | `IDENTITY_RUNTIME_MAIL_SETTINGS_DATABASE_URL_FILE` | `—` | — |
 | `IDENTITY_RUNTIME_RECOVERY_MAIL_KEY_FILE` | `—` | — |
@@ -606,29 +433,21 @@ last_reviewed: 2026-12-17
 | `NOTIFICATION_PUBLISH_REDIS_URL_FILE` | `—` | — |
 | `NOTIFICATION_PUBLISH_DATABASE_URL` | `—` | 默认由 Beat 每 10 秒恢复耐久投递，是否启用独立 Identity 与之无关。 窄发布 DSN 可仅注入实际 relay worker；独立 publisher 必须使用该仅函数 LOGIN。 |
 | `NOTIFICATION_PUBLISH_DATABASE_URL_FILE` | `—` | — |
-| `NOTIFICATION_PUBLICATION_URL` | `—` | LAN 部署可叠加 docker-compose.notifications-publisher.yml。独立发布进程接管耐久投递，Beat 停止调度该任务。 API／producer 使用下列私网 origin 和 bearer，远程故障不回退到 Redis。 |
+| `NOTIFICATION_PUBLICATION_URL` | `—` | LAN 部署可叠加 infra/compose/docker-compose.notifications-publisher.yml。独立发布进程接管耐久投递，Beat 停止调度该任务。 API／producer 使用下列私网 origin 和 bearer，远程故障不回退到 Redis。 |
 | `NOTIFICATION_PUBLICATION_TOKEN` | `—` | — |
 | `NOTIFICATION_PUBLICATION_TOKEN_FILE` | `—` | — |
 | `NOTIFICATION_PUBLISH_API_TOKEN_FILE` | `—` | overlay 宿主 secret：同一个即时发布 bearer，挂载到 publisher 和所需调用进程。 |
-| `NOTIFICATION_CHANNEL_ENCRYPTION_KEY` | `—` | 外部通知通道插件：Bearer 令牌 Fernet 加密密钥（与 SECRET_KEY 独立；未配置时写路径失败关闭）。 |
-| `NOTIFICATION_CHANNEL_ENCRYPTION_KEY_FILE` | `—` | — |
-| `NOTIFICATION_CHANNEL_HOST_ALLOWLIST` | `—` | 外部通知通道 SSRF 允许列表：私网主机的域名/IP/CIDR（留空仅允许公网 HTTPS）。 |
-| `NOTIFICATION_CHANNEL_ALLOW_INSECURE_HTTP_HOSTS` | `—` | 外部通知通道允许明文 http:// 的私网主机列表（仅限私网/容器网，留空强制 HTTPS）。 |
-| `PERSONAL_NOTIFICATION_EGRESS_HOST_ALLOWLIST` | `—` | 个人免部署自定义 Webhook / 自建 Bark 公网域名白名单（仅限公网 HTTPS，禁止私网与回环地址；留空拒绝自定义域名）。 |
 | `NOTIFICATION_CHANNEL_DELIVERY_DATABASE_URL` | `—` | 可选：专用外部通知投递受限数据库账号（yoao_notification_channel_delivery_client）DSN。 |
 | `NOTIFICATION_CHANNEL_DELIVERY_DATABASE_URL_FILE` | `—` | — |
 | `NOTIFICATION_CHANNEL_VERIFY_RATE_LIMIT_PER_MINUTE` | `5` | 每用户每通道 verify-address 限流上限（次/分钟，1..60）与 Beat 扫描间隔（秒，2..300）。 |
 | `NOTIFICATION_CHANNEL_SWEEP_INTERVAL_SECONDS` | `10` | — |
-| `FORMAT_ADAPTER_ENCRYPTION_KEY` | `—` | 外部格式适配器插件：Bearer 令牌 Fernet 加密密钥（与 SECRET_KEY 独立；未配置时写路径失败关闭）。 |
-| `FORMAT_ADAPTER_ENCRYPTION_KEY_FILE` | `—` | — |
-| `FORMAT_ADAPTER_HOST_ALLOWLIST` | `—` | 外部格式适配器 SSRF 允许列表：私网主机的域名/IP/CIDR（留空仅允许公网 HTTPS）。 |
-| `FORMAT_ADAPTER_ALLOW_INSECURE_HTTP_HOSTS` | `—` | 外部格式适配器允许明文 http:// 的私网主机列表（仅限私网/容器网，留空强制 HTTPS）。 |
-| `INFERENCE_PLUGIN_PRIVATE_HOST_ALLOWLIST` | `—` | 直连推理插件 SSRF 私网允许列表：私网主机的域名/IP/CIDR（留空拒绝私网地址）。 |
-| `INFERENCE_PLUGIN_LOOPBACK_HOST_ALLOWLIST` | `—` | 直连推理插件本地回环允许列表（仅裸机 venv/conda 本地直连或本地验收时显式配置，如 127.0.0.1,::1,localhost）。 |
-| `PLUGIN_CATALOG_SOURCE_HOST_ALLOWLIST` | `—` | 第三方插件市场 URL 清单预检允许列表：放行内网 Git 仓库或清单源主机（留空仅允许公网 HTTPS）。 |
+| `YOAO_EDITION` | `team` | 运行版本模式（team | personal）；默认 team。team 下项目显式启用已就绪推理服务；personal 下兼容且活跃的服务按需自动对项目可用（显式停用仍生效）。 |
+| `YOAO_RUNTIME` | `compose` | 运行时模式: compose | host | desktop（仅决定基础设施/会话管理，不授予个人版或超管权限） |
+| `PLUGIN_SECURITY_PROFILE` | `default` | 部署级插件安全档位（default | strict）；默认 default，仅需多租户或公网高隔离时显式设为 strict。 |
+| `TRUSTED_INTERNAL_NETWORKS` | `—` | 仅在 PLUGIN_SECURITY_PROFILE=strict 时生效：受信任内网 CIDR/主机列表（逗号分隔或 JSON 数组）。 |
 | `PLUGIN_OFFICIAL_CATALOG_REPO` | `YOAO-Labs/YOAO-Plugins` | 官方插件目录远端同步源（owner/repo 或 https://github.com/owner/repo）与默认引用（分支/标签/提交）。 |
 | `PLUGIN_OFFICIAL_CATALOG_REF` | `main` | — |
-| `PLUGIN_CATALOG_CACHE_DIR` | `—` | 官方插件目录本地原子缓存目录（留空默认 $XDG_CACHE_HOME/ai-annotation-platform/plugin-catalog，未设置则回退 ~/.cache/ai-annotation-platform/plugin-catalog；相对路径按仓库根目录解析）。 |
+| `PLUGIN_CATALOG_CACHE_DIR` | `—` | 官方插件目录本地原子缓存目录（留空默认 $YOAO_CACHE_DIR/plugin-catalog，未设置则回退 $XDG_CACHE_HOME/yoao/plugin-catalog 或 ~/.cache/yoao/plugin-catalog；相对路径按仓库根目录解析）。 |
 | `PLUGIN_CATALOG_GITHUB_TOKEN` | `—` | 可选：访问 GitHub API 同步官方插件目录时的访问令牌（提高限额或访问私有镜像仓库）。 |
 
 ## 独立 Assets 来源服务（可选，不进入默认 Compose）
@@ -673,6 +492,7 @@ last_reviewed: 2026-12-17
 | `ASSETS_SOURCE_CONNECTOR_ENCRYPTION_KEY_FILE` | `—` | — |
 | `ASSETS_SOURCE_CONNECTOR_HOST_ALLOWLIST` | `[]` | Settings 数据库覆盖不存在时使用的部署回退；必须为 JSON 字符串数组，空数组不允许连接器目标出网。 |
 | `ASSETS_SOURCE_SFTP_KNOWN_HOSTS_FILE` | `—` | 可选只读 known_hosts 文件；容器内路径必须可读，未知 SFTP 主机仍被拒绝。 |
+| `SSH_KNOWN_HOSTS_FILE` | `—` | 容器化 Celery/API 可选挂载宿主机 known_hosts（如 ~/.ssh/known_hosts）；留空默认挂载 /dev/null 拒绝未知主机。 无 Docker 宿主机直连模式直接按本机 SSH 配置与显式连接器配置读取，无需仓库内 config/ssh 目录。 |
 | `ASSETS_SOURCE_S3_ENDPOINT` | `—` | I/O origin 供服务访问；public origin 供浏览器签名访问，签名后不替换 Host。 |
 | `ASSETS_SOURCE_S3_PUBLIC_ENDPOINT` | `—` | — |
 | `ASSETS_SOURCE_S3_REGION` | `us-east-1` | — |
@@ -809,7 +629,7 @@ last_reviewed: 2026-12-17
 | `ASSETS_MEDIA_S3_REGION` | `us-east-1` | — |
 | `ASSETS_MEDIA_DATASETS_BUCKET` | `—` | — |
 | `ASSETS_MEDIA_CACHE_BUCKET` | `—` | — |
-| `ASSETS_MEDIA_INPUTS_BUCKET` | `—` | 独立 Assets Media 控制端和图片 Worker 的输入桶；Compose 默认继承 MINIO_INPUTS_BUCKET。 |
+| `ASSETS_MEDIA_INPUTS_BUCKET` | `—` | 独立 Assets Media 控制端和图片 Worker 的输入桶；Compose 默认继承 S3_INPUTS_BUCKET。 |
 | `AAP_ASSETS_ADDITIONAL_ORIGINAL_ENDPOINT` | `http://private-minio:9000` | 可选的只读原始对象目标：仅 owner 许可且端点、桶及物理身份完全匹配时使用。 API、独立 Media 控制/执行器和 Images 执行器必须配置相同端点与桶；使用仅允许读取的独立凭据。 未使用时保持全部未设置；使用时四项全部必填。密钥可改用对应的 _FILE 变量，不能同时设置。 |
 | `AAP_ASSETS_ADDITIONAL_ORIGINAL_BUCKET` | `fixture-originals` | — |
 | `AAP_ASSETS_ADDITIONAL_ORIGINAL_ACCESS_KEY` | `—` | — |
@@ -843,7 +663,7 @@ last_reviewed: 2026-12-17
 | `ASSETS_IMAGES_S3_ACCESS_KEY_FILE` | `—` | — |
 | `ASSETS_IMAGES_S3_SECRET_KEY_FILE` | `—` | — |
 | `ASSETS_IMAGES_POLL_SECONDS` | `5` | — |
-| `ASSETS_IMAGES_LEGACY_BUCKET` | `—` | 留空依次使用 MINIO_BUCKET / MINIO_BUCKET_ANNOTATIONS；独立进程必须显式选定历史 Task 桶。 |
+| `ASSETS_IMAGES_LEGACY_BUCKET` | `—` | 留空依次使用 S3_BUCKET / S3_BUCKET_ANNOTATIONS；独立进程必须显式选定历史 Task 桶。 |
 | `ASSETS_IMAGES_SRGB_PROFILE` | `—` | 留空使用 IMAGE_PYRAMID_SRGB_PROFILE，再使用镜像内的 ICC 文件。 |
 | `ASSETS_IMAGES_NATIVE_STORAGE_URL` | `—` | 可选 Native 保存目标签名绑定；只有启用 Native 金字塔的部署才设置。 URL 与对应 token(_FILE) 必须成对，部分配置拒绝启动；未配置时该调用方保持关闭， 不读取当前缓存桶凭据，也不回退到其他签名方。token 内容分别与 Source 的 ASSETS_SOURCE_NATIVE_PYRAMID_WRITER_TOKEN / READER_TOKEN 相同，但使用各自可读文件。 URL 必须是实际进程可达 origin：Compose 内默认使用 http://assets-source:8767， 宿主直跑的 API/Celery 必须改用映射地址，不能使用容器 DNS 名。 图片执行器与 API 本地执行器（writer）： |
 | `ASSETS_IMAGES_NATIVE_STORAGE_TOKEN` | `—` | — |
@@ -875,10 +695,6 @@ last_reviewed: 2026-12-17
 | `INFERENCE_HEALTH_OBSERVATION_TOKEN` | `—` | — |
 | `INFERENCE_HEALTH_OBSERVATION_TOKEN_FILE` | `—` | — |
 | `INFERENCE_HEALTH_OBSERVATION_TIMEOUT_SECONDS` | `90` | — |
-| `INFERENCE_REGISTRY_INGRESS_URL` | `—` | — |
-| `INFERENCE_REGISTRY_INGRESS_TOKEN` | `—` | — |
-| `INFERENCE_REGISTRY_INGRESS_TOKEN_FILE` | `—` | — |
-| `INFERENCE_REGISTRY_INGRESS_TIMEOUT_SECONDS` | `90` | — |
 | `INFERENCE_ROUTING_URL` | `—` | — |
 | `INFERENCE_ROUTING_TOKEN` | `—` | — |
 | `INFERENCE_ROUTING_TOKEN_FILE` | `—` | — |
@@ -900,7 +716,7 @@ last_reviewed: 2026-12-17
 | `INFERENCE_HOST` | `127.0.0.1` | Select a nonempty direct value OR its _FILE. Never pass these DSNs to API/Celery. |
 | `INFERENCE_PORT` | `8768` | — |
 | `INFERENCE_MAX_CONCURRENCY` | `8` | — |
-| `INFERENCE_REQUIRED_CAPABILITIES` | `pipelines,backend_probe,health_observation,registry_ingress,routing,execution,backend_control,gpu` | — |
+| `INFERENCE_REQUIRED_CAPABILITIES` | `pipelines,backend_probe,health_observation,routing,execution,backend_control,gpu` | — |
 | `INFERENCE_ROUTING_HEALTH_MAX_AGE_SECONDS` | `90` | — |
 | `INFERENCE_ROUTING_LEASE_TTL_SECONDS` | `120` | — |
 | `INFERENCE_CONTROL_TOKEN` | `—` | — |
@@ -915,8 +731,6 @@ last_reviewed: 2026-12-17
 | `INFERENCE_HEALTH_OBSERVATION_DATABASE_URL_FILE` | `—` | — |
 | `INFERENCE_HEALTH_DATA_DATABASE_URL` | `—` | — |
 | `INFERENCE_HEALTH_DATA_DATABASE_URL_FILE` | `—` | — |
-| `INFERENCE_REGISTRY_INGRESS_DATABASE_URL` | `—` | — |
-| `INFERENCE_REGISTRY_INGRESS_DATABASE_URL_FILE` | `—` | — |
 | `INFERENCE_ROUTING_DATABASE_URL` | `—` | — |
 | `INFERENCE_ROUTING_DATABASE_URL_FILE` | `—` | — |
 | `INFERENCE_GPU_DATABASE_URL` | `—` | — |
@@ -944,7 +758,7 @@ last_reviewed: 2026-12-17
 | `INFERENCE_GPU_ENDPOINT_GPU_CONTROL_DATABASE_URL` | `—` | — |
 | `INFERENCE_GPU_ENDPOINT_GPU_CONTROL_DATABASE_URL_FILE` | `—` | — |
 
-## Host files mounted only into docker-compose.inference.yml's owner container.
+## Host files mounted only into infra/compose/docker-compose.inference.yml's owner container.
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
@@ -955,8 +769,6 @@ last_reviewed: 2026-12-17
 | `INFERENCE_RUNTIME_HEALTH_OBSERVATION_DATABASE_URL_FILE` | `—` | — |
 | `INFERENCE_RUNTIME_HEALTH_OBSERVATION_TOKEN_FILE` | `—` | — |
 | `INFERENCE_RUNTIME_HEALTH_DATA_DATABASE_URL_FILE` | `—` | — |
-| `INFERENCE_RUNTIME_REGISTRY_INGRESS_DATABASE_URL_FILE` | `—` | — |
-| `INFERENCE_RUNTIME_REGISTRY_INGRESS_TOKEN_FILE` | `—` | — |
 | `INFERENCE_RUNTIME_ROUTING_DATABASE_URL_FILE` | `—` | — |
 | `INFERENCE_RUNTIME_ROUTING_TOKEN_FILE` | `—` | — |
 | `INFERENCE_RUNTIME_MODEL_EXECUTION_TOKEN_FILE` | `—` | — |
@@ -977,13 +789,12 @@ last_reviewed: 2026-12-17
 | `INFERENCE_RUNTIME_GPU_ENDPOINT_HEALTH_OBSERVATION_DATABASE_URL_FILE` | `—` | — |
 | `INFERENCE_RUNTIME_GPU_ENDPOINT_GPU_CONTROL_DATABASE_URL_FILE` | `—` | — |
 
-## Model process route controller; use the Registry's configured bearer.
+## Plugin process runtime credential file; single source for /setup, /predict, /control/*, and /v1/yoao-routing/*.
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `ROUTE_CONTROL_TOKEN` | `—` | 值／文件恰好选择一项。旧名 AAP_ROUTE_CONTROL_TOKEN(_FILE) 与 AAP_ROUTE_REGISTRY_ID 任一非空时后端拒绝启动， 错误只报告旧键名，不输出值；迁移时删除旧键而不是保留双写。 |
-| `ROUTE_CONTROL_TOKEN_FILE` | `—` | — |
-| `ROUTE_REGISTRY_ID` | `—` | 路由注册表实例身份；与已安装插件制品共用。旧名 AAP_ROUTE_REGISTRY_ID 非空时拒绝启动。 |
+| `YOAO_PLUGIN_TOKEN_FILE` | `—` | Unset on loopback allows tokenless local development; unset on non-loopback fails closed. |
+| `ROUTE_REGISTRY_ID` | `—` | Route registry instance identity shared with installed plugin artifacts. |
 
 ## Audit 默认由 maintenance worker + Beat 调度；以下为显式运维 CLI 和管理员只读选项
 

@@ -75,8 +75,6 @@ last_reviewed: 2026-12-17
 - **SMTP 密码语义**：界面不回显密码，仅显示 `password_set`。不填 = 保留现值；填新值 = 替换；「清除密码」= 写入空密码覆盖（即使部署配了密码也不用）；需用「恢复部署默认」才回到部署密码。测试邮件由 Identity 执行器按**已保存**配置发送至当前账号邮箱，成功仅证明本次投递。
 - **仅限环境变量的配置**：`SECRET_KEY`、`DATABASE_URL`、`TURNSTILE_SECRET_KEY`、`NOTIFICATION_CHANNEL_ENCRYPTION_KEY` 等密钥与部署拓扑参数留在环境变量中（非敏感基线可在部署基线只读核对），完整清单见[环境变量参考](../../dev/reference/env-vars)。
 
-### ML 服务认证与维护
+### 推理服务认证与维护
 
-- **范围**：仅列出 `ML_MANAGED_BACKEND_URLS` 中的可信地址（默认含 YOLO、ONNXTools、RapidOCR；Grounded-SAM2 / SAM3 需部署管理员显式加入），**不是**插件安装清单，出现不代表服务已运行。
-- **认证同步**：「初始化 / 同步」会补齐私有凭据、校验认证并同步无认证/系统托管实例，保留已有手动 Token；未注册服务仅初始化凭据，不会自动注册或启用。系统托管仍发凭据，选 None 才不发。详见[模型服务接入、路由与认证](../../dev/concepts/ml-backend-routing-and-auth)。
-- **镜像与容器维护**：依赖部署管理员先安装[宿主机维护程序](../../ops/deploy/ml-backend-maintenance)。更新时先拉取并核验固定镜像摘要（核验失败不停止原容器），再等待正常退出后重建。期间服务短暂不可用，内存缓存和空闲追踪会话会清空，持久权重与标注不受影响；容器健康不代表认证与实际推理已通过验收。
+在[插件市场](/plugins/manage/inference-install)管理推理插件与直连服务的凭据。接入、激活和项目启用分别检查。

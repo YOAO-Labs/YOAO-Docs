@@ -76,7 +76,7 @@ docker compose --env-file .env.production \
 | `MINIO_AVATARS_BUCKET` / `MINIO_TRAINING_BUCKET` | `avatars` / `training` | 头像与训练冻结包；永久保留、纳入备份、不挂 lifecycle |
 | `MINIO_INPUTS_BUCKET` | `accepted-inputs` | 已受理推理输入桶；**必须启用 versioning**，不挂 lifecycle，不可与 `media-cache` 共用 |
 | `MINIO_DATA_DIR` / `MINIO_PUBLIC_URL` / `MINIO_USE_SSL` | `miniodata` / 空 / `false` | 卷或 bind 路径 / 外网签名 origin / 内部端点是否 TLS（公网 HTTPS 由 `MINIO_PUBLIC_URL` 决定） |
-| `ML_BACKEND_STORAGE_HOST` / `ML_BACKEND_DEFAULT_URL` | 空 | 模型可达对象存储 `host:port` / 注册表单预填 URL |
+| `ML_BACKEND_STORAGE_HOST` | 空 | 模型可达的对象存储地址 `host:port` |
 | `MASK_FORMAT_TEMP_QUOTA_BYTES` / `MAX_ENTRY_BYTES` / `MAX_ARCHIVE_FILES` / `MAX_COMPRESSION_RATIO` | `8 GiB` / `512 MiB` / `200000` / `100` | Mask 格式导入导出暂存与防压缩炸弹配额 |
 
 import 桶已移除应用自动创建的 7 天规则（已登记预标输入由账本精确清理）；export 保留 7 天规则。
@@ -375,7 +375,7 @@ docker compose exec -T postgres psql -U <schema-owner> -d annotation \
 
 ### 启用官方推理 GPU Service
 
-从 [YOAO-Plugins](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins/inference) 准备已审核镜像与模型资产，为拟启用插件配 `*_IMAGE` / `_IMAGE_DIGEST` / `_LIFECYCLE_SHA256`、`ML_MANAGED_BACKEND_URLS`、`ML_BACKEND_OBSERVE_URLS` 及实例级 `*_GPU_LIFECYCLE_{REGISTRY,RESOURCE}_ID`：
+从 [YOAO-Plugins](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins/inference) 准备已审核镜像与模型资产，为拟启用插件配 `*_IMAGE` / `_IMAGE_DIGEST` / `_LIFECYCLE_SHA256` 及实例级 `*_GPU_LIFECYCLE_{REGISTRY,RESOURCE}_ID`。启动容器后，在插件市场直连接入服务。
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.ml.yml -f docker-compose.ml-gsam2.yml --profile gpu up -d grounded-sam2-backend
