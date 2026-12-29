@@ -2,10 +2,10 @@
 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { emitGenerated } from "./_emit.mjs";
 import { DOCS_ROOT, resolvePluginSdkRepoRoot } from "./_repo-root.mjs";
 
-const SDK_ROOT = resolvePluginSdkRepoRoot("generate-plugin-sdk-reference");
 const PY_TARGET = resolve(DOCS_ROOT, "plugins/sdk/python.md");
 const JS_TARGET = resolve(DOCS_ROOT, "plugins/sdk/javascript.md");
 
@@ -43,43 +43,148 @@ const JS_EXPORT_GROUPS = [
   },
 ];
 
-function parseArrayLiteral(block) {
-  return [...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+export function parseTomlArray(text, openBracketIdx) {
+  if (text[openBracketIdx] !== "[") {
+    throw new Error(`Expected '[' at index ${openBracketIdx}`);
+  }
+  const items = [];
+  let depth = 0;
+  let i = openBracketIdx + 1;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === "#") {
+      while (i < text.length && text[i] !== "\n") i++;
+      continue;
+    }
+    if (ch === '"') {
+      i++;
+      let value = "";
+      let closed = false;
+      while (i < text.length) {
+        if (text[i] === "\\" && i + 1 < text.length) {
+          value += text[i + 1];
+          i += 2;
+          continue;
+        }
+        if (text[i] === '"') {
+          closed = true;
+          i++;
+          break;
+        }
+        value += text[i];
+        i++;
+      }
+      if (!closed) {
+        throw new Error("Unterminated double-quoted string in TOML array");
+      }
+      if (depth === 0) items.push(value);
+      continue;
+    }
+    if (ch === "'") {
+      i++;
+      const start = i;
+      while (i < text.length && text[i] !== "'") i++;
+      if (i >= text.length) {
+        throw new Error("Unterminated single-quoted string in TOML array");
+      }
+      if (depth === 0) items.push(text.slice(start, i));
+      i++;
+      continue;
+    }
+    if (ch === "[") {
+      depth++;
+      i++;
+      continue;
+    }
+    if (ch === "]") {
+      if (depth === 0) {
+        return { items, endIdx: i };
+      }
+      depth--;
+      i++;
+      continue;
+    }
+    i++;
+  }
+  throw new Error("Unterminated TOML array");
 }
 
-function parsePythonSdk() {
-  const versionPy = readFileSync(
-    resolve(SDK_ROOT, "packages/python/src/yoao_plugin_sdk/_version.py"),
-    "utf8",
+function findTableStart(toml, header) {
+  const escaped = header.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = new RegExp(`^[ \\t]*\\[${escaped}\\][ \\t]*(?:#[^\\n]*)?(?:\\r?\\n|$)`, "m").exec(
+    toml,
   );
-  const version = versionPy.match(/__version__\s*=\s*"([^"]+)"/)?.[1] ?? "unknown";
+  return match ? match.index + match[0].length : -1;
+}
 
-  const pyproject = readFileSync(resolve(SDK_ROOT, "packages/python/pyproject.toml"), "utf8");
+export function parseOptionalDependencies(pyproject) {
+  const start = findTableStart(pyproject, "project.optional-dependencies");
+  if (start === -1) return [];
+
+  const extras = [];
+  let pos = start;
+  while (pos < pyproject.length) {
+    const lineEndIdx = pyproject.indexOf("\n", pos);
+    const nextLinePos = lineEndIdx === -1 ? pyproject.length : lineEndIdx + 1;
+    const rawLine = pyproject.slice(pos, lineEndIdx === -1 ? pyproject.length : lineEndIdx);
+    const trimmed = rawLine.trim();
+
+    if (trimmed === "" || trimmed.startsWith("#")) {
+      pos = nextLinePos;
+      continue;
+    }
+    if (trimmed.startsWith("[")) {
+      break;
+    }
+
+    const keyMatch = rawLine.match(/^[ \t]*([A-Za-z0-9_-]+)[ \t]*=[ \t]*\[/);
+    if (!keyMatch) {
+      pos = nextLinePos;
+      continue;
+    }
+
+    const openBracketIdx = pos + keyMatch[0].length - 1;
+    const { items, endIdx } = parseTomlArray(pyproject, openBracketIdx);
+    if (keyMatch[1] !== "dev") {
+      extras.push({ name: keyMatch[1], deps: items });
+    }
+    const afterArrayLineEnd = pyproject.indexOf("\n", endIdx);
+    pos = afterArrayLineEnd === -1 ? pyproject.length : afterArrayLineEnd + 1;
+  }
+
+  return extras;
+}
+
+export function parsePythonPyproject(pyproject, version = "unknown") {
   const pkgName = pyproject.match(/^name\s*=\s*"([^"]+)"/m)?.[1] ?? "yoao-plugin-sdk";
   const requiresPython = pyproject.match(/^requires-python\s*=\s*"([^"]+)"/m)?.[1] ?? ">=3.10";
-  const baseDepsMatch = pyproject.match(/^dependencies\s*=\s*\[([\s\S]*?)^\]/m);
-  const baseDeps = baseDepsMatch ? parseArrayLiteral(baseDepsMatch[1]) : [];
-  const entrypointMatch = pyproject.match(
-    /\[project\.scripts\]\s*([\s\S]*?)(?:\n\[|\n*$)/,
-  );
-  const cliEntry = entrypointMatch?.[1].trim().replace(/\n+/g, "; ") ?? "";
 
-  const extrasSection = pyproject.match(
-    /\[project\.optional-dependencies\]\s*([\s\S]*?)\n\[/,
-  )?.[1] ?? "";
-  const extras = [];
-  const extraRe = /^([a-z0-9-]+)\s*=\s*\[([\s\S]*?)\]/gm;
-  let m;
-  while ((m = extraRe.exec(extrasSection)) !== null) {
-    if (m[1] === "dev") continue;
-    extras.push({ name: m[1], deps: parseArrayLiteral(m[2]) });
+  let baseDeps = [];
+  const baseDepsMatch = pyproject.match(/^dependencies\s*=\s*\[/m);
+  if (baseDepsMatch) {
+    const openBracketIdx = baseDepsMatch.index + baseDepsMatch[0].length - 1;
+    baseDeps = parseTomlArray(pyproject, openBracketIdx).items;
   }
+
+  const entrypointMatch = pyproject.match(/\[project\.scripts\]\s*([\s\S]*?)(?:\n\[|\n*$)/);
+  const cliEntry = entrypointMatch?.[1].trim().replace(/\n+/g, "; ") ?? "";
+  const extras = parseOptionalDependencies(pyproject);
 
   return { pkgName, version, requiresPython, baseDeps, cliEntry, extras };
 }
 
-function renderPythonSection() {
-  const { pkgName, version, requiresPython, baseDeps, cliEntry, extras } = parsePythonSdk();
+function parsePythonSdk(sdkRoot) {
+  const versionPy = readFileSync(
+    resolve(sdkRoot, "packages/python/src/yoao_plugin_sdk/_version.py"),
+    "utf8",
+  );
+  const version = versionPy.match(/__version__\s*=\s*"([^"]+)"/)?.[1] ?? "unknown";
+  const pyproject = readFileSync(resolve(sdkRoot, "packages/python/pyproject.toml"), "utf8");
+  return parsePythonPyproject(pyproject, version);
+}
+
+export function renderPythonSection(sdkInfo) {
+  const { pkgName, version, requiresPython, baseDeps, cliEntry, extras } = sdkInfo;
   const baseDepList = baseDeps.map((d) => `\`${d}\``).join("、") || "无";
   const lines = [
     "## 包信息与可选依赖（extras）",
@@ -101,9 +206,9 @@ function renderPythonSection() {
   return { content: lines.join("\n"), version, extraCount: extras.length };
 }
 
-function parseJsSdk() {
-  const pkg = JSON.parse(readFileSync(resolve(SDK_ROOT, "packages/js/package.json"), "utf8"));
-  const indexMjs = readFileSync(resolve(SDK_ROOT, "packages/js/src/index.mjs"), "utf8");
+function parseJsSdk(sdkRoot) {
+  const pkg = JSON.parse(readFileSync(resolve(sdkRoot, "packages/js/package.json"), "utf8"));
+  const indexMjs = readFileSync(resolve(sdkRoot, "packages/js/src/index.mjs"), "utf8");
   const exportsBySource = new Map();
   const exportRe = /export\s*\{([\s\S]*?)\}\s*from\s*"([^"]+)";/g;
   let m;
@@ -117,8 +222,8 @@ function parseJsSdk() {
   return { pkg, exportsBySource };
 }
 
-function renderJsSection() {
-  const { pkg, exportsBySource } = parseJsSdk();
+function renderJsSection(sdkRoot) {
+  const { pkg, exportsBySource } = parseJsSdk(sdkRoot);
   const binCmd = Object.keys(pkg.bin ?? {})[0] ?? "yoao-plugin-js";
   const binPath = pkg.bin?.[binCmd] ?? "./src/cli.mjs";
   const lines = [
@@ -153,32 +258,35 @@ function spliceMarker(fileText, startMarker, endMarker, body, fileLabel) {
   return `${fileText.slice(0, startIdx + startMarker.length)}\n\n${body}\n\n${fileText.slice(endIdx)}`;
 }
 
-const py = renderPythonSection();
-const pyUpdated = spliceMarker(
-  readFileSync(PY_TARGET, "utf8"),
-  "<!-- plugin-sdk-python:start -->",
-  "<!-- plugin-sdk-python:end -->",
-  py.content,
-  "plugins/sdk/python.md",
-);
-emitGenerated({
-  dst: PY_TARGET,
-  content: pyUpdated,
-  label: "generate-plugin-sdk-python",
-  detail: `v${py.version}, ${py.extraCount} extras`,
-});
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const sdkRoot = resolvePluginSdkRepoRoot("generate-plugin-sdk-reference");
+  const py = renderPythonSection(parsePythonSdk(sdkRoot));
+  const pyUpdated = spliceMarker(
+    readFileSync(PY_TARGET, "utf8"),
+    "<!-- plugin-sdk-python:start -->",
+    "<!-- plugin-sdk-python:end -->",
+    py.content,
+    "plugins/sdk/python.md",
+  );
+  emitGenerated({
+    dst: PY_TARGET,
+    content: pyUpdated,
+    label: "generate-plugin-sdk-python",
+    detail: `v${py.version}, ${py.extraCount} extras`,
+  });
 
-const js = renderJsSection();
-const jsUpdated = spliceMarker(
-  readFileSync(JS_TARGET, "utf8"),
-  "<!-- plugin-sdk-js:start -->",
-  "<!-- plugin-sdk-js:end -->",
-  js.content,
-  "plugins/sdk/javascript.md",
-);
-emitGenerated({
-  dst: JS_TARGET,
-  content: jsUpdated,
-  label: "generate-plugin-sdk-js",
-  detail: `v${js.version}, ${js.symbolCount} exports`,
-});
+  const js = renderJsSection(sdkRoot);
+  const jsUpdated = spliceMarker(
+    readFileSync(JS_TARGET, "utf8"),
+    "<!-- plugin-sdk-js:start -->",
+    "<!-- plugin-sdk-js:end -->",
+    js.content,
+    "plugins/sdk/javascript.md",
+  );
+  emitGenerated({
+    dst: JS_TARGET,
+    content: jsUpdated,
+    label: "generate-plugin-sdk-js",
+    detail: `v${js.version}, ${js.symbolCount} exports`,
+  });
+}

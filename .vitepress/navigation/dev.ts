@@ -157,7 +157,7 @@ export const devSidebar: DefaultTheme.SidebarItem[] = [
         { text: "代码规范", link: "/dev/reference/conventions" },
         { text: "图标约定", link: "/dev/reference/icon-conventions" },
         { text: "环境变量", link: "/dev/reference/env-vars" },
-        { text: "存储桶布局", link: "/dev/reference/storage-buckets" },
+        { text: "对象存储桶布局（S3 / RustFS）", link: "/dev/reference/storage-buckets" },
         { text: "连接器安全", link: "/dev/reference/connector-security" },
         { text: "内部 API 端点", link: "/dev/reference/internal-api-endpoints" },
         { text: "生成物归属", link: "/dev/reference/generated-artifacts" },
