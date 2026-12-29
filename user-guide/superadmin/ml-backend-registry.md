@@ -2,7 +2,7 @@
 audience: [super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-29
 ---
 
 # 模型服务注册（全局注册表） {#ml-backend-注册-全局注册表}
@@ -32,7 +32,7 @@ last_reviewed: 2026-12-22
 | 宿主机 / 局域网 | `http://172.17.0.1:8001`（Linux bridge）/ `http://host.docker.internal:8001`（macOS/Windows） |
 | 独立机器 | 监听目标私网接口的 LAN IP / 域名 |
 
-> 浏览器可达或表单「测试连接」成功，**不能替代**「执行进程 → 模型服务 → 签名图片」的双向可达性验证；未配对 SSH 的外部直连服务须保证模型服务可直连对象存储预签名地址（平台不会自动接管），若目标主机无法直连对象存储回程，请先完成远端节点一次性配对以启用自动受限反向隧道回退（见[安装推理插件](/plugins/manage/inference-install#remote-node-pairing)）。
+> 浏览器可达或直连探测成功，**不能替代**「执行进程 → 模型服务 → 签名图片」的双向可达性验证；未配对 SSH 的外部直连服务须保证模型服务可直连对象存储预签名地址（平台不会自动接管），若目标主机无法直连对象存储回程，请先完成远端节点一次性配对以启用自动受限反向隧道回退（见[安装推理插件](/plugins/manage/inference-install#remote-node-pairing)）。
 
 ## 认证模式与健康检查语义
 
@@ -70,7 +70,8 @@ last_reviewed: 2026-12-22
 
 ## 相关观测与审计
 
-- **观测与试启动**：`/observe` 直连 env 配置容器查看健康/变体；试启动仅在新协议能严格证明全部 pool/builder/borrower 为空（旧协议保守检查图像池、视频池与活跃会话）时才预热并自动还原。
+- **统一插件接入边界**：所有推理服务均须通过[插件市场（`/plugins`）](/plugins/manage/)安装或地址直连；平台不再通过环境变量自动挂载未注册推理容器。升级前残留的非插件历史实例在注册管理中标记为「历史实例，请在插件市场重新连接」，并禁用健康检查、编辑、恢复接流与卸载操作。
+- **观测**：`/observe` 仅观测通过插件接入且已激活的推理实例的健康、变体与显存池状态。
 - **模型回流边界**：全局注册不会自动将权重加入项目模型；训练权重注册与发布见[模型回流与默认预标](../online-learning/models)。
 - **审计命名空间**：覆盖 `ml_registry.*`、`ml_plugin_installation.*`（不记 Token）、`ml_service_pool.*`、`ml_backend.*`，见[审计日志](./audit-logs)。
 

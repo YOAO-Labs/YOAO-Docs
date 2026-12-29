@@ -3,7 +3,7 @@ title: 系统监控
 audience: [super_admin, project_admin]
 type: reference
 status: stable
-last_reviewed: 2026-12-03
+last_reviewed: 2026-12-29
 ---
 
 # 系统监控
@@ -21,14 +21,14 @@ last_reviewed: 2026-12-03
 
 ## 健康判定阈值与端点
 
-只有超级管理员可查看 PostgreSQL、Redis、MinIO 和 Celery 的平台探测。服务视图在前台每 12 秒刷新，也可以点 **立即刷新**。先查不可用和降级的组件，再查看队列与 Worker。探测失败不表示没有积压；刷新失败会保留并标明最后成功的探测。
+只有超级管理员可查看 PostgreSQL、Redis、对象存储（组件名仍为 `MinIO`，默认后端为 RustFS / 兼容 S3）和 Celery 的平台探测。服务视图在前台每 12 秒刷新，也可以点 **立即刷新**。先查不可用和降级的组件，再查看队列与 Worker。探测失败不表示没有积压；刷新失败会保留并标明最后成功的探测。
 
 - **Celery 队列积压**：`length ≥ 25` 判为 `degraded`，`length ≥ 100` 判为 `down`。
 - **Worker 心跳超时**：距上次心跳 `≥ 120s` 判为 `degraded`，`≥ 300s` 判为 `down`。
 
 | 服务 | 端点 | 含义 |
 | --- | --- | --- |
-| `api` | `/health` | DB + Redis + MinIO 连通性（FastAPI lifespan 阻塞会导致 30s 内不可用，见[CI 服务依赖踩坑](../../dev/troubleshooting/ci-flaky-services)） |
+| `api` | `/health` | DB + Redis + 对象存储（RustFS / S3）连通性（FastAPI lifespan 阻塞会导致 30s 内不可用，见[CI 服务依赖踩坑](../../dev/troubleshooting/ci-flaky-services)） |
 | `api` | `/ready` | lifespan 初始化完成 |
 | `api` | `/api/v1/admin/system-health` | 超管聚合视图（组件状态、延迟、Celery 队列与 worker 心跳） |
 | 模型服务 | `/health` | 服务就绪状态；按支持情况上报设备、容器、缓存和已装载模型，不要求模型已驻留显存 |
