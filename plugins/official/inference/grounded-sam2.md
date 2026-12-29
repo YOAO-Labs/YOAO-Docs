@@ -4,12 +4,12 @@ description: yoao-grounded-sam2-plugin 的开放词汇检测、交互分割、�
 audience: [super_admin, project_admin, dev]
 type: reference
 status: stable
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-29
 ---
 
 # Grounded-SAM2 推理插件
 
-`yoao-grounded-sam2-plugin`（源码位于 `YOAO-Plugins/plugins/inference/grounded-sam2/`，当前版本 `0.10.1`）基于 GroundingDINO 与 SAM 2.1（`IDEA-Research/Grounded-SAM-2`）实现开放词汇检测、交互式图像分割与有状态视频跟踪。插件遵循 [Inference Protocol v2](../../protocols/inference-v2)（v2.2），分别维护图像模型池与视频模型池。
+`yoao-grounded-sam2-plugin`（源码位于 `YOAO-Plugins/plugins/inference/grounded-sam2/`，当前版本 `1.0.0`）基于 GroundingDINO 与 SAM 2.1（`IDEA-Research/Grounded-SAM-2`）实现开放词汇检测、交互式图像分割与有状态视频跟踪。插件遵循 [Inference Protocol v2](../../protocols/inference-v2)（v2.2），分别维护图像模型池与视频模型池，支持容器与 `uv_venv` 源码快照两种交付方式。
 
 ## 能力与模型目录
 
@@ -29,8 +29,8 @@ last_reviewed: 2026-11-27
 
 仓库与构建镜像均不包含模型权重或分词器文件。服务强制开启 Hugging Face 离线模式（`HF_HUB_OFFLINE=1`、`TRANSFORMERS_OFFLINE=1`），缺失权重时直接报错。`grounded_sam2_plugin/pretrained-assets.json` 记录了 SAM 2.1、GroundingDINO 与 `bert-base-uncased` 的 SHA-256 摘要。
 
-- 插件模式下，权重位于 `YOAO_PLUGIN_DATA_DIR/checkpoints`；独立模式下默认读取 `CHECKPOINT_DIR`（`/app/checkpoints`）。
-- 所有图像变体均须在 `checkpoints/bert-base-uncased/` 下准备完整的本地 BERT 文件（`config.json`、`tokenizer.json`、`tokenizer_config.json`、`vocab.txt`、`model.safetensors`）。
+- 受管容器模式从 `YOAO_PLUGIN_DATA_DIR/checkpoints` 读取权重；受管 `uv_venv` 进程按 `manifest.json` 权重计划（`weight_plan`，36 组规格 / 11 个文件）从 `YOAO_PLUGIN_DATA_DIR/models` 读取权重；独立模式下默认读取 `CHECKPOINT_DIR`（`/app/checkpoints`）。
+- 所有图像变体均须在权重目录下的 `bert-base-uncased/` 子目录准备完整的本地 BERT 文件（`config.json`、`tokenizer.json`、`tokenizer_config.json`、`vocab.txt`、`model.safetensors`）；视频跟踪仅需 SAM 2.1 权重。
 - 管理员可在获准环境中运行 `scripts/download_checkpoints.py` 下载 SAM 2.1 与 GroundingDINO 权重，BERT 文件须另行准备。
 
 ## 关键配置
@@ -55,13 +55,14 @@ last_reviewed: 2026-11-27
 | `VIDEO_TRACKER_MAX_CONTEXT_FRAMES` | `300` | 有状态视频上下文最大帧数（大于窗口帧数时启用会话模式） |
 | `LOG_LEVEL` | `INFO` | Python 日志级别 |
 
-受管插件模式同时读取 `YOAO_PLUGIN_TOKEN_FILE`、`YOAO_PLUGIN_DATA_DIR`、`YOAO_PLUGIN_DEVICE`、`YOAO_PLUGIN_ASSET_MANIFEST_SHA256`；CUDA 部署另需 `YOAO_PLUGIN_REGISTRY_ID`、`ROUTE_REGISTRY_ID`、`YOAO_PLUGIN_GPU_RESOURCE_ID`、`YOAO_PLUGIN_GPU_UUID`、`YOAO_PLUGIN_GPU_KEYRING_FILE`、`CUDA_VERSION` 以及经审批的验收报告（`YOAO_PLUGIN_QUALIFICATION_FILE` / `YOAO_PLUGIN_QUALIFICATION_SHA256`）。
+受管插件模式同时读取 `YOAO_PLUGIN_TOKEN_FILE`、`YOAO_PLUGIN_DATA_DIR`、`YOAO_PLUGIN_DEVICE`、`YOAO_PLUGIN_ASSET_MANIFEST_SHA256`、`YOAO_PLUGIN_REGISTRY_ID`、`ROUTE_REGISTRY_ID`、`YOAO_PLUGIN_GPU_RESOURCE_ID`、`YOAO_PLUGIN_GPU_UUID` 与 `YOAO_PLUGIN_GPU_KEYRING_FILE`。容器模式另需 `CUDA_VERSION` 以及经审批的验收报告（`YOAO_PLUGIN_QUALIFICATION_FILE` / `YOAO_PLUGIN_QUALIFICATION_SHA256`）；`uv_venv` 进程校验权重计划摘要，并在每次启动时结合 `YOAO_PLUGIN_LOCKFILE` 实测 GPU 显存释放情况，在 `/setup.uv_gpu_qualification` 返回结果。
 
 ## 运行环境与依赖
 
 - **Python**：`>=3.10,<3.11`
-- **推理栈**：`torch==2.3.1`、`torchvision==0.18.1`、CUDA `12.1`
-- **子模块**：构建镜像前需递归初始化 Git 子模块 `vendor/grounded-sam-2`。
+- **运行目标（`runtime_targets`）**：支持 `container`（`linux/amd64/cuda`，显存预算 `4096 MiB`）与 `uv_venv` 源码快照（`linux/amd64/cuda`，系统依赖 `cuda-toolkit>=12.1`、`ninja-build`、`patch`、`gcc`、`g++`、`libgl1`、`libglib2.0-0`）
+- **推理栈**：`torch==2.3.1`、`torchvision==0.18.1`、CUDA `12.1`、`yoao-plugin-sdk[inference-runtime]==0.2.0`、`yoao-sdk[protocol]==0.21.0`
+- **子模块**：构建镜像或执行 `uv sync --locked` 前需递归初始化 Git 子模块 `vendor/grounded-sam-2`；源码构建通过 `patch` 在私有目录为 GroundingDINO 应用补丁，不改动检出源码。
 - **设备策略**：受管 CUDA 插件模式拒绝回退 CPU。
 
 ## 许可证与合规

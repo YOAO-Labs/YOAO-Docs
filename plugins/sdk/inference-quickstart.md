@@ -4,7 +4,7 @@ description: 使用 yoao-plugin-sdk[inference] 创建目标检测插件，运行
 audience: [dev]
 type: tutorial
 status: stable
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-29
 ---
 
 # 快速开发推理插件
@@ -15,16 +15,18 @@ last_reviewed: 2026-11-27
 
 ## 1. 准备开发依赖
 
-`yoao-plugin-sdk[inference]` 提供 `Detection`、`DetectionModel`、`DetectionProvider`、`create_detection_app` 与 `yoao-plugin` 开发命令，不绑定 Torch 或任何模型权重。因为 `[inference]` 依赖来自主仓的便携协议包 `yoao-sdk[protocol]`，在离线或受控环境请从可信 wheelhouse 安装。
+`yoao-plugin-sdk[inference]` 提供 `Detection`、`DetectionModel`、`DetectionProvider`、`create_detection_app` 与 `yoao-plugin` 开发命令，不绑定 Torch 或任何模型权重。`yoao-plugin-sdk` 与其推理 extra 依赖的 `yoao-sdk[protocol]` 均已发布至 PyPI，在线环境可直接安装；离线或受控环境请从可信 wheelhouse 安装。
 
 > 历史包 `yoao-inference-plugin-sdk` 已整合入统一的 `yoao-plugin-sdk[inference]` 分发包，CLI 仍为 `yoao-plugin`。
 
 ```bash
 python3.11 -m venv .venv
 source .venv/bin/activate
-export PIP_NO_INDEX=1
-export PIP_FIND_LINKS=/path/to/wheelhouse
+# 在线环境直接从 PyPI 安装：
 python -m pip install 'yoao-plugin-sdk[inference,dev]' 'setuptools>=68' wheel
+# 离线或受控环境从可信 wheelhouse 安装：
+# PIP_NO_INDEX=1 PIP_FIND_LINKS=/path/to/wheelhouse \
+#   python -m pip install 'yoao-plugin-sdk[inference,dev]' 'setuptools>=68' wheel
 ```
 
 ## 2. 生成并构建示例插件
@@ -37,7 +39,7 @@ yoao-plugin build .
 python -m pip install --no-deps ./dist/*.whl
 ```
 
-示例工程里的 `my_color_region_plugin.py` 是一个纯 CPU 颜色区域算法（按 RGB 像素阈值分别输出 `red-region`、`green-region`、`blue-region` 的边界框，并非预训练模型）。实现真实模型时，只需替换 `Provider.load`、`Model.predict` 与 `close` 方法，并在发布前修改包名与 `manifest.json` 中的 `plugin_id`。
+示例工程里的 `my_color_region_plugin.py` 是一个纯 CPU 颜色区域算法（按 RGB 像素阈值分别输出 `red-region`、`green-region`、`blue-region` 的边界框，并非预训练模型），脚手架会自动生成符合 `yoao-extension-manifest/v1` 的 `manifest.json` 并在 `/setup` 填充 `plugin_identity`。实现真实模型时，只需替换 `Provider.load`、`Model.predict` 与 `close` 方法，并在发布前修改包名与 `manifest.json` 中的 `plugin_id`。
 
 ## 3. 启动本地开发服务（`yoao-plugin dev`）
 
