@@ -2,12 +2,12 @@
 audience: [project_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-29
 ---
 
 # 启用模型服务 {#启用-ml-后端}
 
-> 适用角色：项目管理员 / 超级管理员。新增推理服务安装、地址直连与异步卸载/断开统一在[插件市场（`/plugins`）](/plugins/manage/)完成；已有实例编辑与服务池运维见[模型市场](../superadmin/model-market.md)。
+> 适用角色：项目管理员 / 超级管理员。团队版由超级管理员在[插件市场](/plugins/manage/inference-install)接入推理服务，项目管理员在项目内启用。个人版默认使用兼容的已激活插件，可按项目停用。已有实例编辑与服务池运维见[模型市场](../superadmin/model-market.md)。
 
 ## 核心机制：服务池绑定与双线路由
 

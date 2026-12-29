@@ -18,7 +18,7 @@ last_reviewed: 2026-12-29
 | 服务池 | 能力指纹一致的实例组（注册自动建单实例池，每实例至多属一池） | 可互换承接请求的实例集合 |
 | 项目启用 / 候选模型 / 当前发布 | 项目对服务池的引用、冻结训练权重与人工确认发布 | 项目可调服务与受控预标版本 |
 
-- 访问 Token 对应服务实例（同一实例多权重、多项目共用；项目权限由平台检查）。路由 lineage 同时保存 `pool_id` 与实际 `registry_id`；从环境移除实例仅标 `disconnected` 保留历史。
+- 访问 Token 对应服务实例（同一实例多权重、多项目共用；项目权限由平台检查）。路由 lineage 同时保存 `pool_id` 与实际 `registry_id`。只有通过安装信息校验且已激活的推理插件才能接收新请求。
 
 ## 一个推理请求如何到达 Backend
 
@@ -73,6 +73,8 @@ flowchart TD
 
 ## 统一推理连接与根密钥派生模型
 
+直连时，平台校验服务身份、插件清单和认证配置。平台部署的插件由安装流程管理凭据。两种接入方式都使用插件生命周期，移除连接不删除历史预测。
+
 所有推理服务统一通过单一 `direct_plugin` 连接模型注册与管理（不再区分托管凭据与外部后端模式）：
 
 - **插件认证**：只有受平台监督、仅监听回环地址的本机插件可省略令牌。容器和远端实例由平台单独注入 `YOAO_PLUGIN_TOKEN_FILE`，显式指定的文件无效时拒绝启动。`/health` 公开不代表 `/setup` 或 `/predict` 可以匿名访问。
@@ -90,5 +92,6 @@ flowchart TD
 | Backend 返回 `403` | 未通过入口认证 | 核对插件 `YOAO_PLUGIN_TOKEN_FILE` 与注册表 `token` 值一致 |
 | `health_stale` | 健康检查超过有效期 | 刷新服务状态后重试；不需要重新批准权重 |
 | API 启动报指纹不匹配 | 根密钥与数据库不配套 | 停止写入，按[恢复步骤](/ops/upgrade-guide#master-key-cutover)找回原密钥和同批数据，不能用新钥覆盖 |
+| 认证保存返回并发冲突 | 握手期间实例配置变更 | 刷新最新配置后重试 |
 
 实现入口：`apps/api/app/core/master_key.py`、`apps/inference/src/yoao_inference/backend_transport.py`、`services/ml_routing/`、`yoao_plugin_sdk.inference.runtime.plugin_service`；决策参考 [ADR-0050](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0050-ml-backend-service-pools-and-request-routing.md) 与 [ADR-0221](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0221-plugin-only-inference-registration.md)。

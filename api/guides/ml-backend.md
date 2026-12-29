@@ -129,7 +129,7 @@ GET  /api/v1/projects/:id/ml-backends/:bid/setup
 
 ### 实例能力清单端点
 
-`GET /api/v1/ml-capabilities/instances` 返回 `state="connected"` 的全局注册项（`source="env"|"manual"`）模型快照，**裁剪** `url`、`gpu_info`/`cache`/`pool` 与 `params` 防泄露内网拓扑。
+`GET /api/v1/ml-capabilities/instances` 返回已激活且未断开的推理插件模型快照，**裁剪** `url`、`gpu_info`/`cache`/`pool` 与 `params` 防泄露内网拓扑；`source` 仅记录来源，不作为插件可用性判定依据。
 
 ## 交互式示例候选与同步预测
 
