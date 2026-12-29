@@ -4,7 +4,7 @@ description: 零运行时依赖的 Node.js >=20 插件 SDK，提供清单校验�
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-29
 ---
 
 # JavaScript / TypeScript SDK（`@yoao/plugin-sdk`）
@@ -52,14 +52,17 @@ const tokens = validateThemeTokens({
 
 ## 清单与主题 Token 校验边界
 
-- `validateManifest` 覆盖全部四类扩展点清单，与 Python 端 `yoao-plugin-sdk` 保持同源规则。对 `format_adapter` 仅接受 `FORMAT_ADAPTER_PROTOCOL_VERSION`（`"yoao-format-adapter/stdio-v1"`），要求必填 `entrypoint`、禁止 `artifact` 与 `allowed_egress_hosts`，并校验分方向 `import`/`export` 选项 Schema、`accept` 文件类型与分组约束。
+- `validateManifest` 覆盖全部四类扩展点清单，与 Python 端 `yoao-plugin-sdk` 保持同源规则。推理清单要求显式声明 `execution_mode`，按系统、架构与设备（含 `mps`）校验 `extension.runtime_targets[]`、`uv_venv` 的 `weight_plan` 摘要与模型覆盖关系，并校验包内相对图标路径（`validateSafeIconPath`）；对 `format_adapter` 仅接受 `FORMAT_ADAPTER_PROTOCOL_VERSION`（`"yoao-format-adapter/stdio-v1"`），要求必填 `entrypoint`、禁止 `artifact` 与 `allowed_egress_hosts`，并校验分方向 `import`/`export` 选项 Schema、`accept` 文件类型与分组约束。
 - `validateThemeTokens` 强制仅允许以 `--sc-` 开头的 CSS 变量，每个模式定义 1 至 256 项，值长度不超过 128 字符，允许颜色字面量（hex、`rgb`/`rgba`/`hsl`/`hsla`/`oklch`）或常规尺寸（`px`/`rem`/`em`/`%`/`0`），显式拒绝 `url(`、`expression(`、`javascript:`、`@import`、`;`、`{`、`}`、`<`、`>`。
 
 ## 命令行与测试
 
-从 [Plugin-SDK 源码](https://github.com/YOAO-Labs/Plugin-SDK/tree/main/packages/js)获取工具。在固定提交的 `packages/js` 目录运行 `node ./src/cli.mjs`，或在安装本地包后使用以下命令。包名不代表公共 npm 已提供该版本。
+可直接从 npm 安装（`npm install @yoao/plugin-sdk`），或在 [Plugin-SDK 源码](https://github.com/YOAO-Labs/Plugin-SDK/tree/main/packages/js)的 `packages/js` 目录直接通过 Node.js（`>=20`）运行 `node ./src/cli.mjs`：
 
 ```sh
+# 从 npm 安装依赖包
+npm install @yoao/plugin-sdk
+
 # 使用 CLI 校验清单或主题 Token 文件
 yoao-plugin-js validate ./manifest.json
 yoao-plugin-js validate-theme ./tokens.json

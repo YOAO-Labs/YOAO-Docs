@@ -4,12 +4,12 @@ description: yoao-ultralytics-yolo-plugin 的多任务能力目录、预训练�
 audience: [super_admin, project_admin, dev]
 type: reference
 status: stable
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-29
 ---
 
 # Ultralytics YOLO 推理插件
 
-`yoao-ultralytics-yolo-plugin`（源码位于 `YOAO-Plugins/plugins/inference/ultralytics-yolo/`）是基于 Ultralytics YOLO `8.4.183` 与固定提交的 Ultralytics CLIP 分支实现的官方多任务推理插件。插件遵循 [Inference Protocol v2](../../protocols/inference-v2)（v2.2），提供模型池化的 PyTorch 推理运行时，同时支持官方预训练模型与平台受控自训权重回流。
+`yoao-ultralytics-yolo-plugin`（源码位于 `YOAO-Plugins/plugins/inference/ultralytics-yolo/`，插件 ID `ultralytics-yolo`，当前版本 `1.0.0`）是基于 Ultralytics YOLO `8.4.183` 与固定提交的 Ultralytics CLIP 分支实现的官方多任务推理插件。插件遵循 [Inference Protocol v2](../../protocols/inference-v2)（v2.2），提供模型池化的 PyTorch 推理运行时，支持容器与 `uv_venv` 源码快照两种交付方式，并同时支持官方预训练模型与平台受控自训权重回流。
 
 ## 能力与模型目录
 
@@ -29,6 +29,8 @@ last_reviewed: 2026-11-27
 - 受控 Ultralytics 检测与实例分割训练模型依据不可变训练回执校验，并支持平台逐样本评估请求。
 
 ## 模型权重与资产
+
+使用 `uv_venv` 源码快照部署时，先安装服务与锁定依赖，再在实例详情中从按需权重计划（`weight_plan`，4 组规格 / 4 个文件：YOLOv8n 与 YOLO11n 检测/分割）选择模型并核实 AGPL-3.0 或适用商业授权后下载；目标机从 Ultralytics 发布页拉取所选文件并校验 SHA-256，不会在推理时自动下载，读取授权不等于离线再分发许可。以下 `model-assets` 流程适用于容器模式。
 
 仓库与构建镜像均不包含模型权重。`yolo_plugin/pretrained-assets.json` 描述了 30 个受控检测与分割基础模型（`yolov8`、`yolo11`、`yolo26` 各 `n/s/m/l/x`）以及 6 个推理与文本编码器资产（`yolo11s-pose.pt`、`yolo11s-obb.pt`、`yolov8s-worldv2.pt`、`yoloe-11s-seg.pt`、`ViT-B-32.pt`、`mobileclip_blt.ts`）。
 
@@ -59,7 +61,8 @@ last_reviewed: 2026-11-27
 ## 运行环境与依赖
 
 - **Python**：`>=3.11,<3.14`
-- **核心依赖**：`ultralytics==8.4.183`、固定提交 Ultralytics CLIP、`torch==2.14.1+cu132`、`torchvision==0.29.1+cu132`、CUDA `13.2`
+- **运行目标（`runtime_targets`）**：支持 `container`（`linux/amd64/cuda`，显存预算 `2048 MiB`）与 `uv_venv` 源码快照（`linux/amd64/cuda` 需 `cuda-driver>=12.8`、`libgl1`、`libglib2.0-0`；`linux/amd64/cpu` 需 `libgl1`、`libglib2.0-0`）
+- **核心依赖**：`ultralytics==8.4.183`、固定提交 Ultralytics CLIP、`torch==2.14.1+cu132`、`torchvision==0.29.1+cu132`、CUDA `13.2`、`yoao-plugin-sdk[inference-runtime]==0.2.0`、`yoao-sdk[protocol]==0.21.0`
 - **设备策略**：支持 CPU 与 CUDA；受管 CUDA 插件模式拒绝回退 CPU。
 - **环境隔离**：顶层平铺模块（`main`、`schemas`、`predictor` 等）须安装在独立 Python 环境中，避免与其他平铺后端冲突。
 

@@ -4,12 +4,12 @@ description: yoao-libreyolo-plugin 的 YOLOv9 检测能力、受控模型回流�
 audience: [super_admin, project_admin, dev]
 type: reference
 status: stable
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-29
 ---
 
 # LibreYOLO 推理插件
 
-`yoao-libreyolo-plugin`（源码位于 `YOAO-Plugins/plugins/inference/libreyolo/`，当前版本 `0.1.0`）基于原生 LibreYOLO `1.6.0` 加载器（`yoao-libreyolo-native`）实现，不依赖 `ultralytics`。插件提供目标检测推理及受控自训模型回流能力。
+`yoao-libreyolo-plugin`（源码位于 `YOAO-Plugins/plugins/inference/libreyolo/`，当前版本 `1.0.0`）基于原生 LibreYOLO `1.6.0` 加载器（`yoao-libreyolo-native`）实现，不依赖 `ultralytics`。插件提供目标检测推理及受控自训模型回流能力，支持容器与 `uv_venv` 源码快照两种交付方式。
 
 ## 能力与模型目录
 
@@ -23,9 +23,9 @@ last_reviewed: 2026-11-27
 
 ## 模型权重与资产
 
-插件内置版本化清单 `yoao_libreyolo_plugin/controlled-model-assets.json`，固定记录四个官方 YOLOv9 权重的文件名、来源与 SHA-256 摘要，推理中不自动下载权重。
+插件内置版本化清单 `yoao_libreyolo_plugin/controlled-model-assets.json`，固定记录四个官方 YOLOv9 权重的文件名、来源与 SHA-256 摘要，推理中不自动下载权重。`uv_venv` 目标（`linux/amd64/cuda` 与 `linux/amd64/cpu`）在 `manifest.json` 声明了按需权重计划（`weight_plan`，4 组规格 / 4 个文件），安装服务后可在插件市场实例详情中选择 `t`/`s`/`m`/`c` 规格并确认许可后按需下载。
 
-- 管理员可在安装前执行 `yoao plugins prepare-assets --state-dir <dir> --json`，或在获准环境直接运行：
+- 容器模式下，管理员可在安装前执行 `yoao plugins prepare-assets --state-dir <dir> --json`，或在获准环境直接运行：
 
 ```sh
 yoao-libreyolo prepare-assets --size t --asset-dir /var/lib/yoao-libreyolo/assets
@@ -50,8 +50,9 @@ yoao-libreyolo prepare-assets --size t --asset-dir /var/lib/yoao-libreyolo/asset
 
 ## 运行环境与依赖
 
-- **Python**：`>=3.11`
-- **推理栈**：`libreyolo==1.6.0`、`torch==2.14.1+cu132`、`torchvision==0.29.1+cu132`（CUDA `13.2` 基线）
+- **Python**：`>=3.11,<3.14`
+- **运行目标（`runtime_targets`）**：支持 `container`（`linux/amd64/cuda`，显存预算 `2048 MiB`）与 `uv_venv` 源码快照（`linux/amd64/cuda` 需 `cuda-driver>=12.8`、`libgl1`、`libglib2.0-0`；`linux/amd64/cpu` 需 `libgl1`、`libglib2.0-0`）
+- **推理栈**：`libreyolo==1.6.0`、`torch==2.14.1+cu132`、`torchvision==0.29.1+cu132`（CUDA `13.2` 基线）、`yoao-plugin-sdk[inference-runtime]==0.2.0`、`yoao-sdk[protocol]==0.21.0`
 - **精度与回退策略**：固定 FP32 执行，禁用 half、AMP 与 TF32；CUDA 设备校验失败时直接报错，不回退 CPU。
 
 ## 许可证与合规

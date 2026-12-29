@@ -6,7 +6,7 @@ aside: false
 audience: [super_admin, project_admin, dev]
 type: explanation
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-29
 ---
 
 # 插件生态
@@ -24,9 +24,9 @@ YOAO 将核心平台、官方插件实现与插件开发 SDK 拆分为三个独�
 
 | 仓库 | 定位 | 核心产出 | 文档入口 |
 | --- | --- | --- | --- |
-| [YOAO](https://github.com/YOAO-Labs/YOAO) | 标注平台本体 | 平台 API/Web、全角色插件市场（`/plugins`）、内置组织/个人通知渠道、宿主机部署器、`yoao` CLI 与受控调度器 | [安装与管理](/plugins/manage/) · [核心开发](/dev/) |
-| [YOAO-Plugins](https://github.com/YOAO-Labs/YOAO-Plugins) | 官方插件仓库 | 13 个官方插件实现、预训练清单、双语 `README`/`INSTALL` 文档与独立 Dockerfile | [官方插件目录](/plugins/official/) |
-| [Plugin-SDK](https://github.com/YOAO-Labs/Plugin-SDK) | 插件作者开发套件 | `yoao-plugin-sdk`（Python）、`@yoao/plugin-sdk`（JS/TS）与验证工具 | [Plugin-SDK](/plugins/sdk/) |
+| [YOAO](https://github.com/YOAO-Labs/YOAO) | 标注平台本体 | 平台 API/Web、全角色插件市场（`/plugins`）、集中部署器与任务页（`/plugins/deployers`）、远端节点页（`/remote-nodes`）、内置组织/个人通知渠道、`yoao` CLI 与受控调度器 | [安装与管理](/plugins/manage/) · [核心开发](/dev/) |
+| [YOAO-Plugins](https://github.com/YOAO-Labs/YOAO-Plugins) | 官方插件仓库 | 13 个官方插件实现（6 个推理与 2 个训练器统一至 `1.0.0`，全量支持 `uv_venv` 源码快照与容器目标）、预训练清单、双语 `README`/`INSTALL` 文档与独立 Dockerfile | [官方插件目录](/plugins/official/) |
+| [Plugin-SDK](https://github.com/YOAO-Labs/Plugin-SDK) | 插件作者开发套件 | `yoao-plugin-sdk`（PyPI，Python）、`@yoao/plugin-sdk`（npm，JS/TS）与验证工具 | [Plugin-SDK](/plugins/sdk/) |
 
 ## 四大扩展点与协议
 
@@ -34,7 +34,7 @@ YOAO 将核心平台、官方插件实现与插件开发 SDK 拆分为三个独�
 | --- | --- | --- | --- |
 | `inference`（推理服务） | `yoao-inference/v2` | `container` / `uv_venv` / `direct` HTTP 服务 | [安装推理插件](/plugins/manage/inference-install) · [Inference Protocol v2](/plugins/protocols/inference-v2) |
 | `trainer`（训练器） | `yoao-trainer/v1` | `training-supervisor` 拉起的断网非 root 容器或本地进程 | [注册训练器插件](/plugins/manage/trainer-install) · [Trainer Protocol v1](/plugins/protocols/trainer-v1) |
-| `format_adapter`（格式适配） | `yoao-format-adapter/stdio-v1` | 宿主按作业拉起的无网 stdio 子进程 / 隔离沙箱（NDJSON） | [LabelMe JSON 插件](/plugins/official/format-adapter/labelme-json) · [协议规范](/plugins/protocols/notification-format-theme#格式适配器协议) |
+| `format_adapter`（格式适配） | `yoao-format-adapter/stdio-v1` | 宿主按作业拉起的无网隔离 stdio 沙箱（Linux `unshare`/`bwrap`、macOS Seatbelt、Windows AppContainer 或 Runner 容器，NDJSON） | [LabelMe JSON 插件](/plugins/official/format-adapter/labelme-json) · [协议规范](/plugins/protocols/notification-format-theme#格式适配器协议) |
 | `theme`（声明式主题） | `yoao-theme/v1` | `--sc-*` 语义 CSS 变量包（静态 JSON） | [官方主题插件](/plugins/official/theme/) · [JS SDK](/plugins/sdk/javascript) · [协议规范](/plugins/protocols/notification-format-theme#声明式主题规范) |
 
 > **说明**：外部通知渠道（组织内置飞书私信、钉钉企业通知、企业微信应用通知及 8 种个人公网 HTTPS 通道）由 YOAO 核心内置出站驱动提供，不再作为外部插件部署；成员绑定与管理员凭据配置见[通知中心](/user-guide/reference/notifications#外部通知渠道)。

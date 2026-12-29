@@ -4,7 +4,7 @@ description: yoao-extension-manifest/v1 通用扩展清单字段结构、严格 
 audience: [dev, super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-29
 ---
 
 # Extension Manifest v1
@@ -47,14 +47,14 @@ last_reviewed: 2026-12-22
 
 ### 1. `inference`（`InferenceExtensionV1`）
 
-- `execution_mode`：`"container"`（默认）、`"direct"` 或 `"uv_venv"`。`container` 模式必须同时提供 `entrypoint`、`resource.memory_mb` 与 `asset_manifest_sha256`（64 位小写十六进制 SHA-256）；`uv_venv` 模式必须提供 `entrypoint` 与 `lockfile_sha256`，且不得绑定 OCI `artifact`。
+- `execution_mode`（必填，不设隐式默认值）：`"container"`、`"direct"` 或 `"uv_venv"`。`container` 模式必须同时提供 `entrypoint`、`resource.memory_mb` 与 `asset_manifest_sha256`（64 位小写十六进制 SHA-256）；`uv_venv` 模式必须提供 `entrypoint` 与 `lockfile_sha256`，且不得绑定 OCI `artifact`。
 - `models`（非空数组，最多 128 项）：每项包含 `id`、`task`（`detect`/`segment`/`classify`/`pose`/`obb`/`ocr`/`doc_layout`/`tracker`/`interactive_seg`）、`is_interactive`、`supported_prompts`、`supported_inputs`、`supported_geometric_outputs`。
 - `pools`（非空对象，最多 128 项）：每项为 `{"cap": <正整数>}`。
 - `compute`：`{"device": "cpu" | "cuda" | "mps", "gpu_memory_mb": <int>}`。CPU 和 MPS 模式要求 `gpu_memory_mb == 0`；`container` 与 `uv_venv` 的 CUDA 模式均要求 `gpu_memory_mb > 0`。容器不支持 MPS。
-- `managed_model_compatibility`：必须与 `"managed_models"` 能力声明严格一致（存在该能力时列表非空且 `runtime_device` 匹配 `compute.device`）。
-- **多目标源码交付（`runtime_targets`）**：在 `extension.runtime_targets[]` 中逐项声明 `execution_mode`（`container` / `uv_venv`）、`os`、`arch`、`device` 和 `entrypoint`。每个 CUDA 目标都要单独填写正整数 `gpu_memory_mb`，不继承 `compute.gpu_memory_mb`。CPU 和 MPS 目标填 `0` 或省略。
-  - 按需声明 `resource`、`system_dependencies`、`models` 和 uv 的 `extras`（如 `["cpu"]`）。若覆盖 `capabilities`，请同时检查 `managed_model_compatibility`：目标设备与默认设备不同时，不继承默认设备的兼容性列表。
-  - uv 目标可以声明自己的 `weight_plan`，也可以共用 `extension.weight_plan`。目标的 `asset_manifest_sha256` 应匹配实际使用的权重计划摘要。例如 RapidOCR 的顶层摘要标识容器内的资产清单，与共用权重计划的摘要不同，需在 uv 目标中填写权重计划摘要，不能照抄容器摘要。
+- `managed_model_compatibility`：必须与 `"managed_models"` 能力声明严格一致（存在该能力时列表非空且 `runtime_device` 取 `"cpu" | "cuda" | "mps"` 并匹配 `compute.device`）。
+- **多目标源码交付（`runtime_targets`）**：在 `extension.runtime_targets[]`（最多 64 项，按 `(execution_mode, os, arch, device)` 唯一）中逐项声明 `execution_mode`（`container` / `uv_venv`）、`os`、`arch`、`device`（`cpu` / `cuda` / `mps`；`container` 禁止 `mps` 与 `weight_plan`）和 `entrypoint`，不再接受推理插件预构建包产物字段。每个 CUDA 目标都要单独填写正整数 `gpu_memory_mb`，不继承 `compute.gpu_memory_mb`。CPU 和 MPS 目标填 `0` 或省略。
+  - 按需声明 `resource`、`system_dependencies`、`models` 和 uv 的 `extras`（如 `["cpu"]` 或 `["cuda"]`）。若覆盖 `capabilities`，请同时检查 `managed_model_compatibility`：目标设备与默认设备不同时，不继承默认设备的兼容性列表。
+  - uv 目标可以声明自己的 `weight_plan`（须覆盖该目标声明的全部 `models[].id`），也可以共用 `extension.weight_plan`（不能同时声明 `weight_plan` 与 `weights`）。目标的 `asset_manifest_sha256` 应匹配实际使用的权重计划摘要。例如 RapidOCR 的顶层摘要标识容器内的资产清单，与共用权重计划的摘要不同，需在 uv 目标中填写权重计划摘要，不能照抄容器摘要。
   - 在同目录的 `pyproject.toml` 中声明依赖和兼容的 Python 版本，并提交 `uv.lock`。部署器选定目标后生成运行清单，从固定源码快照执行 `uv sync --locked`。
 - **权重声明与许可（`weights` / `weight_plan`）**：权重文件声明含 `id`、`path`、`size_bytes`、`sha256`、`license`、`redistributable`、`auth_scope`、`license_terms`、`source_url`、`acquisition_instructions`（`unverified` / `restricted` / `proprietary` 许可必须声明 `redistributable: false`），安装服务与按需授权下载权重严格分离。
 

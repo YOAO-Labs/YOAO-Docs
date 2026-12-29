@@ -4,7 +4,7 @@ description: yoao-format-adapter/stdio-v1 与 yoao-theme/v1 轻量扩展协议�
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-29
 ---
 
 # 格式适配器与主题规范
@@ -21,10 +21,10 @@ last_reviewed: 2026-12-22
 
 ### 宿主隔离与环境变量
 
-宿主在每次导入或导出作业前核验已安装的不可变插件包摘要，并按插件来源应用无网隔离环境：
+宿主在每次导入或导出作业前核验已安装的不可变插件包摘要（不可变制品默认存储在 `FORMAT_ADAPTER_ARTIFACTS_DIR`，未配置时为 `<PLUGIN_DEPLOY_OPERATIONS_DIR>/format-adapter-artifacts`，由 API 读写、导入导出 Worker 只读挂载），并按插件来源探测跨平台无网隔离后端（`GET /api/v1/admin/format-adapters/environment` 可查询当前探测结果）：
 
-- **官方插件**：优先使用 `official_unshare_net`（Linux 网络命名空间断网），宿主不支持 `unshare` 时回退为 `official_restricted_subprocess`（受限环境变量与资源上限）。
-- **第三方插件**：必须运行在在线宿主 Runner 容器隔离（`third_party_runner_container`）或本机 bubblewrap 沙箱（`third_party_bwrap`）内；两者均不可用时宿主拒绝执行，不降级为裸进程。
+- **官方插件**：依次选择 `official_unshare_net`（Linux 网络命名空间断网）→ `third_party_bwrap`（Linux bubblewrap，自动探测是否挂载 `/proc` 并只读挂载 `/etc/ld.so.cache`）→ `official_macos_sandbox`（macOS Seatbelt 沙箱）→ `official_windows_appcontainer`（Windows AppContainer 低完整性无网沙箱）→ `third_party_runner_container`（在线宿主 Runner 临时容器）；上述隔离后端均不可用时返回 `unavailable` 并拒绝执行，不再降级为无网络隔离的裸进程。
+- **第三方插件**：依次选择 `third_party_runner_container` → `third_party_bwrap` → `third_party_macos_sandbox` → `third_party_windows_appcontainer`；全部不可用时返回 `503 format_adapter_isolation_unavailable`，绝不降级为裸进程。
 
 宿主以干净环境变量启动子进程，并注入以下协议变量：
 

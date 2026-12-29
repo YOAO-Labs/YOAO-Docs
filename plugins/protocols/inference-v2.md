@@ -3,7 +3,7 @@ title: Inference Protocol v2
 audience: [dev, ops]
 type: reference
 status: stable
-last_reviewed: 2026-12-25
+last_reviewed: 2026-12-29
 ---
 
 # Inference Protocol v2（ML Backend 协议契约）
@@ -77,7 +77,7 @@ last_reviewed: 2026-12-25
 }
 ```
 
-- **同轮观测窗口与资格验收**：challenge `/health` 与 `/setup` 在同一观测窗口内执行并记录规范声明 SHA-256（迟到扫描结果丢弃）。五个第一方 GPU backend（YOLO、Grounded-SAM2、SAM3、ONNXTools、RapidOCR）均已实现全池清理，但**必须在目标镜像与唯一可见物理 GPU 上运行镜像内 `scripts/validate_managed_lifecycle.py`**（含 90% 工作集回收门、`passed=true`、`runtime_ephemera_clean=true`；受控实例分割另须 `controlled_segment` 检查，见[分割验收](/dev/how-to/validate-segmentation-online-learning)）并将 `*_MANAGED_LIFECYCLE_VERIFIED` 置为字面量 `1`（默认 `0` 隐藏能力；镜像 / 权重 / pool cap / GPU / driver / runtime 任一变化即失效）。
+- **同轮观测窗口与资格验收**：challenge `/health` 与 `/setup` 在同一观测窗口内执行并记录规范声明 SHA-256（迟到扫描结果丢弃）。五个第一方 GPU backend（YOLO、Grounded-SAM2、SAM3、ONNXTools、RapidOCR）均已实现全池清理，容器模式**必须在目标镜像与唯一可见物理 GPU 上运行镜像内 `scripts/validate_managed_lifecycle.py`**（含 90% 工作集回收门、`passed=true`、`runtime_ephemera_clean=true`；受控实例分割另须 `controlled_segment` 检查，见[分割验收](/dev/how-to/validate-segmentation-online-learning)）并将 `*_MANAGED_LIFECYCLE_VERIFIED` 置为字面量 `1`（默认 `0` 隐藏能力；镜像 / 权重 / pool cap / GPU / driver / runtime 任一变化即失效）。受管 `uv_venv` CUDA 进程则不接受容器验收报告，改在启动时调用 `yoao_plugin_sdk.inference.runtime.uv_qualification.qualify_uv_gpu` 结合 `YOAO_PLUGIN_LOCKFILE` 实测两轮显存分配与释放，并在 `/setup.uv_gpu_qualification` 返回与当前 `boot_id` 绑定的核验结果。
 - **`/health.residency` 结构**：`state`（`unloaded|loading|resident|draining|unloading|unknown`）、`gpu_loaded`（`bool|null`）、`active_requests / builders / borrowers`、`draining / evictable`、`generation` 与 `control_epoch`（`1..9223372036854775807` 无前导零十进制字符串，拒 JSON number）、`pools`（ONNXTools 固定 `pipeline/detector/va`，RapidOCR 暴露聚合 `engines`）、`boot_id`、`lifecycle_gate`、`identity: {audience:"aap-gpu-lifecycle", backend_registry_id, gpu_resource_id}`。
 - **准入签名与控制顺序**：受管请求携带独立 `X-YOAO-GPU-Generation` 与 `X-YOAO-GPU-Admission-Token`（EdDSA compact JWS，`typ=aap-gpu+jwt`、`aud=aap-gpu-lifecycle`；平台私钥 `GPU_LIFECYCLE_SIGNING_KEYS_FILE` + `GPU_LIFECYCLE_ACTIVE_SIGNING_KID`，backend 公钥 `GPU_LIFECYCLE_VERIFY_KEYS_JSON`；旧 `X-AAP-GPU-*` / `aap_gpu_health_challenge` / `/v1/aap-routing/*` 已停用）。
   1. `/lifecycle/mode` 建立门控（仅带 token，拒 generation header）；legacy unmanaged 进入 enforce 前须先以更大 `control_epoch` 调 `/lifecycle/reset` 清全池。

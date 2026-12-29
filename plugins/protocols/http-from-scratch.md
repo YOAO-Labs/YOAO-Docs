@@ -3,7 +3,7 @@ title: 从零编写兼容 HTTP 后端
 audience: [dev]
 type: tutorial
 status: stable
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-29
 ---
 
 # 从零编写兼容 HTTP 后端
@@ -29,7 +29,7 @@ last_reviewed: 2026-11-27
 
 ## 安装档：交付供平台管理的制品 {#managed-installation}
 
-受管容器镜像的离线锁定构建命令见[CLI 检查与镜像打包](../sdk/cli-and-packaging#oci-容器构建与上线规范)（基础镜像固定 `@sha256:...`、完整 `--wheelhouse` 与 `--requirements-lock`、可写数据目录 `/var/lib/aap-inference`）。管理员按[安装推理插件](/plugins/manage/inference-install#可安装推理插件)审核制品与资格。
+受管容器镜像的离线锁定构建命令见[CLI 检查与镜像打包](../sdk/cli-and-packaging#oci-容器构建与上线规范)（基础镜像固定 `@sha256:...`、完整 `--wheelhouse` 与 `--requirements-lock`、可写数据目录 `YOAO_PLUGIN_DATA_DIR` 默认 `/var/lib/yoao-inference`）。管理员按[安装推理插件](/plugins/manage/inference-install#可安装推理插件)审核制品与资格。
 
 - **终止排空**：CPU 实例退役走认证 `/lifecycle/terminal-drain`（绑定 registry ID 与当前 boot）；GPU 实例走 `/lifecycle/terminal-drain-signed`（另需平台签发 GPU DRAIN 许可），两者均等待真实模型借用与构建退出后卸载。
 

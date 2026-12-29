@@ -4,7 +4,7 @@ description: yoao-plugin（Python）与 yoao-plugin-js（Node.js）命令行全�
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-29
 ---
 
 # CLI 检查与镜像打包
@@ -47,6 +47,6 @@ yoao-plugin-js validate-theme ./tokens.json
 向平台交付容器运行模式的插件镜像（适用于 `inference` 与 `trainer`；`format_adapter` 以无网 stdio 包交付，不构建 OCI 镜像）时，须满足以下规范：
 
 1. **不可变基础镜像与离线安装**：在 `--base-image` 中固定 `@sha256:...` 摘要；pip 安装阶段使用完整 `--wheelhouse` 与包含 `--require-hashes` 的 `--requirements-lock`，禁止构建期联网拉包或 editable 安装。
-2. **清单内嵌标签**：Dockerfile 必须声明与文件字节一致的 `LABEL io.yoao.plugin.manifest='<单行紧凑 JSON>'`，方便 `yoao plugins inspect-image` 读取和审计。
+2. **清单与图标内嵌标签**：Dockerfile 必须声明与文件字节一致的 `LABEL io.yoao.plugin.manifest='<单行紧凑 JSON>'`，方便 `yoao plugins inspect-image` 读取和审计；若清单声明了 `icon`，须同步打包图标文件并写入 `LABEL io.yoao.plugin.icon='<base64-of-icon-bytes>'`。
 3. **非 root 与只读安全运行**：声明非 root `USER`（如 `USER 10001:10001` 或 `USER node`）；推理插件写入目录统一指向 `YOAO_PLUGIN_DATA_DIR`（默认 `/var/lib/yoao-inference`），令牌统一经 `YOAO_PLUGIN_TOKEN_FILE` 注入，训练器遵循 `--network=none` 只读数据挂载。
-4. **平台准入**：构建完成后记录不可变 RepoDigest（`@sha256:...`），再按[安装推理插件](../manage/inference-install)或[注册训练器插件](../manage/trainer-install)完成管理员上线。
+4. **源码快照（`uv_venv`）交付与平台准入**：无 Docker 场景下的推理与训练器插件可在 `manifest.json` 声明 `extension.runtime_targets[]`（或训练器 `target_artifacts`）并提交 `pyproject.toml` 与 `uv.lock`，由部署器按固定提交执行 `uv sync --locked`。容器镜像构建完成后记录不可变 RepoDigest（`@sha256:...`），再按[安装推理插件](../manage/inference-install)或[注册训练器插件](../manage/trainer-install)完成管理员上线。

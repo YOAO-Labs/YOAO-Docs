@@ -4,14 +4,14 @@ description: 超级管理员通过插件市场多节点部署器或 yoao plugins
 audience: [super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-24
+last_reviewed: 2026-12-29
 ---
 
 <span id="可安装推理插件" aria-hidden="true"></span>
 
 # 安装官方与自定义推理插件
 
-超级管理员可按目标环境选择四种受控接入方式：已有服务只填 `IP:端口` 地址直连、本机一键部署（Docker 容器或无 Docker 的独立 `uv_venv` 环境）、免预装远端 Runner 的一次性配对远端节点安装，以及无 SSH / 离线主机的手动命令与完整离线包。平台 API 永不挂载 Docker Socket，也不会自动发现或接管外部进程。
+超级管理员可按目标环境选择四种受控接入方式：已有服务只填 `IP:端口` 地址直连、本机一键部署（Docker 容器或无 Docker 的独立 `uv_venv` 环境）、免预装远端 Runner 的一次性配对远端节点安装，以及无 SSH / 离线主机的手动命令与完整离线包。团队版与个人版均统一通过插件市场接入推理服务（API 启动不再通过环境变量自动同步地址），平台 API 永不挂载 Docker Socket，也不会自动发现或接管外部进程。
 
 ## 1. 地址直连与统一编辑推理服务
 
@@ -31,14 +31,14 @@ last_reviewed: 2026-12-24
 - **目标与端口**：首次配置时，只有一个合格节点就会自动选中并推荐空闲端口。多个节点可用时，请选择目标。原目标离线、失去信任或不再支持所选部署方式时，平台暂停提交，不会改用另一台主机。
 - **容器模式（`container`）**：Runner 将标签解析为固定 `@sha256` 摘要，核验启动回执、实际设备、权重与模型能力后开放试跑；失败自动清理未激活容器并释放端口。支持 `resolve-image`、`nodes/{deployment}/{check,onboard}` 与受控 `build_plugin_image`。
 - **无 Docker 的独立 `uv_venv` 模式**：部署器将固定提交或已确认的源码复制到实例私有目录，按 `pyproject.toml` 和 `uv.lock` 选择兼容的 Python 解释器，安装所选设备的依赖。重启前复核源码和环境，一致时直接复用。旧代回执不能停止新实例。
-- **安装后项目启用清单与失败局部重试**：`team` 模式下可在安装前或安装完成后勾选有管理权的兼容项目（来源项目默认预选），实例就绪后自动完成项目启用并展示真实可用状态；若实例已安装成功但部分项目启用失败，平台保留已安装实例并仅对失败项目提供重试，不重装容器或环境、不显示虚假成功。`personal` 模式下安装就绪后兼容项目按需自动可用，不批量写绑定表。
+- **安装后项目启用清单与失败局部重试**：`team` 模式下可在安装前或安装完成后勾选有管理权的兼容项目（来源项目默认预选），实例就绪后自动完成项目启用并展示真实可用状态；若实例已安装成功但部分项目启用失败，平台保留已安装实例并仅对失败项目提供重试（`POST /api/v1/admin/plugin-deployments/jobs/{job_id}/enable-projects`），不重装容器或环境、不显示虚假成功。`personal` 模式下安装就绪后兼容项目按需自动可用，不批量写绑定表。
 - **端口回收与单实例池启用**：部署弹窗避开已占用端口，分开显示 GPU 资格校验和实例启动。部署失败后，只有确认实例已清理，才会释放对应预留。启动或清理结果未知时，请保留部署器状态目录，按原作业核查。激活后自动启用对应单实例服务池，退役时自动移除成员并清理空池。
 - **目标选择与权重缓存**：按目标系统、架构和设备匹配运行目标。部署器的 Python 版本不限制 uv 能选用的解释器。下载权重前会检查磁盘空间和 SHA-256。跨版本复用缓存仍需核对许可和授权范围，卸载时保留其他实例仍在使用的权重。
 - **就绪检查折叠与权重审批优先**：实例详情中的推理就绪检查默认折叠全部通过项（「查看 N 项通过检查」/「N 项检查全部通过」），仅展开阻塞与警告项，并优先展示「审批权重资产」等直接修复按钮。
 
 ## 3. 远端节点一次性配对安装与离线交付包 {#remote-node-pairing}
 
-从配置窗口打开「管理远端节点」，或直接访问 `/remote-nodes`。选择手动命令配对时，在目标机执行命令后点击「已执行，验证连接」。如果中途关闭页面，在待确认节点详情中可重新复制原命令。若主机指纹已变更，请先通过可信渠道核对，不要继续使用旧命令。
+从配置窗口打开「管理远端节点」，或直接访问 `/remote-nodes`。选择手动命令配对时，在目标机执行命令后点击「已执行，验证连接」。如果中途关闭或刷新页面，在待确认节点详情中可重新复制原命令并继续验证；待清理节点可通过 `GET /api/v1/admin/remote-nodes/{node_id}/cleanup-command` 重新获取清理命令。若主机指纹已变更，请先通过可信渠道核对，不要继续使用旧命令。个人桌面版在远端任务运行期间会提示休眠或退出可能造成的中断风险。
 
 - **远端节点只配对一次（`/api/v1/admin/remote-nodes/*`）**：无常驻 Runner 的远端主机不再要求每次安装、更新、查看日志或拉通隧道都重新输入 SSH 密码或私钥。首次接入时先探测并确认主机指纹（`POST /api/v1/admin/remote-nodes/fingerprint`），再通过一次性密码、私钥或手动命令完成配对（`POST /api/v1/admin/remote-nodes/pair`，手动命令在远端执行后点击确认调用 `POST .../confirm-pair`）。平台自动为该节点生成独立 Ed25519 密钥对，在远端 `~/.ssh/authorized_keys` 写入受限公钥（`restrict,port-forwarding,permitlisten="127.0.0.1:*"`）并验证登录，私钥由 `YOAO_MASTER_KEY` 派生的 `node_ssh_key_wrap` 子密钥加密保存。
 - **自动复用、指纹漂移熔断与即时解绑**：
@@ -56,7 +56,7 @@ last_reviewed: 2026-12-24
 在插件市场打开插件的「配置」标签，选择「部署推理服务（uv 或容器）」，将运行方式设为「独立 uv 环境」。uv 隔离依赖，不隔离不可信代码。
 
 - **官方源码快照**：选择部署节点和运行设备。SSH 安装请先配对远端节点并核对指纹。平台按目录记录固定提交、插件子目录和设备，不需要手填下载地址。部署器按项目的 `requires-python` 选择解释器。
-- **自建 Git 仓库**：填写部署节点允许访问的 HTTPS 仓库、分支或标签以及插件子目录。检查解析出的完整提交、插件标识、版本和源码摘要。只授权已审阅的快照，不要把凭据写进仓库地址。
+- **自建 Git 仓库**：填写部署节点允许访问的 HTTPS 仓库、分支或标签以及插件子目录，由 `POST /api/v1/admin/plugin-deployments/inspect-source` 预检并解析完整提交、插件标识、版本和源码摘要。只授权已审阅的快照，不要把凭据写进仓库地址。
 - **目标机受控目录**：填写 `--allowed-build-roots` 范围内的绝对路径。SSH 安装读取远端目录。预检后若目录内容变化，必须重新检查并授权。安装完成后移动原目录不会改变实例私有快照。
 - **离线归档**：按目标系统、架构和设备导出源码与锁定依赖，先在目标节点准备匹配的解释器和系统依赖，再选择受控目录内的归档。核对归档和源码摘要后确认安装。缺少依赖时安装失败，不会联网补齐。模型权重仍须单独授权。
 - **旧实例迁移**：先盘点旧实例和未结束的作业。不能从版本号或旧包摘要推测源码提交。确认替代快照和中断风险后逐实例迁移，检查候选试跑、项目绑定、许可与恢复结果。未核实前保留旧环境；复制回执不能恢复运行中的服务。
@@ -82,7 +82,7 @@ apps/api/.venv/bin/python scripts/ops/migrate_uv_plugin_instances.py inventory \
 
 ## 按需下载模型权重 {#model-weights}
 
-只有声明了按需权重的独立 uv 实例支持此流程。安装 RapidOCR 或 YOLO 时只准备服务和依赖，服务启动成功不代表模型已经可用。同步目录不会修改现有实例的权重清单。
+只有声明了按需权重计划（`weight_plan`）的独立 uv 实例支持此流程。官方 6 个推理插件中，RapidOCR（17 组规格 / 13 文件）、Ultralytics YOLO（4 组规格 / 4 文件）、LibreYOLO（4 组规格 / 4 文件）、Grounded-SAM2（36 组规格 / 11 文件）与 SAM3（5 组规格 / 2 文件）均已提供 `weight_plan`。安装服务时只准备运行环境和锁定依赖，服务启动成功不代表模型已经可用。同步目录不会修改现有实例的权重清单。
 
 1. 在插件市场打开已启动的目标实例详情，核对部署节点，再选择需要的模型和规格。请保留仍需使用的组合，本次提交会替换该实例的授权。
 2. 核对文件、预计下载量和许可。多个组合共用的文件只计一次。RapidOCR 的每组规格需要检测、方向分类和识别三个文件。使用时请遵守 Apache-2.0 并保留 PaddleOCR 归属声明。使用 YOLO 前须核实 AGPL-3.0 或适用的商业授权。不能确认使用权时不要提交。
@@ -97,7 +97,9 @@ apps/api/.venv/bin/python scripts/ops/migrate_uv_plugin_instances.py inventory \
 
 ## 4. 单路径样本门禁更新与自动回滚
 
-推理插件的手动检查、定时巡检与空闲自动更新统一走 `/api/v1/admin/plugin-deployments/updates/*` 与 Runner `update_inference_plugin` 同一作业锁与修订链路，详情页分开展示上游可用版本、已安装版本、实际运行版本与上次成功检查时间：
+推理插件的手动检查、定时巡检与空闲自动更新统一走 `/api/v1/admin/plugin-deployments/updates/*` 与 Runner `update_inference_plugin` 同一作业锁与修订链路，详情页分开展示上游可用版本、已安装版本、实际运行版本与上次成功检查时间；点击插件市场顶栏「更新」同步官方目录后，会自动联动检查超级管理员已部署推理实例的上游更新状态，并在卡片、详情抽屉与实例表统一展示「可更新 / 更新中 / 待核查」徽章：
+
+- **容器跟踪引用与自建重建**：容器实例支持配置跟踪镜像引用（自建 / Compose 容器）并触发「重新构建镜像」，兼容官方 `yolo` 到 `ultralytics-yolo` 的平滑别名升级；宿主机部署器在构建和同步依赖时自动探测国内 PyPI / uv 索引源（兼容 `--require-hashes` 校验）。
 
 - **更新策略**：默认 `notify_only`；`auto_compatible_idle` 仅在实例空闲且兼容时自动更新；`follow_dev` 不等于自动执行；`pinned` 不跟随；`external_manual` 仅提示。权限扩大、主版本不兼容、严格档审批以及已解绑或指纹漂移节点（`fingerprint_mismatch`）均不能被定时入口绕过。
 - **目标权限**：官方 uv 插件按当前实例的运行目标检查新增能力。例如，只有 CUDA 目标新增能力时，CUDA 实例需要管理员确认，CPU 实例不会因此暂停自动更新。
@@ -109,12 +111,15 @@ apps/api/.venv/bin/python scripts/ops/migrate_uv_plugin_instances.py inventory \
 - 非 root 的 Docker 管理员账号；托管容器沿用操作者的 UID/GID，每个安装使用独立的私有状态目录（权限 `0700`）。
 - 显式非 `host` 的 Docker 网络与已加载的不可变 OCI 摘要镜像（`@sha256:...`）。
 - GPU 插件另需 NVIDIA Container Toolkit、平台已配置的 `gpu_resource_id` 与物理 `physical_gpu_uuid`。
-- 使用 Python 3.11+ 从可信 wheelhouse 或私有源安装 `yoao-sdk[plugins]`；部署 extra 不包含 Torch 或模型权重：
+- 使用 Python 3.11+ 直接从 PyPI 或可信离线 wheelhouse 安装 `yoao-sdk[plugins]`；部署 extra 不包含 Torch 或模型权重：
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install --no-index --find-links /path/to/wheelhouse 'yoao-sdk[plugins]'
+# 在线环境直接从 PyPI 安装：
+python -m pip install 'yoao-sdk[plugins]'
+# 离线或受控环境从可信 wheelhouse 安装：
+# python -m pip install --no-index --find-links /path/to/wheelhouse 'yoao-sdk[plugins]'
 export YOAO_BASE_URL="https://platform.example"
 export YOAO_API_KEY="<超级管理员 API 密钥>"
 ```
@@ -167,7 +172,7 @@ export YOAO_API_KEY="<超级管理员 API 密钥>"
   },
   "gpu_resource_id": "gpu-worker-1",
   "physical_gpu_uuid": "GPU-12345678-1234-1234-1234-123456789abc",
-  "network": "aap-plugins",
+  "network": "yoao-plugins",
   "host_port": 18000,
   "container_port": 8000,
   "cpus": 4,

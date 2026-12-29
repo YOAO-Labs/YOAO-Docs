@@ -4,7 +4,7 @@ description: yoao-plugin-sdk 的模块架构、6 个可选 extra、安装方式�
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-24
+last_reviewed: 2026-12-29
 ---
 
 # Python SDK 参考（`yoao-plugin-sdk`）
@@ -63,25 +63,27 @@ last_reviewed: 2026-12-24
 
 ### 4. 推理创作接口与共享运行时
 
-- `yoao_plugin_sdk.inference.ui_modes`（基础包可用，无额外运行时依赖，顶层 `yoao_plugin_sdk.inference` 与 `yoao_plugin_sdk.inference.runtime` 同步导出）：`InferenceUiModeV1`、`HostToolIconV1`、`PluginSvgIconV1`、`validate_ui_modes`、`WORKBENCH_TOOL_ICON_IDS`、`MAX_UI_MODES_PER_BACKEND`，与平台共享契约保持 JSON Schema 一致
-- `yoao_plugin_sdk.inference.authoring`（由 `[inference]` 提供，顶层 `yoao_plugin_sdk.inference` 延迟导出）：`Detection`、`DetectionConfig`、`DetectionModel`、`DetectionProvider`、`create_detection_app`、`load_manifest`
-- `yoao_plugin_sdk.inference.runtime`（由 `[inference-runtime]` 提供）：`ManagedLruPool`、`TrackerSessionManager`、`ManagedGpuLifecycle`、`perf_hud`（`NvmlPerfHudCollector` 实测 NVML 物理 GPU / MIG UUID 与进程所属 Linux cgroup CPU/内存采样；缺少 Python NVML 绑定时支持显式传入 `allow_nvidia_smi_fallback=True` 按绑定 UUID/索引回退至 `nvidia-smi` 采样）、`plugin_service`、`backend_auth` 等
+- `yoao_plugin_sdk.inference.ui_modes`（基础包可用，无额外运行时依赖，顶层 `yoao_plugin_sdk.inference` 与 `yoao_plugin_sdk.inference.runtime` 同步导出）：`InferenceUiModeV1`、`HostToolIconV1`、`PluginSvgIconV1`、`validate_ui_modes_list`、`WORKBENCH_TOOL_ICON_IDS`、`MAX_INFERENCE_UI_MODES`，与平台共享契约保持 JSON Schema 一致
+- `yoao_plugin_sdk.inference.authoring`（由 `[inference]` 提供，顶层 `yoao_plugin_sdk.inference` 延迟导出）：`Detection`、`DetectionConfig`、`DetectionModel`、`DetectionProvider`、`create_detection_app`、`load_manifest`（`0.2.1` 起示例脚手架自动填充 `plugin_identity`，受管模式自动填充 `runtime_info.device`）
+- `yoao_plugin_sdk.inference.runtime`（由 `[inference-runtime]` 提供）：`ManagedLruPool`、`TrackerSessionManager`、`ManagedGpuLifecycle`、`ManagedModelStore`（支持 POSIX 与 Windows 原生文件锁及原子发布，不依赖 `fcntl`）、`perf_hud`（`NvmlPerfHudCollector` 实测 NVML 物理 GPU / MIG UUID 与进程所属 Linux cgroup CPU/内存采样；缺少 Python NVML 绑定时支持显式传入 `allow_nvidia_smi_fallback=True` 按绑定 UUID/索引回退至 `nvidia-smi` 采样）、`plugin_service`（`plugin_manifest_identity`、`direct_plugin_setup_fields`）与 `uv_qualification` / `uv_cuda`（`qualify_uv_gpu`、`verify_model`，按 `YOAO_PLUGIN_LOCKFILE` 实测受管 uv 进程的 CUDA 显存释放并与 `ManagedGpuLifecycle` 的 `boot_id` 绑定）
 - `yoao_plugin_sdk.inference.mask_utils`（由 `[mask]` 提供）：`mask_to_polygon`、`mask_to_multi_polygon`、`mask_to_preview_polygon`、`normalize_coords`、`encode_coco_rle`、`decode_coco_rle`、`validate_coco_rle`
 
 ::: tip 与早期包的对应关系
-早期独立发行的 `yoao-inference-plugin-sdk` 已合入统一包 `yoao-plugin-sdk[inference]`，共享运行时与掩码工具亦已并入 `[inference-runtime]` 与 `[mask]` extra。仅 `[inference-runtime]` 和 `[inference]` 需要平台 `yoao-sdk[protocol]` 便携契约包。
+早期独立发行的 `yoao-inference-plugin-sdk` 已合入统一包 `yoao-plugin-sdk[inference]`，共享运行时与掩码工具亦已并入 `[inference-runtime]` 与 `[mask]` extra。仅 `[inference-runtime]` 和 `[inference]` 需要平台 `yoao-sdk[protocol]` 便携契约包（`>=0.21.0,<0.22`，同样已发布至 PyPI）。
 :::
 
 ## 安装命令示例
 
-按[发布清单](../../dev/release#distribution)核验 `yoao-plugin-sdk` 和依赖，放入本地 wheelhouse。开发推理插件时还需配套的 `yoao-sdk[protocol]`。
+在线环境可直接从 PyPI 安装；离线或受控环境请按[发布清单](../../dev/release#distribution)核验 `yoao-plugin-sdk` 及配套依赖（开发推理插件时包含 `yoao-sdk[protocol]`）并放入本地 wheelhouse。
 
 ```sh
-# 仅开发训练器、格式适配器、声明式主题或清单校验工具
-python -m pip install --no-index --find-links /path/to/verified-wheelhouse yoao-plugin-sdk
+# 在线直接从 PyPI 安装基础包或推理开发 extra
+python -m pip install yoao-plugin-sdk
+python -m pip install "yoao-plugin-sdk[inference]"
 
-# 开发推理插件
-python -m pip install --no-index --find-links /path/to/verified-wheelhouse "yoao-plugin-sdk[inference]"
+# 离线/受控环境从已核验 wheelhouse 安装
+# python -m pip install --no-index --find-links /path/to/verified-wheelhouse yoao-plugin-sdk
+# python -m pip install --no-index --find-links /path/to/verified-wheelhouse "yoao-plugin-sdk[inference]"
 
 # 初始化并校验一个 stdio-v1 格式适配器示例包
 yoao-plugin init --type format_adapter --example ./my-format-plugin
