@@ -3,12 +3,14 @@ title: Runbook：员工项目角色迁移与回滚
 audience: [ops]
 type: how-to
 status: stable
-last_reviewed: 2026-09-19
+last_reviewed: 2026-12-29
 ---
 
 # Runbook：员工项目角色迁移与回滚 {#runbook-员工项目角色迁移与回滚}
 
 本手册执行「平台身份与项目职责分离」的**一次协调切换**（见 [ADR-0075](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0075-platform-identity-vs-project-authority.md)）：将账号级 `annotator` / `reviewer` 合并为平台 `employee`，授权改由项目成员角色决定，并在同一次维护窗口部署匹配的 API、worker 与前端。
+
+> **基线说明**：新装数据库已将 `0173`/`0174` 合并进 `0001_baseline.py`，默认直接使用平台 `employee` + 项目成员角色模型，无需执行本迁移切换；本手册仅适用于维护合并前的历史库及复核遗留审阅证据/已签发 URL 边界。
 
 - **Increment A（`0173`）**：加性准备与贡献者证据记录，向前/向后兼容，可独立部署；旧二进制仍可运行。
 - **Increment B（`0174` + 新代码）**：**单次协调切换**，不可拆分部署数据库与各服务层。

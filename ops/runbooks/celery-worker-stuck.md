@@ -3,12 +3,12 @@ title: Runbook：Celery Worker 卡死
 audience: [ops]
 type: how-to
 status: stable
-last_reviewed: 2026-10-26
+last_reviewed: 2026-12-29
 ---
 
 # Runbook：Celery Worker 卡死 {#runbook-celery-worker-卡死}
 
-先确认任务所在队列及消费该队列的 worker 服务，再执行只读诊断并按分支恢复。使用自定义 Compose 文件或项目名时，以下命令均附加对应 `-f` / `-p` 参数。
+先确认任务所在队列及消费该队列的 worker 服务，再执行只读诊断并按分支恢复。使用自定义 Compose 文件或项目名（如 `yoao-development`、`yoao-production`）时，以下命令均附加对应 `-f` / `-p` 参数；使用无 Docker 宿主机模式（`scripts/ops/yoao-host.py`）时，改用 `pnpm dev:status`、`pnpm dev:logs <service>` 与 `pnpm dev:down && pnpm dev:up` 检查和恢复对应服务。
 
 ## 症状 {#症状}
 
@@ -22,12 +22,12 @@ last_reviewed: 2026-10-26
 
 | 队列                                   | 消费服务                      | 典型任务                                 |
 | -------------------------------------- | ----------------------------- | ---------------------------------------- |
-| `default`, `media`, `cleanup`, `audit` | `celery-worker`               | 通用任务、媒体处理、清理、审计           |
+| `default`, `media`, `cleanup`, `audit` | `celery-worker`               | 通用任务、媒体处理、清理、审计、格式导入（含 `bwrap` 沙箱，只读挂 `format_adapter_artifacts`） |
 | `maintenance`                          | `celery-worker-maintenance`   | 分区维护、统计刷新                       |
 | `gpu.control`                          | `celery-worker-gpu-control`   | GPU repair、tombstone GC、collector 账本 |
 | `ml`, `gpu`                            | `celery-worker-gpu`           | GPU 预标注、视频追踪                     |
 | `ml.cpu`                               | `celery-worker-cpu`           | CPU 预标注                               |
-| `export`                               | `celery-worker-export`        | 导出                                     |
+| `export`                               | `celery-worker-export`        | 导出（含 `bwrap` 沙箱，只读挂 `format_adapter_artifacts`） |
 | `image-pyramid`                        | `celery-worker-image-pyramid` | 图像金字塔生成                           |
 | `jobs.recovery`                        | `celery-worker-jobs-recovery` | 未确认 Jobs 派发恢复（不消费模型任务）   |
 
@@ -64,7 +64,7 @@ docker compose exec <worker-service> celery -A app.workers.celery_app inspect re
 
 - 核对阶段、单位、最后推进时间及对应队列 `active`/`reserved` 与节点日志；长耗时单页读取、资源等待或 prepare 阶段可能暂时无新记录。
 - 严禁仅凭提示强杀任务或删未收尾记录；迁移清单/复制仍须等实际线程、Body、client 与许可收尾。终态不再提示，但不证明源端已停写或可回收对象。
-- 迁移 `0259` 仅加 nullable 观测列、不回填历史；应用后刷新 API 与 Worker（挂载源码无需重建），回退保留列与证据。
+- 历史迁移 `0259`（已并入 `0001` 基线）仅加 nullable 观测列、不回填历史；保留列与证据即可。
 
 ## 恢复操作 {#处理步骤}
 
