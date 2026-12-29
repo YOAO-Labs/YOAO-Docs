@@ -2,22 +2,30 @@
 audience: [dev, project_admin, super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-21
 ---
 
 # 目录来源与观测扫描
 
-基路径 `/api/v1`。提供只读目录清单（`mode=inventory`）、可恢复扫描、两阶段预检登记、增量差异、修订/重核验/重定位与周期同步。权限要求：当前有效 `super_admin`，或数据集创建者 `project_admin` 且拥有该[存储位置](./storage-locations)使用权（读 `datasets:read`，写 `datasets:write`；无权返 `404`）。
+基路径 `/api/v1`。提供全模态（`image` / `video` / `point_cloud` / `multimodal`）能力发现、只读目录清单（`mode=inventory`）、可恢复扫描、两阶段预检登记、增量差异、修订/重核验/重定位、延迟 24 小时周期同步交接与视频派生出箱投递。权限要求：当前有效 `super_admin`，或数据集创建者 `project_admin` 且拥有该[存储位置](./storage-locations)使用权（读 `datasets:read`，写 `datasets:write`；无权返 `404`）。
 
-> 扫描**不创建**样本/任务、**不读**原图字节、**不判**历史文件为 missing；扫描 → 预检 → 登记三步分离。撤回位置使用权立即阻止新扫描/登记与管理预览，已分配任务按任务权限继续读图。
+> 扫描**不创建**样本/任务、**不读**原件字节、**不判**历史文件为 missing；扫描 → 预检 → 登记三步分离。撤回位置使用权立即阻止新扫描/登记与管理预览，已分配任务按任务权限继续读原件。
+
+## 模态能力矩阵
+
+`GET /dataset-sources/capabilities`（登录管理员可读）返回服务端权威能力声明：
+
+- `modalities`：按 `data_type`（`image` / `video` / `point_cloud` / `multimodal` / `other`）声明 `mount_supported`、`scan_candidate`、`content_verified`、`registrable.{reference,managed_copy}`、`renderable.{reference,managed_copy}`、`supports_temporal_mount`、`max_bytes` 及 `formats`（含大小写无关 `globs`、`default_selected` 与 `requires_explicit_layout`）。
+- `bin_point_layouts`：支持无头二进制 `.bin` 点云的固定 stride 布局定义（`xyz_f32` / `xyzi_f32` / `xyzir_f32` / `xyzrgb_f32`）。
 
 ## 核心端点一览
 
 | 端点 | 行为与约束 |
 | --- | --- |
-| `POST/GET /dataset-sources`、`GET/PATCH /dataset-sources/{id}` | 创建需 `dataset_id`/`location_id`/`relative_path`（禁绝对路径/`..`/符号链接）/`node_id`（完整 Celery hostname）；源路径、节点与 `ownership_mode`（`reference`/`managed_copy`）创建后不可改；`PATCH` 改名/缓存策略需 `expected_revision`（活动尝试须先取消；改 `enabled` 返 `409 lifecycle_impact_required`，须走生命周期端点） |
-| `POST/GET /dataset-sources/{id}/scans`、`GET /dataset-scans/{run_id}[/entries]`、`POST .../resume` | 手动扫描返 `202`（同来源活动 run 复用）；`GET .../active-registration` 查来源级活动登记。单目录 ≤ 5,000 条 / 2s，单次运行 ≤ **50,000** 观测 / 5,000 目录（路径 ≤ 1000 字符 / 32 层），worker 软/硬限 240/300s，60s 租约。目录变更返 `directory_changed` 须重扫 |
-| `GET/POST /dataset-scans/{scan_id}/registration`、`POST /dataset-registrations/{id}/{confirm,resume}`、`POST .../entries/{path_digest}/retry`、`GET .../entries` | 预检读全字节存不可变回执（不建样本）；确认后逐项复读同事务提交 Item/Asset/Reference/Task（单片 ≤ 25 项或 90s，60s 租约，beat 每 30s 恢复）。API Key 原证明贯穿 I/O 与提交，撤权/轮换阻断写入 |
+| `GET /dataset-sources/capabilities` | 返回全模态挂载能力、默认格式胶囊与 `.bin` 点云布局枚举 |
+| `POST/GET /dataset-sources`、`GET/PATCH /dataset-sources/{id}` | 创建支持可选 `Idempotency-Key` 请求头防重试重复建源；需 `dataset_id`/`location_id`/`relative_path`（禁绝对路径/`..`/符号链接）/`node_id`（裸 Celery hostname，不得带 `worker:`/`agent:` 前缀，且须为实际消费来源队列的在线扫描节点），点云 `.bin` 可传 `bin_layout`；源路径、节点与 `ownership_mode`（`reference`/`managed_copy`）创建后不可改；`PATCH` 改名/缓存策略需 `expected_revision`（活动尝试须先取消；改 `enabled` 返 `409 lifecycle_impact_required`，须走生命周期端点） |
+| `POST/GET /dataset-sources/{id}/scans`、`GET /dataset-scans/{run_id}[/entries]`、`POST .../resume` | 手动扫描返 `202`（同来源活动 run 复用，`DatasetScanOut` 附 `created` 与 `initiator`）；`GET .../active-registration` 查来源级活动登记。单目录 ≤ 5,000 条 / 2s，单次运行 ≤ **50,000** 观测 / 5,000 目录（路径 ≤ 1000 字符 / 32 层），worker 软/硬限 240/300s，60s 租约。目录变更返 `directory_changed` 须重扫 |
+| `GET/POST /dataset-scans/{scan_id}/registration`、`POST /dataset-registrations/{id}/{confirm,resume}`、`POST .../entries/{path_digest}/retry`、`GET .../entries` | 预检按可信文件分类分别施加读取上限（标定 4 MiB / 图像 64 MiB / 点云 512 MiB / 视频 5 GiB）读全字节存不可变回执（不建样本）；确认后逐项复读同事务提交 Item/Asset/Reference/Task（多模态同步执行增量 Scene 组帧与多视角相机链接，视频经持久化出箱 `dataset_source_media_deliveries` 异步触发 FFmpeg 元数据/时间表/首块预热），单片 ≤ 25 项或 90s，60s 租约分段续租围栏（任务硬限时适配 600s 大文件双读预算），beat 每 30s 恢复。API Key 原证明贯穿 I/O 与提交，撤权/轮换阻断写入 |
 | `GET /dataset-sources/{id}/lifecycle-impact` → `POST .../lifecycle` | 传 `{action:"pause"\|"enable"\|"unregister", expected_revision, impact_proof}`（冲突 `409 source_impact_changed`）；停用/注销同事务取消活动作业，保留已提交样本，注销不可逆 |
 | `POST /dataset-sources/{id}/rules/preview` → `POST .../rules` | 仅可改 `recursive`/`include_globs`/`exclude_globs`（评估 ≤ 50,000 已接纳路径，不碰外存）；确认须带 `impact_proof` 且无活动尝试，成功后阻断旧检查点与周期计划 |
 | `PUT /dataset-sources/{id}/external-protection` | 登记外部原件保护责任（`expected_revision`、`responsible_party` 1–100、`recovery_method`、`recovery_reference` 禁 URL/路径）；不触发源 I/O，不证明备份存在 |
@@ -28,7 +36,7 @@ last_reviewed: 2026-12-01
 
 - 仅完整预检完成后 `comparison_complete=true`；单来源基线 ≤ 50,000、并集 ≤ 100,000（超限 `409 comparison_budget_exceeded`）。
 - 摘要/资格/观测变化均列 `changed`（不自动重绑旧样本）；`not_seen` 不推断物理删除。
-- **仅新增确认**：`POST .../confirm` 传 `{"scope":"additions_only"}`（须差异完整且有可登记新增，否则 `409`；改变范围返 `409 registration_scope_changed`；变化项返 `409 source_change_requires_rescan`）。默认 `{"scope":"all_safe"}` 保留原确认方式。
+- **仅新增确认与延迟同步交接**：`POST .../confirm` 接受 `{scope: "all_safe"|"additions_only", enable_periodic_sync?: bool, expected_schedule_revision?: int, sync_timezone?: str}`。`additions_only` 须差异完整且有可登记新增（否则 `409`；改变范围返 `409 registration_scope_changed`；变化项返 `409 source_change_requires_rescan`）。当 `enable_periodic_sync=true` 时，交接意图绑定登记快照与根锚点并在本轮登记完成后自动创建 24 小时 `pure_additions` 定时同步计划，结果反映在 `DatasetRegistrationOut.periodic_sync_handoff`。
 
 ## 逐条登记原地图片
 

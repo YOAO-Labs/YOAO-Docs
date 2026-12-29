@@ -51,7 +51,7 @@ PLUGIN_SDK_ROOT = _resolve_repo(
 
 sys.path[:0] = [
     str(PLUGIN_SDK_ROOT / "packages/python/src"),
-    str(PLUGINS_ROOT / "plugins/trainer/ultralytics"),
+    str(PLUGINS_ROOT / "plugins/trainer/ultralytics-yolo"),
     str(PLUGINS_ROOT / "plugins/trainer/libreyolo"),
 ]
 
@@ -424,7 +424,7 @@ def main():
     args = parser.parse_args()
     directory = DOCS_ROOT / "plugins/official/trainer"
     updates = {
-        "ultralytics.md": {
+        "ultralytics-yolo.md": {
             "ultralytics": render("ultralytics", "yolo11n"),
             "segmentation": segmentation(),
         },

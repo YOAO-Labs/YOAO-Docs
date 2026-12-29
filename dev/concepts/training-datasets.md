@@ -3,7 +3,7 @@ title: 在线学习与训练体系
 audience: [dev, ops]
 type: explanation
 status: stable
-last_reviewed: 2026-11-26
+last_reviewed: 2026-12-22
 ---
 
 # 在线学习与训练体系
@@ -21,7 +21,7 @@ last_reviewed: 2026-11-26
 ### 1.1 四项核心设计边界
 
 - **不可变快照**：数据版本发布即只读，图片、标签与 ZIP 清单永不原地篡改，派生分析与训练均绑定完整 SHA-256。
-- **无 ML 依赖监督器 + 插件化训练器**：平台核心与 `training-supervisor`（`apps/training-executor`）零 PyTorch/CUDA 依赖。训练器以只读非 root 镜像封装，遵循 `yoao-extension-manifest/v1` 与 `yoao-trainer/v1`（见[开发自定义训练器插件](/plugins/sdk/trainer-quickstart)）；注册表 `yoao_learning_v1.trainer_plugins` 强制「发现不等于资格」，须经能力核验并导入资格报告后启用。监督器经 `/state` 目录 OS `flock`、先落盘后启动与启动期孤儿容器对账确保物理 GPU UUID 严格互斥，支持 `TRAINING_GPU_UUIDS` / `TRAINING_CPU_SLOTS` 多槽位并发。
+- **无 ML 依赖监督器 + 执行器动态发现与自动试训核验**：平台核心与 `training-supervisor`（`apps/training-executor`）零 PyTorch/CUDA 依赖。训练器以只读非 root 容器镜像或本地 `yoao-trainer/v1` 包封装（遵循 `yoao-extension-manifest/v1` 与 `yoao-trainer/v1`，见[开发自定义训练器插件](/plugins/sdk/trainer-quickstart)）。在线执行器自动扫描本地训练器包（默认数据目录下 `trainer-plugins`，可选 `TRAINING_LOCAL_PLUGIN_ROOTS` 覆盖，无需 `local-plugins.json` 或重启执行器），并在心跳 `discovered_local_plugins` 中上报入口、依赖锁、清单与整包 `package_digest`。注册表 `yoao_learning_v1.trainer_plugins` 强制「发现不等于资格」，选择镜像或节点已发现本地包后经 `POST /api/v1/admin/trainer-plugins/trials` 由执行器直接复用 `yoao-trainer/v1` 运行 `describe`、`validate-config` 与断网只读固定样本真实 `train` 试训核验（本地包无需 Docker，试训禁止发布且不自动启动正式训练，不要求手填能力 JSON 或上传冒烟报告）；通过后平台持久化节点范围 `approved_artifact` 并在 `/claim` 与 `/previews/claim` 响应的 `approved_local_plugins` 中回传同步，每次认领均复核数据库 `enabled` 状态、资格证据、节点归属与实时磁盘/心跳摘要，阻断审批后文件篡改、跨节点执行或撤销后继续接单。训练节点通过 `/api/v1/admin/training/nodes/provision` 统一登记 `<node>/<GPU-UUID>`、`<node>/cpu-N` 与 `<node>/augmentation-preview/cpu-0` 规范资源 ID，按节点/用途/物理槽位签发受限令牌，并经独立状态目录 OS `flock` 确保物理 GPU 严格互斥；远端节点复用 `/api/v1/admin/remote-nodes/*` 一次性配对密钥，优先直连预签名 URL（`direct_url`），直连不可达时自动建立随机临时端口（`0`）受限训练反向隧道增量同步冻结样本并回传检查点与产物。
 - **不可变 Attempt 隔离**：重试或断点续训均新建 `TrainingAttempt`，不覆盖历史指标曲线或前次权重。
 - **数据驱动回流门禁**：按训练器产出的 `serving_compatibility` 匹配受控推理插件，双向校验类别顺序、产物格式与运行时资格，固定样本试跑后由负责人 CAS 发布。
 
@@ -29,7 +29,7 @@ last_reviewed: 2026-11-26
 
 | 实体模型 | 数据库表 | 核心职责 |
 | :--- | :--- | :--- |
-| **`TrainerPlugin`** | `yoao_learning_v1.trainer_plugins` | 训练器注册、不可变 OCI 摘要绑定、资格核验与状态机（`registered→qualified→enabled↔disabled→retired`） |
+| **`TrainerPlugin`** | `yoao_learning_v1.trainer_plugins` | 训练器自动试训核验、不可变 OCI 摘要或节点范围 `approved_artifact` 绑定与状态机（`registered→qualified→enabled↔disabled→retired`） |
 | **`ProjectTaskDataset`** | `project_task_datasets` | 按 `(project_id, canonical_task)` 唯一标识项目的任务版本流 |
 | **`TrainingDatasetVersion`** | `training_dataset_versions` | 冻结快照、物化媒体与 ZIP 归档的唯一持久所有者，序号单调递增 |
 | **`TrainingRun` / `TrainingAttempt`** | `training_runs` / `training_attempts` | 不可变实验配置与单次物理执行尝试（绑执行器、租约、观测与回执） |
@@ -45,7 +45,7 @@ last_reviewed: 2026-11-26
 ### 2.1 任务契约与版本流
 
 - **规范视觉任务（`packages/python-sdk/src/yoao_task_contract`）**：`detect`、`segment`、`classify`、`pose`、`obb`；统一原生 JSON / COCO / Ultralytics YOLO 转换。
-- **多边形约束（`training_contract.dataset`）**：简单多边形实例分割采用 `schema 3`（兼容读 `schema 2`），强制规范起点/闭合方向，拒绝自相交、重复顶点与有损降采样，严控顶点数与每图实例数。
+- **多边形约束（`yoao_training_contract.dataset`）**：简单多边形实例分割采用 `schema 3`（兼容读 `schema 2`），强制规范起点/闭合方向，拒绝自相交、重复顶点与有损降采样，严控顶点数与每图实例数。
 - **负样本与视频边界**：构建按所选单一任务/工具过滤，未选工具仅计数不视作负样本；视频抽帧样本 `media_type=image`、来源 `media_type=video`，必须直接读取原始视频文件（禁止用浏览器转码副本）。
 - **任务版本流与占号**：`ProjectTaskDataset` 按 `(project_id, canonical_task)` 隔离；分配正整数 `ordinal` 前加项目级 PostgreSQL Advisory Lock；失败/取消/删除均不回收序号；重试沿用原序号并更新 `attempt_id`。父版本代表分区继承，不必是上一自然序号。普通 API 与构建 Worker 均经 `yoao_learning_v1` 固定能力读写版本。
 
@@ -86,7 +86,7 @@ last_reviewed: 2026-11-26
 
 官方插件维护于 `YOAO-Labs/YOAO-Plugins`（非 root `10001:10001`、全程 `--network=none`）：
 
-| 维度 | Ultralytics（`yoao.trainer.ultralytics`） | LibreYOLO（`yoao.trainer.libreyolo`） |
+| 维度 | Ultralytics YOLO（`yoao.trainer.ultralytics-yolo`） | LibreYOLO（`yoao.trainer.libreyolo`） |
 | :--- | :--- | :--- |
 | **固定版本与模型** | Ultralytics `8.4.183`；YOLOv8/11/26 `n/s/m/l/x` 检测与 `-seg`（30 项） | LibreYOLO `1.6.0`（零 ultralytics 依赖）；`libreyolo9t/9s/9m/9c`（4 项） |
 | **任务与回流** | `detect`、`segment`（经 `yolo-backend` 回流，支持多边形与 RLE） | `detect`（经 `libreyolo-plugin` 回流） |
@@ -134,12 +134,12 @@ last_reviewed: 2026-11-26
 
 ### 5.2 版本化参数契约与配方
 
-- `tools/snapshot_native.py` 在开发期以 AST 静态解析框架原生参数并固化到 `packages/python-sdk/src/training_contract`，运行期完全脱机。
+- `tools/snapshot_native.py` 在开发期以 AST 静态解析框架原生参数并固化到 `packages/python-sdk/src/yoao_training_contract`，运行期完全脱机。
 - 配方（`training_recipes` + 不可变 `training_recipe_revisions`）保存原始 `user_values`（不回写 `effective_values`），由 `training_recipes.write_revision` / `archive_recipe` 按 head CAS 原子维护。
 
 ### 5.3 存储前缀、清理与队列拓扑
 
-`MINIO_TRAINING_BUCKET`（默认 `training`，**禁止配置桶级自动过期**）下含 5 类前缀（各实体均持不可变内部 `storage_ref`；删除采用「同事务写 `training_storage_deletions` → 提交后物理删除 → 失败由 Beat 每分钟按 `FOR UPDATE SKIP LOCKED` 每次最多 `100` 条补偿」两阶段清理）：
+`S3_TRAINING_BUCKET`（默认 `training`，**禁止配置桶级自动过期**）下含 5 类前缀（各实体均持不可变内部 `storage_ref`；删除采用「同事务写 `training_storage_deletions` → 提交后物理删除 → 失败由 Beat 每分钟按 `FOR UPDATE SKIP LOCKED` 每次最多 `100` 条补偿」两阶段清理）：
 
 - 数据版本素材：`projects/{project_id}/datasets/{version_id}/media/`
 - 数据版本打包：`projects/{project_id}/datasets/{version_id}/attempts/{attempt_id}/dataset.zip`

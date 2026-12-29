@@ -4,14 +4,14 @@ description: yoao-trainer/v1 离线训练器插件标准 CLI 契约、Pydantic v
 audience: [dev, super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-22
 ---
 
 # Trainer Protocol v1（`yoao-trainer/v1`）
 
 `yoao-trainer/v1` 定义 YOAO 训练监督器（`apps/training-executor`）与独立训练器插件之间的零网络离线进程契约。插件仅需通过命令行子命令接收输入清单并写出结构化产物、JSONL 事件流与不可变收据，无需访问核心数据库或对象存储凭据。
 
-官方参考实现见 [Ultralytics 训练器插件](../official/trainer/ultralytics) 与 [LibreYOLO 训练器插件](../official/trainer/libreyolo)；作者实践指南见[开发自定义训练器插件](../sdk/trainer-quickstart)。
+官方参考实现见 [Ultralytics YOLO 训练器插件](../official/trainer/ultralytics-yolo) 与 [LibreYOLO 训练器插件](../official/trainer/libreyolo)；作者实践指南见[开发自定义训练器插件](../sdk/trainer-quickstart)。
 
 ## 标准 CLI 子命令合同
 
@@ -26,7 +26,9 @@ last_reviewed: 2026-11-27
 
 ## 核心数据结构（`yoao_plugin_sdk.trainer.protocol`）
 
-所有协议模型均启用 `extra="forbid"`，禁止未知字段；规范摘要通过 `canonical_json_bytes` 与 `canonical_json_digest` 计算（ASCII/UTF-8 排序键紧凑 JSON，`NaN` 与 `Infinity` 一律拒绝，`-0.0` 归一化为 `0.0`）。
+所有协议模型均启用 `extra="forbid"`，禁止未知字段；规范摘要通过 `canonical_json_bytes` 与 `canonical_json_digest` 计算（ASCII/UTF-8 排序键紧凑 JSON，`NaN` 与 `Infinity` 一律拒绝，`-0.0` 归一化为 `0.0`）。训练器入口身份统一由 `trainer_entrypoint_digest(entrypoint)`（JS：`trainerEntrypointDigest(entrypoint)`，等价于 `canonical_json_digest({"entrypoint": [...]})`）计算并绑定至资格核验报告。
+
+> **试训核验复用正式协议**：平台训练器准入由在线执行器直接复用上述 `describe`、`validate-config` 与 `train --spec … --output …` 子命令在只读固定样本上自动运行，并通过 `TrainEventV1`、`TrainReceiptV1.artifacts`、加载成员、退出码与权重/检查点 SHA-256 验真，不维护第二套试训协议，且试训产物严禁发布、通过后不自动启动正式训练。本地包模式同时将节点范围 `approved_artifact`（含 `package_digest`、`entrypoint_sha256`、`manifest_sha256` 与 `lockfile_sha256`）落库并在每次正式训练与预览认领时实时复核。
 
 ### 1. 能力声明（`TrainerCapabilitiesV1`）
 

@@ -12,7 +12,7 @@ last_reviewed: 2026-12-16
 
 ## 安装与凭据
 
-要求 Python >= 3.11。从可信渠道获取已核验的 `yoao-sdk` wheel 及完整依赖 wheelhouse（勿假定已发布到公共 PyPI）：
+要求 Python >= 3.11。按[发布清单](../dev/release#distribution)核验 `yoao-sdk` wheel，并准备包含完整依赖的 wheelhouse。不要把 `yoao-plugin-sdk` 当成平台 SDK，也不要假定公共 PyPI 已提供对应版本。
 
 ```bash
 python -m pip install --no-index --find-links /path/to/verified-wheelhouse yoao-sdk          # 仅 Python API

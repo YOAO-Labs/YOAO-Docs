@@ -8,7 +8,7 @@ last_reviewed: 2026-10-26
 
 # 可见性与权限
 
-可见性按**项目层 → 批次层 → 任务层**三层叠加，代码真值位于 `apps/api/app/services/project_access.py`、`packages/workspace-contract/src/yoao_workspace_contract/access.py`、`app/deps.py`、`services/scheduler.py` 与 `api/v1/tasks/_shared.py`。
+可见性按**项目层 → 批次层 → 任务层**三层叠加，代码真值位于 `apps/api/app/services/project_access.py`、`packages/server-core/src/yoao_server_core/workspace/access.py`、`app/deps.py`、`services/scheduler.py` 与 `api/v1/tasks/_shared.py`。
 
 ## 项目层
 
@@ -16,7 +16,7 @@ last_reviewed: 2026-10-26
 - **平台角色与项目角色分离**：
   - 平台角色 `PlatformRole`（`users.role`）：`super_admin` / `project_admin` / `employee` / `viewer`（历史 `annotator`/`reviewer` 仅用于迁移与历史读取，**永不**用于新授权）。
   - 项目角色 `ProjectRole`（`project_members.role`）：`annotator` / `reviewer` / `viewer`（同账号在不同项目独立生效）。
-- **统一解析与事务锁序**：`resolve_project_access()`（值模型 `yoao_workspace_contract.access.ProjectAccess`）输出固定能力集（`project.{read,manage}`、`member.{read,manage}`、`task.read`、`annotation.write`、`review.write`、`export.annotations`、`performance.read`），未知角色 fail closed。API Key scope 仅作附加交集（`*` 不授项目访问）。写路径经 `resolve_project_access(lock_membership=True)` / `lock_current_project_access()` 按**账号 → 项目 → 成员**加共享锁持有至提交；各命令处理器仅传认证后 `actor_id` UUID 并在写事务内锁后重读（请求认证缓存与 WebSocket 身份事实不替代写锁重读）。
+- **统一解析与事务锁序**：`resolve_project_access()`（值模型 `yoao_server_core.workspace.access.ProjectAccess`）输出固定能力集（`project.{read,manage}`、`member.{read,manage}`、`task.read`、`annotation.write`、`review.write`、`export.annotations`、`performance.read`），未知角色 fail closed。API Key scope 仅作附加交集（`*` 不授项目访问）。写路径经 `resolve_project_access(lock_membership=True)` / `lock_current_project_access()` 按**账号 → 项目 → 成员**加共享锁持有至提交；各命令处理器仅传认证后 `actor_id` UUID 并在写事务内锁后重读（请求认证缓存与 WebSocket 身份事实不替代写锁重读）。
 - **纯函数真值（已加载行复用）**：`platform_role_is_manager(platform_role)` 与 `project_access.is_privileged_for_project(user, project)` 供 scheduler、worker 与聚合复用。
 - **成员输出**：`ProjectMemberOut` 扁平输出 `role`（项目角色）与 `platform_role`；邀请字段 `project_member_role` 映射 `project_role`。
 - **导出收紧**：全项目、批次、选定任务/Data Manager 导出及点云预检强制要求 `export.annotations`（仅项目 `reviewer` 与合法管理者，拒绝 `annotator`/`viewer`），贯穿创建、worker、缓存命中与结果交付。

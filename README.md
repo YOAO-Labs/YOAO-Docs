@@ -9,7 +9,7 @@ YOAO 多模态 AI 辅助标注平台的官方文档站，基于 VitePress 构建
 | 仓库 | 环境变量 | 同步产物 |
 | --- | --- | --- |
 | [YOAO](https://github.com/YOAO-Labs/YOAO) | `YOAO_REPO_PATH`（默认同级 `../YOAO`） | OpenAPI 快照、CHANGELOG、快捷键、工作台设置、路由索引、环境变量、Echo 代码片段 |
-| [YOAO-Plugins](https://github.com/YOAO-Labs/YOAO-Plugins) | `YOAO_PLUGINS_REPO_PATH`（默认 `../YOAO-Plugins`） | 官方插件目录（16 个插件）、Ultralytics / LibreYOLO 训练器参数参考表 |
+| [YOAO-Plugins](https://github.com/YOAO-Labs/YOAO-Plugins) | `YOAO_PLUGINS_REPO_PATH`（默认 `../YOAO-Plugins`） | 官方插件目录（13 个插件）、Ultralytics / LibreYOLO 训练器参数参考表 |
 | [Plugin-SDK](https://github.com/YOAO-Labs/Plugin-SDK) | `YOAO_PLUGIN_SDK_REPO_PATH`（默认 `../Plugin-SDK`） | `yoao-plugin-sdk`（Python）与 `@yoao/plugin-sdk`（JS/TS）版本、extra 与导出清单 |
 
 ## 本地预览与构建

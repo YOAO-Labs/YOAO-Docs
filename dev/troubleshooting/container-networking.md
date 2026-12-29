@@ -47,7 +47,7 @@ docker exec ai-annotation-platform-celery-worker-1 \
 
 ## 相关存储 host 配置
 
-SAM 工作流里 worker 把 task 文件路径转换成 presigned URL 给 ML Backend 拉取。内部对象存储 URL 默认使用 `MINIO_ENDPOINT`，但 ML Backend 在另一个网络命名空间访问该 URL 时也面临同样的 loopback 问题，因此支持配置：
+SAM 工作流里 worker 把 task 文件路径转换成 presigned URL 给 ML Backend 拉取。内部对象存储 URL 默认使用 `S3_ENDPOINT`，但 ML Backend 在另一个网络命名空间访问该 URL 时也面临同样的 loopback 问题，因此支持配置：
 
 ```bash
 ML_BACKEND_STORAGE_HOST=172.17.0.1:9000

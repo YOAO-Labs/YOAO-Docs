@@ -119,6 +119,7 @@
 | GET | `/status` |
 | POST | `/resolve-image` |
 | POST | `/resolve-target` |
+| POST | `/inspect-source` |
 | POST | `/nodes/{deployment}/check` |
 | POST | `/nodes/{deployment}/onboard` |
 | POST | `/nodes/pair` |
@@ -141,6 +142,7 @@
 | POST | `/updates/scheduled` |
 | POST | `/updates/check` |
 | PUT | `/updates/{installation_id}/policy` |
+| GET | `/updates/{installation_id}/bindings` |
 | POST | `/updates/{installation_id}/apply` |
 | POST | `/runners/channel-state` |
 | POST | `/runners/paired-node-credentials` |
@@ -1435,4 +1437,4 @@
 
 ---
 
-_共 120 模块 / 878 路由_
+_共 120 模块 / 880 路由_

@@ -3,7 +3,7 @@ title: 存储位置、连接器与用途绑定
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-10-26
+last_reviewed: 2026-12-21
 ---
 
 # 存储位置、连接器与用途绑定
@@ -24,8 +24,8 @@ last_reviewed: 2026-10-26
 | ORM 模型 | `db/models/{storage_connection,dataset_asset,storage_maintenance,dataset,dataset_source,original_cache,managed_original_*,storage_migration_*,storage_usage,site_agent}.py` |
 | 连接与安全 | `services/{storage_connection,connector_guard,storage_presigning}.py`、`core/crypto.py`、`services/assets_connections.py`、`apps/storage-gateway/src/yoao_storage_gateway/{connections_workflow.py,connectors/}`、`alembic/sql/0217_assets_connections.sql` |
 | 位置、维护与用途 | `services/{storage_location*,dataset_binding_change,storage_access,storage_maintenance*}.py` |
-| 来源、原件、迁移与 Agent | `services/{dataset*,original_*,managed_original_*,storage_migration_*,site_agents,agent_*,storage_usage*,storage_observation_rates}.py`、`packages/{filesystem-read,site-agent-contract}`、`apps/storage-agent` |
-| 数据库迁移 | `alembic/versions/0086`、`0087`、`0194`–`0267` |
+| 来源、原件、迁移与 Agent | `services/{dataset*,original_*,managed_original_*,storage_migration_*,site_agents,agent_*,storage_usage*,storage_observation_rates}.py`、`packages/site-storage`、`apps/storage-agent` |
+| 数据库迁移 | `alembic/versions/0086`、`0087`、`0194`–`0267`、`0572` |
 
 ## 访问端点与签名
 
@@ -33,7 +33,7 @@ last_reviewed: 2026-10-26
 
 - `internal`：已核对归属的客户端端点。
 - `ml`：内部协议 + `ML_BACKEND_STORAGE_HOST`（为空退回内部端点，不继承浏览器公网地址）。
-- `browser`：绝对 `MINIO_PUBLIC_URL` 用公共 origin 签名；相对 `/minio` 用内部端点签名并仅返回代理路径（见[部署签名契约](/ops/deploy/docker-compose#对象存储访问与签名契约)）。
+- `browser`：绝对 `S3_PUBLIC_URL` 用公共 origin 签名；相对 `/minio` 用内部端点签名并仅返回代理路径（见[部署签名契约](/ops/deploy/docker-compose#对象存储访问与签名契约)）。
 
 ## 存储连接器、作用域与加密
 
@@ -83,8 +83,8 @@ flowchart TD
 ## 受控目录与节点探测
 
 - `STORAGE_FILESYSTEM_ROOTS` 映射句柄到绝对根（公开 API 不暴露根路径/指纹）；`services/filesystem_storage.py` 强制 Linux 5.6+ `openat2`（`BENEATH | NO_SYMLINKS | NO_XDEV`，无普通 `open` fallback），按节点固定路径摘要与 `dev/inode`。
-- API 与 Worker 各自加载映射，经 `worker_direct` 指定节点探测（本地等 `3s`、远端等 `5s`，证据有效 `5m`）。
-- `GET /storage-locations` 纯数据库批量组装状态、有效节点探测与 `storage_source_usage.read_usage_page` 索引规模（零物理 I/O）。连接编辑按 `connection → location` 加锁，实际配置变更或凭据轮换递增位置 `config_revision` 使旧探测失效；有引用时拒绝改向或删除（[ADR-0092](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0092-controlled-storage-registry.md)）。
+- API 与 Worker 各自加载映射，经 `worker_direct` 指定节点探测（本地等 `3s`、远端等 `5s`，证据有效 `5m`）；只读 `GET /storage-locations/{id}/scan-nodes` 仅筛选实际消费来源扫描队列的在线 Worker 并聚合探测与 Agent 在线状态，支持前端单节点静默绑定。
+- `GET /storage-locations` 纯数据库批量组装状态、有效节点探测、`reference_denial_code`（如 SFTP 未获资格时返回 `sftp_root_not_qualified`）与 `storage_source_usage.read_usage_page` 索引规模（零物理 I/O）。`StorageConnectionOut` 直接回传关联 `location_id`。连接编辑按 `connection → location` 加锁，实际配置变更或凭据轮换递增位置 `config_revision` 使旧探测失效；有引用时拒绝改向或删除（[ADR-0092](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0092-controlled-storage-registry.md)、[ADR-0220](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0220-multimodal-dataset-source-intake-and-execution-ownership.md)）。
 
 ## 九用途绑定与保存目标隔离
 
@@ -92,15 +92,15 @@ flowchart TD
 
 | 用途（`purpose`） | 默认桶配置 | 切换契约 | 保存目标（`storage_ref`）隔离语义 |
 | :--- | :--- | :--- | :--- |
-| `avatars` | `MINIO_AVATARS_BUCKET` | `reviewed_avatar_switch` | `AvatarUpload`（`_aap_managed/avatars/`）+ `VersionId` 回执 |
-| `bug_reports` | `MINIO_BUG_REPORTS_BUCKET` | `reviewed_bug_attachment_switch` | `BugAttachmentUpload`（`_aap_managed/bug-reports/`，180 天期限） |
-| `audit_archive` | `MINIO_AUDIT_ARCHIVE_BUCKET` | `reviewed_audit_archive_switch` | `AuditArchiveOutput`（`_aap_managed/audit-archive/`） |
-| `export` | `MINIO_EXPORT_BUCKET` | `reviewed_export_switch` | `ExportOutput` / `ExportMediaBundle`（`_yoao_managed/export/`，7 天期限） |
-| `import` | `MINIO_IMPORT_BUCKET` | `reviewed_import_switch` | `PredictionInputLease`、`ManagedOriginalCreation.staging_ref`、`MaskFormatUpload` |
-| `datasets` | `MINIO_DATASETS_BUCKET` | `reviewed_dataset_switch` | `ManagedOriginalCreation` 唯一写入、`DatasetAssetLocation` / `DatasetAuxiliaryOriginal` |
-| `media_cache` | `MINIO_MEDIA_CACHE_BUCKET` | `reviewed_media_cache_switch` | `OriginalCacheEntry`、`ThumbnailOutput`、`ImagePyramidOutput`、`VideoDerivativeOutput` |
-| `annotations` | `MINIO_BUCKET` | `reviewed_annotations_switch` | `TaskOriginal`、`RasterMaskObject`、`CommentAttachmentUpload`、`GuideAssetUpload` |
-| `training` | `MINIO_TRAINING_BUCKET` | `reviewed_training_switch` | 数据版本、实验、预览、样本评估、主动学习五类 owner 独立前缀 |
+| `avatars` | `S3_AVATARS_BUCKET` | `reviewed_avatar_switch` | `AvatarUpload`（`_aap_managed/avatars/`）+ `VersionId` 回执 |
+| `bug_reports` | `S3_BUG_REPORTS_BUCKET` | `reviewed_bug_attachment_switch` | `BugAttachmentUpload`（`_aap_managed/bug-reports/`，180 天期限） |
+| `audit_archive` | `S3_AUDIT_ARCHIVE_BUCKET` | `reviewed_audit_archive_switch` | `AuditArchiveOutput`（`_aap_managed/audit-archive/`） |
+| `export` | `S3_EXPORT_BUCKET` | `reviewed_export_switch` | `ExportOutput` / `ExportMediaBundle`（`_yoao_managed/export/`，7 天期限） |
+| `import` | `S3_IMPORT_BUCKET` | `reviewed_import_switch` | `PredictionInputLease`、`ManagedOriginalCreation.staging_ref`、`MaskFormatUpload` |
+| `datasets` | `S3_DATASETS_BUCKET` | `reviewed_dataset_switch` | `ManagedOriginalCreation` 唯一写入、`DatasetAssetLocation` / `DatasetAuxiliaryOriginal` |
+| `media_cache` | `S3_MEDIA_CACHE_BUCKET` | `reviewed_media_cache_switch` | `OriginalCacheEntry`、`ThumbnailOutput`、`ImagePyramidOutput`、`VideoDerivativeOutput` |
+| `annotations` | `S3_BUCKET` | `reviewed_annotations_switch` | `TaskOriginal`、`RasterMaskObject`、`CommentAttachmentUpload`、`GuideAssetUpload` |
+| `training` | `S3_TRAINING_BUCKET` | `reviewed_training_switch` | 数据版本、实验、预览、样本评估、主动学习五类 owner 独立前缀 |
 
 详见[消费方固定存储归属](./original-access-and-retention#消费方固定存储归属-savedtarget)。
 

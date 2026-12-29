@@ -2,7 +2,7 @@
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-14
+last_reviewed: 2026-12-22
 ---
 
 # 认证
@@ -14,7 +14,7 @@ SDK/CLI 会话与敏感输出说明见[账户、管理与运维](/sdk/account-an
 | 端点 | 关键契约 |
 | --- | --- |
 | `POST /api/v1/auth/login` | `{email, password, captcha_token?}` → `{access_token, token_type:"bearer"}`，默认有效期 **24h**（`access_token_expire_minutes`）；认证权威不可用返 `503`（勿作密码错误）；同 IP 连续失败达阈值（`login_captcha_threshold` 默认 5 次，窗长 3600s）返 `400 detail="captcha_required"`（头 `X-Login-Failed-Count`） |
-| `GET /api/v1/auth/me` | `Authorization: Bearer <jwt-or-ak>` 返回当前主体 |
+| `GET /api/v1/auth/me` | `Authorization: Bearer <jwt-or-ak>` 返回当前主体信息，含当前部署版本标识 `edition`（`"team"` \| `"personal"`，由 `YOAO_EDITION` 决定） |
 | `POST /api/v1/auth/refresh` | 仅 JWT（无需 body），允许过期 ≤ **7 天**换新 token，**单次消费并撤销原 JWT**（写入 `identity_revoked_jtis`，同一令牌重复续期返 `401 token_revoked`）；已登出/代际失效/停用/跨受控 issuer 切换返 `401` |
 | `POST /api/v1/auth/logout` / `logout-all` | 撤销当前 JWT / 撤销全部 JWT 会话（**保留 API Key**）；切勿自动重试会话变更 POST |
 
@@ -26,6 +26,7 @@ SDK/CLI 会话与敏感输出说明见[账户、管理与运维](/sdk/account-an
   - `ui` 子树：`theme`（`light|dark|system`）、`secondary_bar_hidden`、`changelog_seen_version`；`workbench.common.showAnnotationComments` 默认 `true`。
   - `workbench.layout.workspace.contexts`：按 `annotate|review × image|video|3d` 原子替换单键，写入须带 `engine`（更新版引擎降级返 `409 layout_engine_downgrade`）。
   - `workbench.shortcuts`：按 `common`/`image`/`video` 桶内命令深合并（`null` 恢复默认、`[]` 停用、最多 2 条组合，修饰键限 `mod|alt|shift`，**禁传 `schemaVersion` 或 `null` 整桶**）。
+  - `workbench.shortcuts.matchMode` 允许 `character`（默认，按输入字符）或 `physical`（按美式键盘位置）。例如 PATCH 请求体 `{"workbench":{"shortcuts":{"matchMode":"physical"}}}`。只改模式不会重置命令。旧账号可能尚无 `shortcuts` 子树，客户端按字符模式处理。
   - `namedPresets`（最多 5 条，名称 1–40 字符账号内唯一）：**出现即整表替换**，写入须在根部携带 `namedPresetsRevision` CAS token；冲突返 `409 named_presets_conflict`（须重读合并，禁止将 `currentRevision` 填回旧图重发）。
 
 ## 邀请、注册与账号恢复

@@ -110,6 +110,8 @@ last_reviewed: 2026-10-26
   路由页面、全局 Store、工作台领域状态与 OpenAPI 类型客户端的协作关系
 - [工作台 Shell 架构](./workbench-shell)：
   标注 / 审核模式、Dockview 面板布局、快捷键系统与 Image / Video / 3D Stage 边界
+- [工作台统一 WebGPU 渲染架构](./unified-webgpu-rendering)：
+  双域单活跃设备拓扑、3D 零回读共享显存、2D/视频渲染 Worker 帧呈现协议、多相机 GPU 投影与可插拔资产传输层
 - [API Schema 边界](./api-schema-boundary)：
   前后端契约真源、Pydantic schema 与前端自动生成类型的同步机制
 - [后端基础设施（容器）](./backend-infrastructure)：

@@ -141,7 +141,7 @@ with Client(base_url="http://localhost:8000", api_key="ak_...") as client:
 ];
 
 export interface ProtocolRow {
-  readonly id: "inference" | "trainer" | "notification_channel" | "format_adapter" | "theme";
+  readonly id: "inference" | "trainer" | "format_adapter" | "theme";
   readonly name: string;
   readonly protocol: string;
   readonly runtime: string;
@@ -170,19 +170,10 @@ export const PROTOCOL_ROWS: readonly ProtocolRow[] = [
     href: "/plugins/protocols/trainer-v1",
   },
   {
-    id: "notification_channel",
-    name: "通知渠道",
-    protocol: "yoao-notification-channel/v1",
-    runtime: "Bearer 独立 HTTP",
-    official: `${HOME_STATS.officialPlugins.notificationChannel} 官方插件`,
-    examples: "飞书私信 · 钉钉企业通知 · 企业微信应用通知",
-    href: "/plugins/protocols/notification-format-theme",
-  },
-  {
     id: "format_adapter",
     name: "格式适配",
-    protocol: "yoao-format-adapter/v1",
-    runtime: "无外部出站 HTTP",
+    protocol: "yoao-format-adapter/stdio-v1",
+    runtime: "宿主无网 stdio 子进程",
     official: `${HOME_STATS.officialPlugins.formatAdapter} 官方插件`,
     examples: "LabelMe JSON 导入与导出",
     href: "/plugins/protocols/notification-format-theme",

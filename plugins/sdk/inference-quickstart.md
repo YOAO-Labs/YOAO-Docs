@@ -52,7 +52,7 @@ yoao-plugin dev --entrypoint my-color-region-plugin --device cpu --token-file ./
 `yoao-plugin dev` 仅监听 `127.0.0.1`，会隔离宿主路由/插件环境变量，自动调用 `/warmup` 预热默认检测变体并核对响应状态。若模型服务接受自定义参数，可放在 `--` 之后（不能覆盖 `--host`、`--port`、`--token-file` 与 `--device`）。
 
 ::: warning 注意
-`yoao-plugin dev` 固定监听环回地址，不能直接用于平台全局注册表（注册表会拒绝 `127.0.0.1` 和 `localhost`）。生产或直连验证请使用部署入口 `serve` 并绑定私网接口。
+`yoao-plugin dev` 仅监听环回地址。只有平台和插件位于同一网络命名空间时，平台才能通过 `127.0.0.1` 访问它。正式直连请用 `serve` 绑定可达接口，使用服务自己的令牌文件，不要填写平台注册 ID。
 :::
 
 ## 4. 构造样本并使用 `yoao-plugin check` 验证

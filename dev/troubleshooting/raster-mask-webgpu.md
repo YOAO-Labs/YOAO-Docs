@@ -2,7 +2,7 @@
 audience: [dev, ops]
 type: troubleshooting
 status: experimental
-last_reviewed: 2026-07-31
+last_reviewed: 2026-12-21
 ---
 
 # Raster Mask WebGPU 未命中或回退 CPU
@@ -11,7 +11,7 @@ last_reviewed: 2026-07-31
 
 ## 1. 先确认边界与构建开关
 
-WebGPU 运行在**用户浏览器**，与服务端 NVIDIA GPU 无关。`VITE_EXPERIMENTAL_RASTER_MASK_WEBGPU` 是 Vite **build-time** 开关（默认 `true`，仅在大 ROI morphology 首次请求时惰性探测；仅重启 API/Celery 不会改变已构建前端 bundle，亦不影响 WebCodecs 视频硬解）。
+WebGPU 运行在**用户浏览器**，与服务端 NVIDIA GPU 无关。`VITE_EXPERIMENTAL_RASTER_MASK_WEBGPU` 是 Vite **build-time** 开关（默认 `true`，仅在大 ROI morphology 首次请求时惰性探测；仅重启 API/Celery 不会改变已构建前端 bundle，亦不影响 WebCodecs 视频硬解）。生产模式下光栅掩码形态学计算核不再在 `rasterMask.worker.ts` 内独立调用 `requestDevice()`，而是复用当前工作台活跃域的共享 `GPUDevice`（详见[工作台统一 WebGPU 渲染架构](../concepts/unified-webgpu-rendering)与[统一 WebGPU 渲染与回退排查](./webgpu-unified-rendering)）；Worker 继续负责 RLE 解码、ROI 位平面组装与 `MaskHistoryPatch` 构建。
 
 ## 2. 诊断状态与熔断规则
 
@@ -59,4 +59,4 @@ A/B 须同时核对 XOR patch checksum、save checksum、Long Task、内存 plat
 
 ## 相关
 
-- [标注模块](../concepts/annotation-module) · [环境变量](../reference/env-vars) · [ADR-0056](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0056-raster-mask-persistent-client-compute-session.md) · [ADR-0061](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0061-raster-mask-packed-cpu-fallback-and-webgpu-circuit.md)
+- [工作台统一 WebGPU 渲染架构](../concepts/unified-webgpu-rendering) · [统一 WebGPU 渲染与回退排查](./webgpu-unified-rendering) · [标注模块](../concepts/annotation-module) · [环境变量](../reference/env-vars) · [ADR-0056](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0056-raster-mask-persistent-client-compute-session.md) · [ADR-0061](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0061-raster-mask-packed-cpu-fallback-and-webgpu-circuit.md) · [ADR-0219](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0219-dual-domain-webgpu-topology-and-zero-readback-3d.md)

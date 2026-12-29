@@ -2,7 +2,7 @@
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-10-20
+last_reviewed: 2026-12-20
 ---
 
 # Task Lock
@@ -32,7 +32,7 @@ Task lock 是工作台并发编辑互斥层（不控制页面可见性，也不�
 
 ## TTL 与 takeover
 
-- 默认 `DEFAULT_TTL = 300s`，前端每 `60s` heartbeat。
+- 默认 `DEFAULT_TTL = 300s`，前端每 `60s` heartbeat。成功响应保留 `status: "renewed"`，并给出数据库更新后的 `expire_at`。只有仍持有该锁的任务会话可以应用返回值。切题、释放或暂停后到达的响应不得恢复旧锁。
 - **已知边界**：仅 `scheduler.get_next_task()` 首次 acquire 传入 `project.task_lock_ttl_seconds`；显式 `POST /tasks/{id}/lock` 与 `heartbeat` 当前固定回退 `300s`；自动接管阈值固定为 `DEFAULT_TTL / 2 = 150s`。
 - 与 scheduler 联动：经典路径最多尝试前 `20` 个候选，按「首个实际 `acquire` 成功者返回」收口 TOCTOU 窗口。
 

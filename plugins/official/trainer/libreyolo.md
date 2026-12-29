@@ -3,14 +3,14 @@ title: LibreYOLO 训练器插件
 audience: [project_admin, super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-22
 ---
 
 # LibreYOLO 训练器插件
 
 官方插件 `yoao.trainer.libreyolo`（`YOAO-Plugins/plugins/trainer/libreyolo/`，协议 `yoao-trainer/v1`，无 `ultralytics` 依赖）支持用冻结检测标注训练 YOLO9 检测模型并回流至独立 LibreYOLO 推理插件。
 
-- **隔离与运行时**：由 `training-supervisor` 按 `@sha256:...` 启动一次性断网非 root 容器（`libreyolo==1.6.0`、`torch==2.14.1+cu132`、`torchvision==0.29.1+cu132`），同物理 GPU UUID 串行执行；须先经 `/api/v1/admin/trainer-plugins` 或 `yoao plugins trainer` 注册、核验并启用，且节点备妥 SHA-256 匹配的基础权重。上游参考：[README](https://github.com/LibreYOLO/libreyolo/blob/809009bc294daa6e75e0976ab7cfdd0057d17d79/README.md) · [`config.py`](https://github.com/LibreYOLO/libreyolo/blob/809009bc294daa6e75e0976ab7cfdd0057d17d79/libreyolo/training/config.py)。
+- **隔离与运行时**：由 `training-supervisor` 按 `@sha256:...` 启动一次性断网非 root 容器（`libreyolo==1.6.0`、`torch==2.14.1+cu132`、`torchvision==0.29.1+cu132`），同物理 GPU UUID 串行执行；须经插件市场或 `POST /api/v1/admin/trainer-plugins/trials` 触发在线执行器自动试训核验并启用（详见[训练器插件自动核验与启用](/plugins/manage/trainer-install)），且节点备妥 SHA-256 匹配的基础权重。上游参考：[README](https://github.com/LibreYOLO/libreyolo/blob/809009bc294daa6e75e0976ab7cfdd0057d17d79/README.md) · [`config.py`](https://github.com/LibreYOLO/libreyolo/blob/809009bc294daa6e75e0976ab7cfdd0057d17d79/libreyolo/training/config.py)。
 
 ## 支持的模型与任务
 

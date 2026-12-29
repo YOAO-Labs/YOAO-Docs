@@ -4,12 +4,12 @@ description: 使用 yoao-plugin-sdk 编写、校验并打包符合 yoao-extensio
 audience: [dev]
 type: how-to
 status: stable
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-22
 ---
 
 # 开发自定义训练器插件
 
-本文说明如何使用 `yoao-plugin-sdk` 编写、校验并打包符合 `yoao-extension-manifest/v1` 与 `yoao-trainer/v1` 的独立训练器插件。整体架构与平台门禁见[在线学习与训练体系](/dev/concepts/training-datasets)，两个官方参考实现见[Ultralytics 训练器插件](../official/trainer/ultralytics)与[LibreYOLO 训练器插件](../official/trainer/libreyolo)。
+本文说明如何使用 `yoao-plugin-sdk` 编写、校验并打包符合 `yoao-extension-manifest/v1` 与 `yoao-trainer/v1` 的独立训练器插件。整体架构与平台门禁见[在线学习与训练体系](/dev/concepts/training-datasets)，两个官方参考实现见[Ultralytics YOLO 训练器插件](../official/trainer/ultralytics-yolo)与[LibreYOLO 训练器插件](../official/trainer/libreyolo)。
 
 ## 1. 环境准备与依赖边界
 
@@ -36,7 +36,7 @@ yoao-plugin trainer check --manifest ./my-trainer-plugin/manifest.json --entrypo
 | `yoao_plugin_sdk.trainer.files` | `digest_file`、`atomic_write_bytes`、`atomic_write_json`、`immutable_copy`、`sync_directory` | 带临时文件清理、符号链接拒绝、`fsync` 与目录刷盘的原子落盘和不可变产物复制 |
 | `yoao_plugin_sdk.trainer.errors` | `TrainerError`、`InputMismatchError`、`NativeConfigurationMismatch`、`NativeRuntimeMismatch`、`DatasetContractError`、`classify_failure`、`sanitize_failure_message` | 统一错误码映射，支持无硬依赖识别已加载的 `torch.cuda.OutOfMemoryError` 并清洗控制字符 |
 | `yoao_plugin_sdk.trainer.runtime` | `EventEmitter`、`CheckpointSlotStore`、`SUPERVISOR_OWNED_ARTIFACTS`、`build_artifact_entry`、`load_dataset_identity`、`run_with_signal_receipt` | 单调 `seq` 事件流、`checkpoint-NNNN.<ext>` 与 `checkpoint.json` 防撕裂轮换、禁止声明监督器保留文件，以及 `SIGTERM` 与 `SIGINT` 收据落盘 |
-| `yoao_plugin_sdk.trainer.membership` | `InputMembership`、`InputMembershipResult`、`POLICY_DIGEST`、`member_records`、`compact_members`、`contract_for`、`observed_members` | 平台 `finish` 强校验的 `input-membership.json` 证明器，`POLICY_DIGEST` 与平台 `training_contract.input_membership` 字节级一致 |
+| `yoao_plugin_sdk.trainer.membership` | `InputMembership`、`InputMembershipResult`、`POLICY_DIGEST`、`member_records`、`compact_members`、`contract_for`、`observed_members` | 平台 `finish` 强校验的 `input-membership.json` 证明器，`POLICY_DIGEST` 与平台 `yoao_training_contract.input_membership`（兼容别名 `training_contract.input_membership`）字节级一致 |
 | `yoao_plugin_sdk.trainer.dataset` | `SOURCE_LINEAGE_CONTRACT`、`ordered_names`、`validate_source_lineage`、`validate_frozen_manifest_core`、`validate_sample_files`、`validate_yolo_bbox_label` | 纯标准库的冻结清单、12 字段来源谱系、目录穿越与逐段符号链接检查、样本 SHA-256 与归一化 YOLO 检测框校验 |
 | `yoao_plugin_sdk.trainer.validation` | `normalized`、`validate_value`、`metrics_of`、`hash_source_files`、`optional_package_version` | 禁止 `bool` 隐式转 `int` 的严格参数值校验、过滤 `NaN` 与 `Inf` 并将 `-0.0` 归零的指标清洗以及源码哈希 |
 | `yoao_plugin_sdk.trainer.cli` | `TrainerPlugin`、`build_trainer_parser`、`run_trainer_cli` | 统一接管 `describe`、`validate-config`、`train` 与可选 `preview` 子命令的参数解析、规范 JSON 输出和信号退出码 |
@@ -65,4 +65,4 @@ yoao-plugin trainer check \
   --skip-train
 ```
 
-容器打包与平台上线时，确保镜像声明与 `manifest.json` 字节一致的 `LABEL io.yoao.plugin.manifest='...'`、以非 root 用户运行（例如 `USER 10001:10001`）、在 `--network=none` 只读挂载环境下完成训练，并由超级管理员在平台核验不可变镜像摘要与隔离冒烟报告后再注册启用（参见[注册与启用训练器插件](../manage/trainer-install)）。
+容器打包与平台上线时，确保镜像声明与 `manifest.json` 字节一致的 `LABEL io.yoao.plugin.manifest='...'`、以非 root 用户运行（例如 `USER 10001:10001`）并在 `--network=none` 只读挂载环境下完成训练；本地进程模式只需将完整训练器包放入执行器扫描目录（默认数据目录下 `trainer-plugins` 或 `TRAINING_LOCAL_PLUGIN_ROOTS`），无需 Docker 或 `local-plugins.json`。上线时由超级管理员在插件市场（或 `POST /api/v1/admin/trainer-plugins/trials`）选择不可变镜像摘要或节点已发现的本地训练器包，在线执行器会自动运行 `describe`、`validate-config` 与只读固定样本 `train` 完成资格核验与启用，无需手工粘贴能力 JSON 或上传冒烟报告（参见[训练器插件自动核验与启用](../manage/trainer-install)）。

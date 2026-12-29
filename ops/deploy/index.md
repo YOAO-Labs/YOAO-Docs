@@ -3,12 +3,12 @@ title: 部署总览
 audience: [dev, ops]
 type: explanation
 status: stable
-last_reviewed: 2026-10-26
+last_reviewed: 2026-12-23
 ---
 
 # 部署总览
 
-> 这一页是部署文档的分流入口：按你要做的事选对子文档，不重复内容。
+安装前查[官方发布渠道](../../dev/release#distribution)。安装后按[宿主机与 SSH 端点](./ml-backend-maintenance#artifact-paths)定位卷、凭据、插件实例和权重。
 
 ## 先选形态
 

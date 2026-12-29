@@ -123,7 +123,7 @@ export const userGuideSidebar: DefaultTheme.SidebarItem[] = [
       { text: "训练数据版本", link: "/user-guide/online-learning/data-versions" },
       { text: "创建与管理实验", link: "/user-guide/online-learning/experiments" },
       { text: "训练配置与复用", link: "/user-guide/online-learning/configuration" },
-      { text: "Ultralytics 训练器插件", link: "/plugins/official/trainer/ultralytics" },
+      { text: "Ultralytics YOLO 训练器插件", link: "/plugins/official/trainer/ultralytics-yolo" },
       { text: "LibreYOLO 训练器插件", link: "/plugins/official/trainer/libreyolo" },
       { text: "训练监控与指标", link: "/user-guide/online-learning/metrics" },
       { text: "实验比较与参数搜索", link: "/user-guide/online-learning/comparison" },

@@ -3,12 +3,12 @@ title: 仓库地图：模块归属与调用链
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-22
 ---
 
 # 仓库地图：模块归属与调用链
 
-> 本文回答「一个行为改哪里、沿着哪些真实符号走」，不重复角色矩阵（见[可见性与权限](./visibility-and-permissions)）或逐切片细节（见[后端分层](./backend-layers)）。正常月报由 Python `app/services/audit_summary.py` 本地归并；`experiments/audit-summary` 与 `apps/api/experiments` 仅为隔离实验（[ADR-0090](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0090-module-languages-and-audit-summary-process.md)）。
+> 本文回答「一个行为改哪里、沿着哪些真实符号走」，不重复角色矩阵（见[可见性与权限](./visibility-and-permissions)）或逐切片细节（见[后端分层](./backend-layers)）。正常月报由 Python `app/services/audit_summary.py` 本地归并。
 
 ## 1. 顶层结构与依赖方向
 
@@ -17,16 +17,16 @@ last_reviewed: 2026-12-15
 | 前端页面 / 状态 / 授权 | `apps/web/src/pages/**`、`Workbench/state/**`、`hooks/useProjectAccess.ts` | 页面 → hooks → API client → 生成类型；URL/几何状态保持纯函数；授权仅消费后端能力集 |
 | API 路由 / 工作流 / 服务 / Worker | `apps/api/app/{api/v1,application,services,workers}/**` | 路由 → 工作流/服务；服务禁反导入口/工作流/worker；项目授权在 `project_access`，任务准入在 `task_access`，聚合在 `project_aggregates` |
 | ML 共享运行时与掩码工具 | 外部 `Plugin-SDK/packages/inference/{runtime,mask-utils}`（固定 wheel） | `ManagedLruPool` 池内核、RLE/多边形无状态工具 |
-| 共享包与外部 SDK | `packages/{python-sdk,filesystem-read,site-agent-contract,workspace-contract,audit-contract,owner-data}`（边界见 `packages/README.md`） | 仅 `packages/python-sdk` 对外发布；其余 5 包标记私有（internal），不含 Node 包（`pnpm-workspace.yaml` 不含 `packages/*`）；`filesystem_storage.py` 安全读统一委托 `yoao-filesystem-read`，`workspace-contract` 已清理无消费方的 ADR-0211 遗留导出与 JSON Schema |
+| 共享包与外部 SDK | `packages/{python-sdk,site-storage,server-core}`（边界见 `packages/README.md`） | 仅 `packages/python-sdk` 对外发布（内置 `yoao_training_contract` 等便携契约并保留 `training_contract` 兼容别名）；`packages/site-storage`（零依赖）与 `packages/server-core` 标记私有（internal），不含 Node 包（`pnpm-workspace.yaml` 仅含 `apps/web` 与 `apps/desktop`）；`filesystem_storage.py` 安全读统一委托 `yoao-site-storage`，请求审计上下文 `RequestAuditContext` 归入 `apps/storage-gateway` |
 | 核心独立模块 | `apps/{inference,storage-gateway,media,mask-store,media-probe}` | 保留跨语言优化与安全/算力隔离边界的核心服务（详见[核心模块边界与按需部署](./module-deployment)） |
 | 独立执行进程 | `apps/training-executor`、`apps/storage-agent` | 拉取式训练监督器（OS flock 独占 GPU）；出站 HTTPS 只读站点 Agent（零入站监听） |
-| 官方插件仓库 | 外部 `YOAO-Plugins/plugins/{inference,trainer,notification-channel,format-adapter,theme}/*` | 16 个官方插件、独立容器镜像、权重声明与双语 `README`/`INSTALL`（见[官方插件目录](/plugins/official/)） |
+| 官方插件仓库 | 外部 `YOAO-Plugins/plugins/{inference,trainer,format-adapter,theme}/*` | 13 个官方插件、独立容器镜像、权重声明与双语 `README`/`INSTALL`（见[官方插件目录](/plugins/official/)） |
 
 ## 2. 授权真值与核心所有者索引
 
 | 能力域 | 唯一权威入口 / 所有者 | 关键约束 |
 | :--- | :--- | :--- |
-| **项目与平台权限** | `yoao_workspace_contract.access`（纯值）+ `services/project_access.py`（`resolve_project_access`、`is_privileged_for_project`）+ `services/project_aggregates.py` | 每次重读账号与项目，未知角色 fail closed；前端 `useProjectAccess`/`RequireProjectAccess` 不重算矩阵 |
+| **项目与平台权限** | `yoao_server_core.workspace.access`（纯值）+ `services/project_access.py`（`resolve_project_access`、`is_privileged_for_project`）+ `services/project_aggregates.py` | 每次重读账号与项目，未知角色 fail closed；前端 `useProjectAccess`/`RequireProjectAccess` 不重算矩阵 |
 | **任务访问与写围栏** | `services/task_access.py`、`services/project_write_guard.py`、`services/labeling_write_guard.py` | 统一锁序：账号 → 项目 → 成员 → 批次/任务；推理候选由 `ApplyPredictionResultPort` 经 `labeling_write_scope` 复核 |
 | **Identity / Workspace（单体域）** | `services/identity_*`、`services/workspace_*`、`services/project_*` | 账号、会话、API Key、邀请、分组、项目/模板配置、成员与指南素材均归 `apps/api` 单体维护（历史 `app/modules/` 包装层正按 ADR-0211 分波次简化） |
 | **媒体与存储（核心独立边界）** | `apps/{storage-gateway,media,mask-store,media-probe}`、`services/assets_catalog.py`、`services/task_uploads.py`、`services/image_pyramid.py` | 媒体派生、掩码字节、连接器 I/O 与无状态探测保留独立边界；目录与空间查询留在 API 单体；`assets-cleanup` 进程轮询清理 outbox |
@@ -54,7 +54,7 @@ last_reviewed: 2026-12-15
 ### 3.4 数据集、存储与只读站点 Agent 调用链
 
 - **连接器与用途绑定**：`storage_connection.py`（Fernet + `connector_guard.py` SSRF 白名单）、`storage_location.py`、`dataset_binding_change.py`、`storage_access.py` / `storage_maintenance.py`。
-- **扫描与增量同步**：`dataset_scans.py`、`dataset_registration.py`、`dataset_source_{changes,revisions,sync}.py`（底层调用 `filesystem_read`、`sources/{s3,sftp}_reference.py`、`agent_storage.py`）。
+- **扫描与增量同步**：`dataset_scans.py`、`dataset_registration.py`、`dataset_source_{changes,revisions,sync}.py`（底层调用 `yoao_site_storage`、`sources/{s3,sftp}_reference.py`、`agent_storage.py`）。
 - **站点 Agent 与备用来源**：`apps/storage-agent` ↔ `api/v1/site_agent_transport.py`（`agent_transport.py`）+ `dataset_reference_replicas.py`。
 - **原件、缓存、质量与迁移**：`original_{sources,binary,playback,cache}.py`、`managed_original_{creation,retirement,retention,verification,reclaim}.py`、`dataset_workbench.py`、`dataset_quality*.py`、`storage_migration_*.py`、`storage_usage*.py`（详见[存储位置、连接器与用途绑定](./storage-connections)）。
 
@@ -136,7 +136,7 @@ last_reviewed: 2026-12-15
 
 ### 独立服务与契约真值
 
-- **官方插件**：6 个推理、2 个训练器、3 个通知渠道、1 个格式适配器与 4 款双模主题共 16 个官方插件维护于 [YOAO-Plugins](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins)；自定义插件 SDK 见 [Plugin-SDK](https://github.com/YOAO-Labs/Plugin-SDK)。
+- **官方插件**：6 个推理、2 个训练器、1 个格式适配器与 4 款双模主题共 13 个官方插件维护于 [YOAO-Plugins](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins)；自定义插件 SDK 见 [Plugin-SDK](https://github.com/YOAO-Labs/Plugin-SDK)。
 - **独立素材探测**：`apps/media-probe` 提供 3 项版本化探测操作与 health（见[素材探测](/api/guides/media-probe)）。
 
 | 合同 | Canonical Source |
@@ -148,6 +148,6 @@ last_reviewed: 2026-12-15
 | 独立素材探测 wire | `apps/media-probe/src/yoao_media_probe/protocol.py` + `openapi.json` |
 | 视觉任务词表与归一化 | `packages/python-sdk/src/yoao_task_contract` |
 | ML wire / lifecycle / masks | `packages/python-sdk/src/yoao_protocol_v2` |
-| 冻结训练 / preview / observation / budget / model return | `packages/python-sdk/src/training_contract` |
+| 冻结训练 / preview / observation / budget / model return | `packages/python-sdk/src/yoao_training_contract`（兼容别名 `training_contract`） |
 
 > 普通业务域不再追求跨语言提取，仅核心独立模块保留版本化 wire 协议，详见[核心模块边界与按需部署](./module-deployment)。

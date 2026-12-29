@@ -6,6 +6,6 @@ outline: false
 ---
 
 <RedirectPage
-  to="/plugins/official/trainer/ultralytics"
-  note="Ultralytics 训练器插件参考已迁移至「插件生态 → 官方训练器插件」。"
+  to="/plugins/official/trainer/ultralytics-yolo"
+  note="Ultralytics YOLO 训练器插件参考已迁移至「插件生态 → 官方训练器插件」。"
 />

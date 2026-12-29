@@ -2,7 +2,7 @@
 audience: [dev, ops]
 type: reference
 status: stable
-last_reviewed: 2026-12-17
+last_reviewed: 2026-12-24
 ---
 
 # ML Backend
@@ -13,21 +13,73 @@ last_reviewed: 2026-12-17
 
 ```http
 GET /api/v1/admin/ml-integrations/all · POST /admin/ml-integrations/probe
-POST /api/v1/admin/ml-integrations/connect
-DELETE /api/v1/admin/ml-integrations/registry/:registry_id · POST .../health
+POST /api/v1/admin/ml-integrations/connect/inspect · POST .../connect
+POST /api/v1/admin/ml-integrations/registry/:registry_id/disconnect
+PUT/DELETE /api/v1/admin/ml-integrations/registry/:registry_id · POST .../health
 POST/GET /api/v1/admin/ml-integrations/plugins/installations[/:id]
-POST .../plugins/installations/:id/{activate,disable,quiesce,retire,cancel-prepared}
+PUT .../plugins/installations/:id/credentials · PUT .../plugins/installations/:id/scheduling
+POST .../plugins/installations/:id/{activate,disable,quiesce,retire,cancel-prepared,remove}
+GET .../plugins/remove-jobs[/:job_id] · POST .../plugins/remove-jobs/:job_id/recheck
 GET/PUT .../plugins/installations/:id/assets
-GET /api/v1/plugins/{catalog,catalog-status,instances} · POST /api/v1/plugins/{catalog/sync,inspect-url}
+GET /api/v1/plugins/{catalog,catalog-status,custom-catalog,instances,manageable-projects}
+POST /api/v1/plugins/{catalog/sync,inspect-url}
 POST /api/v1/plugins/instances/:extension_point/:instance_id/start
-GET /api/v1/admin/plugin-deployments/status · POST .../resolve-image · POST .../nodes/:deployment/{check,onboard}
+GET /api/v1/admin/plugin-deployments/status · POST .../resolve-image · POST .../resolve-target · POST .../nodes/:deployment/{check,onboard}
+POST /api/v1/admin/remote-nodes/fingerprint · GET /api/v1/admin/remote-nodes[/:node_id]
+POST /api/v1/admin/remote-nodes/pair · POST /api/v1/admin/remote-nodes/:node_id/{confirm-pair,re-pair,unpair,mark-cleaned} · GET .../:node_id/cleanup-command
 POST/GET/DELETE /api/v1/admin/plugin-deployments/jobs[/:job_id] · POST .../jobs/{prune,:job_id/acknowledge}
-POST /api/v1/admin/plugin-deployments/runners/{heartbeat,claim,jobs/:job_id/progress}
+POST /api/v1/admin/plugin-deployments/runners/{heartbeat,claim,jobs/:job_id/progress,channel-state,paired-node-credentials,paired-node-fingerprint-mismatch}
+GET /api/v1/admin/inference-data-channels[/:registry_id] · POST .../inference-data-channels/:registry_id/probe
+GET /api/v1/admin/training/nodes/:node_id/data-channel
+POST /api/v1/admin/plugin-bundles/manual-plan · POST /api/v1/admin/plugin-bundles/exports
+GET/DELETE /api/v1/admin/plugin-bundles/exports/:export_id · POST .../cancel · GET .../download
+GET /api/v1/admin/plugin-deployments/updates/status · POST .../updates/check
+PUT /api/v1/admin/plugin-deployments/updates/:installation_id/policy · POST .../:installation_id/apply
 ```
 
 - 个人版和团队版均通过插件接入推理服务。直连时使用 `/connect` 校验服务身份和插件清单。普通 `/probe` 只做诊断。全局和项目级的手动注册接口、环境变量自动注册以及 `runtime-hints` 均已移除。
-- 插件配置与移除由插件安装接口管理。历史非插件记录不能用于新推理。删除与移除成员要求 `ML_BACKEND_ROUTER_MODE=enforce`、`draining` 且新鲜路由账本 `inflight=0`（否则 `409`/`503`；写锁内重验拓扑，冲突返 `409 ml_backend_topology_changed` / `project_busy`）。
-- **独立插件安装与受控宿主机部署器**：API 不访问 Docker socket，超管可通过插件市场（经 `scripts/ops/plugin-deployer-runner.py` 本地队列或 `--transport http` 多节点远程执行器，支持 `resolve-image`、`nodes/{deployment}/{check,onboard}`、`build_plugin_image` 及任务删除/清理）或 `yoao plugins` CLI 执行（见[插件安装与管理](/plugins/manage/)、[安装推理插件](/plugins/manage/inference-install#可安装推理插件)与[旧收据迁移](/plugins/manage/legacy-migration#历史清单与本地收据迁移)）。激活/注册受管插件自动启用对应单实例服务池，退役或撤销预留自动清理成员与空池（迁移 `bo0557`）。`project_admin` 可通过 `GET /api/v1/plugins/instances` 查看脱敏运行态并仅对超管已核验实例调用 `POST .../start`。`manifest.models[]` 与 `manifest.pools` 须与实际 `/setup`/健康及资格一致（ORT CUDA 额外核对每个真实 session 的 provider 链，拒整 session CPU 回退）。预训练变体组合在 HTTP 发送前复核审批；`disable` 不等于 `safe_to_stop`，须完成 `quiesce`（绑定容器 ID 证明）后才可停容器或 `retire`；`cancel-prepared` 仅取消无启动/发布引用的预留。
+- **地址直连、原地更新凭据与安全档位（`default` / `strict`）**：所有推理服务统一走单一 `direct_plugin` 接入路径。`POST /connect/inspect` 与 `POST /connect` 支持仅填 `IP:端口` 自动探测 `/health` 与 `/setup` 能力，按结构化认证结果按需携带服务 Bearer 令牌完成登记与项目服务池绑定（已登记未绑定支持中断续办与部分项目启用失败后的局部重试，试跑直达 `/projects/:id/preannotate`）；插件自身返回 `401/403` 时返回可识别的服务认证错误并**保留平台登录会话**、不降级为匿名调用。外部直连实例（`execution_mode=direct`）支持经 `PUT /api/v1/admin/ml-integrations/plugins/installations/:id/credentials` 原地更新访问令牌（提交前实时探活校验，探测失败返回 `422` 且不覆盖已保存凭据，`strict` 档位禁止清空凭据）。`POST /registry/:id/disconnect` 或统一异步移除接口解除平台连接且不停止外部进程。默认安全档位 `PLUGIN_SECURITY_PROFILE=default` 放行回环与 RFC1918 私网并支持可选 Bearer 令牌，硬阻断公网明文 HTTP、元数据、链路本地与重定向；设为 `PLUGIN_SECURITY_PROFILE=strict` 时要求内网目标命中 `TRUSTED_INTERNAL_NETWORKS` 且强制携带 Bearer 令牌。预检与实际请求均校验解析结果并固定连接目标，阻断危险 IPv6 映射与重定向绕过。
+- **自动目标解析与单次确认异步移除**：`POST /api/v1/admin/plugin-deployments/resolve-target` 根据在线部署节点返回 `single_target_auto`、`selected_deployment` 与避开已占用端口的 `suggested_host_port`（单节点在线时自动选中，多节点时要求选择）。`POST /api/v1/admin/ml-integrations/plugins/installations/:id/remove` 返回 `202` 启动异步移除作业（受管 `container`/`uv_venv` 为 `removal_kind="uninstall"`，外部直连为 `removal_kind="disconnect"`）：立即停止新请求派发，重复提交幂等复用活动作业（`deduplicated: true`），外部直连不断开宿主进程；可通过 `GET /api/v1/admin/ml-integrations/plugins/remove-jobs[/:job_id]` 查询 `queued | draining | removing | succeeded | failed | uncertain` 状态，若超时或清理结果待确认（`uncertain`），通过 `POST .../remove-jobs/:job_id/recheck` 复核并推进清理。
+- **可管理兼容项目列表**：`GET /api/v1/plugins/manageable-projects`（`super_admin` 与 `project_admin` 可调用，可选 `registry_id` / `pool_id` / `plugin_id`）返回 `{ edition: "team" | "personal", items: [...] }`，包含各可管理项目的数据模态兼容性（`compatible` / `incompatible_reason`）、`already_enabled` 与 `explicitly_disabled` 状态，供连接或安装后勾选启用项目。
+- **注册约束**：`gpu_resource_id` 与 `vram_budget_mb` 成对填写或同为 `null`；URL 在未退役实例内全局唯一（已退役插件记录不占唯一约束），`/probe` 拒内嵌凭据/query/fragment/控制字符。认证方式统一为 `auth_method`（`none` / `token`）+ `auth_token`；暂停/停用态下可通过 `PUT /installations/:id/scheduling` 调整调度配额配置。
+- **编辑与删除保护**：仅改 `auth_method`/`auth_token` 可直接保存（递增内部认证修订并清空健康缓存）；修改 URL/GPU/驱逐优先级/`extra_params` 对已有运行时 epoch 的 GPU 实例须先完成 retirement（混合修改返 `409 gpu_backend_retirement_required`）。删除与移除成员要求 `ML_BACKEND_ROUTER_MODE=enforce`、`draining` 且新鲜路由账本 `inflight=0`（否则 `409`/`503`；写锁内重验拓扑，冲突返 `409 ml_backend_topology_changed` / `project_busy`）。
+- **本机 / 已配对远端节点 / `uv_venv` 部署、离线交付与样本门禁更新**：API 永不挂载 Docker Socket；`YOAO_MASTER_KEY` 仅挂载给 `api`，部署器通过 `YOAO_DEPLOYER_CAP_FILE` 读取自身的 `deployer/deployer-runner.cap`，普通 Worker 不能领取部署任务。除容器外支持无 Docker 的受管 `uv_venv` 模式，持久化类型化 OS 进程身份（`pid`/`pgid`/`start_ticks`/`host_boot_id`/`launch_generation`/`lockfile_sha256`），依赖锁不变时跳过重建并拒绝旧代回执。远端 SSH 主机经 `/api/v1/admin/remote-nodes/*` **只配对一次**：确认主机指纹后安装节点专属受限 Ed25519 公钥（`restrict,port-forwarding,permitlisten="127.0.0.1:*"`），私钥由 `YOAO_MASTER_KEY` 经 HKDF-SHA256 派生的 `node_ssh_key_wrap` 子密钥加密存储；日常部署（缓存命中或远端直拉零字节推送，否则流式 `docker save | docker load`）、日志查看、重启、权重准备、更新与卸载统一复用 `remote_node_id`，无需重复输入 SSH 密码或私钥。无 SSH 目标可通过 `POST /api/v1/admin/plugin-bundles/manual-plan` 与 `/api/v1/admin/plugin-bundles/exports`（含 `/:export_id`、`/:export_id/cancel`、`/:export_id/download`）由 Runner 流式组装含 `SHA256SUMS` 与启动脚本的容器/`uv_venv` 离线包（不含平台凭据，受限许可权重禁止标为完整包）。更新统一经 `/api/v1/admin/plugin-deployments/updates/{status,check,:installation_id/policy,:installation_id/apply}` 执行（策略：`notify_only` / `auto_compatible_idle` / `follow_dev` / `pinned` / `external_manual`），新制品经独立探活与固定样本真实推理后才单次切流，失败自动回滚并复测，复测失败停流并标记 `rollback_failed_halted`。详见[插件安装与管理](/plugins/manage/)与[安装推理插件](/plugins/manage/inference-install#可安装推理插件)。
+- **按实际运行位置自动选择输入路由**：平台按推理实例实际运行位置自动分流，无需手工填写存储地址或维护固定端口通道表单。同机部署（`colocated`）直接使用本地路径；远端部署先从实际模型进程/容器命名空间探测对象存储预签名 URL，直连可达时直接走 `direct_url` 且不打开反向隧道；仅当已配对远端节点直连预签名失败时，才自动通过已配对节点建立随机临时端口（`remote_bind_port=0`）的受限 SSH 反向隧道，并签发绑定项目、作业、对象版本、内容摘要与短有效期的单对象只读输入授权（不转发完整 API、对象存储、数据库或宿主目录，绝不向远端传递 `127.0.0.1`、容器域名或本地路径）。未配对 SSH 的外部直连服务不会被自动接管。
+
+### 官方 uv 插件更新的权限检查
+
+检查更新时，平台按实例的运行方式、操作系统、架构和设备选择目录中的 `target_artifacts` 条目。该条目的 `capabilities` 非空时，使用这份列表**替代**插件顶层的 `capabilities`，不合并两者。字段缺失或为 `null` 时沿用顶层列表。
+
+如果所选目标比已安装实例多出能力，更新检查返回 `can_auto_execute=false`。管理员确认新增能力后才能继续。其他目标单独声明的能力不影响当前实例。
+
+### 实例排空、GPU 核验与权重授权
+
+正常排空只需向 `quiesce` 提交 `expected_revision`。本机 CPU 模式的独立 uv 进程异常退出时，只有所属部署节点能附带 `process_exit`，包含运行中的 `job_id`、`runner_id`、机器的 `host_boot_id` 和完整的 `launch` 进程收据。平台核对作业目标和代次，仍检查追踪任务和服务池排空。管理员不能代报进程退出。
+
+CUDA 独立 uv 进程激活时，平台读取已认证的 `/setup` 中的 `uv_gpu_qualification`，并与健康检查、启动收据对照。报告须匹配安装、注册、PID、启动标识、设备、驱动和依赖及权重清单摘要。`cycles` 的两组值分别为分配前、分配后、卸载后的显存字节数。容器资格报告不能代替该检查。
+
+声明 `manifest.weight_plan` 的 uv 实例通过部署作业管理权重。先读取实例 `assets`，再向 `POST /api/v1/admin/plugin-deployments/jobs` 提交 `prepare_inference_weights`（`manage_inference`）或 `manage_inference_ssh`（`manage_ssh.operation=prepare_weights`，`runtime_mode=uv_venv`，传入关联的 `remote_node_id` 复用已配对节点密钥）。指定安装 ID 和当前修订号，在对应载荷的 `weights` 中传入 `expected_asset_revision`、`descriptor_sha256`、完整的 `approved` 模型规格列表及 `accepted_licenses`。两份列表均为空表示撤销。只有部署节点能凭运行中的作业 ID 回写核验结果。不要向 `PUT .../assets` 直接提交清单或库存来授权。
+
+### 远端节点一次性配对与自动数据路由
+
+- **一次性配对（`/api/v1/admin/remote-nodes/*`）**：先调用 `POST /api/v1/admin/remote-nodes/fingerprint` 探测目标主机 SSH 指纹，再经 `POST /api/v1/admin/remote-nodes/pair` 确认指纹并选择一次性引导方式（`password`、`private_key` 或返回安装命令的 `manual_command`，后者在目标机执行后调用 `POST /api/v1/admin/remote-nodes/:node_id/confirm-pair` 激活）。平台为每个节点生成独立 Ed25519 密钥对，在远端 `~/.ssh/authorized_keys` 写入受限公钥（`restrict,port-forwarding,permitlisten="127.0.0.1:*"`）并验真登录，私钥以 `YOAO_MASTER_KEY` 派生的 `node_ssh_key_wrap` 密钥加密存储；Runner 仅在领取到匹配活动作业时经 `POST /api/v1/admin/plugin-deployments/runners/paired-node-credentials` 获取对应节点密钥。
+- **主机指纹漂移立即熔断**：任意 SSH 部署、管理、探活、隧道或清理动作检测到远端主机指纹变化时，Runner 或服务端立即将节点状态置为 `fingerprint_mismatch`（Runner 上报 `POST /api/v1/admin/plugin-deployments/runners/paired-node-fingerprint-mismatch`）并阻断该节点全部 SSH 操作，直至超管核实主机后通过 `POST /api/v1/admin/remote-nodes/:node_id/re-pair` 重新确认指纹并轮换密钥。
+- **即时解除配对与远端清理核验**：调用 `POST /api/v1/admin/remote-nodes/:node_id/unpair` 立即作废平台本地加密私钥、断开关联的推理/训练反向通道与输入授权，并连接远端移除 `authorized_keys` 中对应条目且回读核验；远端在线且清理验证通过后置为 `unpaired`（`remote_cleanup_status=verified`），若远端离线或不可达则置为 `cleanup_pending` 并返回 `cleanup_command`（也可经 `GET /api/v1/admin/remote-nodes/:node_id/cleanup-command` 获取），手工清理完成后调用 `POST /api/v1/admin/remote-nodes/:node_id/mark-cleaned` 标记完成。
+- **自动路由与通道观测**：已移除手工 `storage-host`、推理/训练 `authorize` 与 `disconnect` 接口以及固定端口/TTL 配置表单。调用 `POST /api/v1/admin/inference-data-channels/:registry_id/probe` 或查询 `GET /api/v1/admin/inference-data-channels[/:registry_id]`、`GET /api/v1/admin/training/nodes/:node_id/data-channel` 可核对 `reachability.platform_to_model_ok`、`reachability.model_to_input_ok`、`model_to_input_mode`（`colocated` / `direct_url` / `ssh_data_channel` / `blocked`）与 `channel_state`（仅 `connected` 表示自动建立的随机临时端口反向隧道已通过消费端探测）。状态回报只接受持部署器令牌且匹配本次作业、目标、Runner 和代次的请求。
+
+### 上游更新与 SSH 恢复
+
+以 `/api/v1/admin/plugin-deployments` 为前缀。超级管理员可通过 `POST /inspect-source` 预检自建来源：指定 `expected_deployment`、`expected_runner_id`、`device`，以及 `git_source`（`repo`、`ref`、`subdir`）或 `local_source`（`path`）之一。SSH 目标还需传 `remote_node_id`；本地归档需传 `offline_bundle: true`。核对返回的完整提交或本地源码摘要，离线归档还须核对 `offline_bundle_sha256`。提交安装时使用返回的固定来源并确认 `approved_source_snapshot`。预检不授权构建。
+
+执行 `POST /updates/check` 后，向 `POST /updates/{installation_id}/apply` 提交确认项。非官方 uv 更新须将 `last_checked_at` 原样传入 `checked_at` 并确认 `approved_source_snapshot`，不要同时指定其他候选。候选已变化时返回 `409`。`candidate_image` 必须与已检查的镜像摘要一致。检查失败时先查看 `last_check_error`，不要复用上次成功的候选。
+
+迁移尚无已安装源码摘要的 uv 实例时，显式指定 `migrate_legacy: true`、`approved_source_snapshot: true` 和固定的 `candidate_git_source` 或 `candidate_local_source`。执行前后通过 `GET /updates/{installation_id}/bindings` 核对启用和主用项目列表。作业入队不代表已切流。
+
+`manage_inference_ssh` 统一传入 `remote_node_id` 复用已配对节点，仅在 `manage_ssh.operation` 为 `recover` 时接受 `reconcile_job_id`（使用该实例在部署节点 `ssh_targets` 中的 `pending_start_job_id`，核对安装 ID、修订、主机指纹和运行模式）。`logs` 只读；`stop` 和 `uninstall` 不会启用实例，以上操作均不要传 `reconcile_job_id`。
+
+`updates/status` 返回已确认的替换关系。若 `superseded_by_installation_id` 非空，沿该字段找到当前安装，再用当前安装 ID 检查、保存策略或更新。旧记录仅供定位，不能提交更新。若新安装还不可见，先刷新实例列表，不要回退到旧 ID。
+
+`active_job` 表示真实作业，`last_checked_at` 表示最近一次上游检查，`last_result` 表示最近一次执行结果或顺延。调度器发现实例忙碌时不会创建作业。此时 `last_result.status` 为 `deferred_busy`，`job_id` 以 `sched-defer-` 开头，不能用它查询部署队列。读取状态不会重新解析已检查的镜像标签。
 
 ## 项目启用与服务池绑定
 
@@ -37,7 +89,8 @@ GET/PUT /api/v1/projects/:id/ml-backends/pools/available | /pools/:pool_id/enabl
 PATCH   /api/v1/projects/:id   # { "ml_backend_id": ..., "ai_enabled": true }
 ```
 
-- **权限分层**：读 list/get/setup/capabilities/交互推理需项目可见（且已启用）；写 enablement/health/refresh/warmup/predict-test 需项目 owner 或超管（`warmup` 要求已启用否则 `404`）；`reload`/`unload` **仅限超管**（池内实例 `unload` 另须 `enforce + draining + inflight=0`）。带 `task_id` 端点强校验任务属路径项目（否则 `404`）。
+- **版本可用性契约（`YOAO_EDITION`）**：默认 `team` 模式下，项目必须显式启用服务池（写入 `project_ml_backend_pool` 关联记录）才可调用推理服务，新项目不自动继承；当 `YOAO_EDITION=personal` 时，已获准且活跃（未停用、未进入移除态）的兼容推理服务对新旧项目按需计算可用性，不再向 `project_ml_backend_pool` 批量插入关联行，但单个项目的显式停用记录（`enabled=false`）仍优先覆盖自动可用性。
+- **权限分层**：读 list/get/setup/capabilities/交互推理需项目可见（且已启用或满足 `personal` 模态兼容可用性）；写 enablement/health/refresh/warmup/predict-test 需项目 owner 或超管（`warmup` 要求已启用否则 `404`）；`reload`/`unload` **仅限超管**（池内实例 `unload` 另须 `enforce + draining + inflight=0`）。带 `task_id` 端点强校验任务属路径项目（否则 `404`）。
 - 逻辑池 ID 与物理 registry ID 不可互换（项目启用/主绑定用 pool ID，pipeline/默认变体沿用 registry ID）。
 
 ## 服务池管理与观测
@@ -64,7 +117,7 @@ GET  /api/v1/projects/:id/ml-backends/:bid/setup
 
 ### 项目能力快照
 
-复探 `/setup`（30s 缓存）由 `extract_capabilities` 派生 `models[]`/`infra`/`modalities` 及顶层兼容扁平并集（老 v1 合成 `id="default"` 单模型；非阻断 `warnings[]` 报告词表漂移；不可达返 `502`）。
+复探 `/setup`（30s 缓存）并复用同一规范化路径派生 `models[]`、`ui_modes[]`、`infra`、`modalities` 及顶层兼容扁平并集（老 v1 合成 `id="default"` 单模型；非阻断 `warnings[]` 报告词表漂移与被排除的 `ui_modes[]` 诊断；不可达返 `502`）。`/setup`、`/capabilities`、`POST /capabilities/refresh` 与健康快照返回一致的受控 `ui_modes[]` 与 `warnings[]`，其中 `/setup` 继续保留上游原始 `params` Schema 及其他合法字段；对于声明 `icon.kind="plugin_svg"` 的已安装插件模式，由平台核对制品所有权与单色 SVG 约束后补充同源 `icon_url`。
 
 ### 协议能力目录端点
 

@@ -20,6 +20,8 @@ export const rewrites = {
   "redirects/dev-how-to-trainer-plugins.md": "dev/how-to/trainer-plugins.md",
   "redirects/dev-reference-ml-backend-protocol.md": "dev/reference/ml-backend-protocol.md",
   "redirects/user-guide-online-learning-ultralytics.md": "user-guide/online-learning/ultralytics.md",
+  "redirects/plugins-official-inference-yolo.md": "plugins/official/inference/yolo.md",
+  "redirects/plugins-official-trainer-ultralytics.md": "plugins/official/trainer/ultralytics.md",
   "redirects/user-guide-online-learning-libreyolo.md": "user-guide/online-learning/libreyolo.md",
   "redirects/dev-sdk-account-and-operations.md": "dev/sdk/account-and-operations.md",
   "redirects/dev-sdk-agents.md": "dev/sdk/agents.md",

@@ -30,7 +30,7 @@ last_reviewed: 2026-12-17
 插件使用 RapidOCR `3.9.0` 对应的 13 个 ONNX 文件（5 个检测、2 个方向分类、6 个识别），镜像本身不含权重。
 
 - 管理员可运行 `python -m pretrained_manifest` 查看 13 个文件的路径与 SHA-256，或在获准环境中运行 `python -m download_models --models-dir /path/to/models` 下载权重。
-- 插件模式下，权重挂载至 `AAP_PLUGIN_DATA_DIR/models`；须使用 `python -m plugin_assets` 生成 `data/assets.json`，启动时按摘要严格校验并拒绝清单外文件。
+- 插件模式下，权重挂载至 `YOAO_PLUGIN_DATA_DIR/models`；须使用 `python -m plugin_assets` 生成 `data/assets.json`，启动时按摘要严格校验并拒绝清单外文件。
 - RapidOCR CPU 部署将 `container_port` 设为 `8005`，生成 manifest 时默认保持 `RAPIDOCR_POOL_CAP=3`，安装时直接执行 `yoao plugins install --state-dir ./rapidocr-state --yes --json`（无需传 `--qualification`）。
 
 ## 关键配置
@@ -39,15 +39,15 @@ last_reviewed: 2026-12-17
 
 | 环境变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `RAPIDOCR_MODEL_DIR` | GPU `/app/models`；CPU `/var/lib/aap-plugin/models` | 独立模式权重根目录（插件模式使用 `AAP_PLUGIN_DATA_DIR/models`） |
-| `RAPIDOCR_DEVICE` | GPU `gpu`；CPU `cpu` | 独立模式设备（插件模式读取 `AAP_PLUGIN_DEVICE`） |
+| `RAPIDOCR_MODEL_DIR` | GPU `/app/models`；CPU `/var/lib/aap-plugin/models` | 独立模式权重根目录（插件模式使用 `YOAO_PLUGIN_DATA_DIR/models`） |
+| `RAPIDOCR_DEVICE` | GPU `gpu`；CPU `cpu` | 独立模式设备（插件模式读取 `YOAO_PLUGIN_DEVICE`） |
 | `RAPIDOCR_POOL_CAP` | `3` | 复合引擎池上限（每个引擎持有 `det`/`cls`/`rec` 三个 ORT session） |
 | `RAPIDOCR_BUILD_TIMEOUT` | `30` | 冷启动构建等待超时（秒） |
 | `RAPIDOCR_IDLE_UNLOAD_SECONDS` | `600` | 整池空闲自动卸载阈值（秒，`<=0` 关闭） |
 | `RAPIDOCR_IDLE_CHECK_INTERVAL` | `60` | 空闲检查周期（秒） |
 | `LOG_LEVEL` | `INFO` | Python 日志级别 |
 
-受管插件模式同时读取 `AAP_PLUGIN_TOKEN_FILE`、`AAP_PLUGIN_DATA_DIR`、`AAP_PLUGIN_DEVICE` 与 `AAP_PLUGIN_ASSET_MANIFEST_SHA256`；CUDA 部署另需 Registry/GPU 绑定及验签 keyring 变量。`/health` 通过 `NvmlPerfHudCollector`（兼容固定版纯 NVML SDK 与支持 `allow_nvidia_smi_fallback=True` 的扩展采集器，在严格 CUDA 或 GPU 配置下按能力自动开启回退）实时上报绑定物理 GPU / MIG UUID 的利用率、显存、温度、功耗及容器 cgroup CPU/内存遥测，供平台性能监控聚合。
+受管插件模式同时读取 `YOAO_PLUGIN_TOKEN_FILE`、`YOAO_PLUGIN_DATA_DIR`、`YOAO_PLUGIN_DEVICE` 与 `YOAO_PLUGIN_ASSET_MANIFEST_SHA256`；CUDA 部署另需 `YOAO_PLUGIN_REGISTRY_ID`、`ROUTE_REGISTRY_ID`、`YOAO_PLUGIN_GPU_RESOURCE_ID`、`YOAO_PLUGIN_GPU_UUID` 与 `YOAO_PLUGIN_GPU_KEYRING_FILE`。`/health` 通过 `NvmlPerfHudCollector`（兼容固定版纯 NVML SDK 与支持 `allow_nvidia_smi_fallback=True` 的扩展采集器，在严格 CUDA 或 GPU 配置下按能力自动开启回退）实时上报绑定物理 GPU / MIG UUID 的利用率、显存、温度、功耗及容器 cgroup CPU/内存遥测，供平台性能监控聚合。
 
 ## 运行环境与依赖
 

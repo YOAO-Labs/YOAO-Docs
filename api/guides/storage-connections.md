@@ -2,7 +2,7 @@
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-21
 ---
 
 # 存储连接器 API
@@ -36,4 +36,4 @@ SFTP config: { host, username, port?, base_path?, auth_type: "password"|"key" }
 - `kind` 与 `scope` 创建后不可改；`project_id` 历史字段被忽略（恒为 `null`）；`config` 拒绝未知键。
 - `PATCH` 中 `config`/`secret` 传入非 null 时整体替换，省略/`null` 保留原值；配置或密钥变化时先锁外实测认证与列举，通过后再核对权限与修订原子落库（失败返 `400` 保留原值）。
 - SFTP 匹配 `STORAGE_SFTP_ROOTS` 时复用固定公钥，其余走系统 `known_hosts`（独立 Source 用 `ASSETS_SOURCE_SFTP_KNOWN_HOSTS_FILE`）+ `RejectPolicy`。
-- **关联存储位置**：每连接自动关联一份[受控存储位置](./storage-locations)；被内容位置或用途绑定引用后，改向配置与删除返 `409`（改名与密钥轮换仍可用，密钥轮换会令旧能力证据失效）。审计动作见[AuditAction](/dev/concepts/audit-and-notifications#auditaction)。
+- **关联存储位置**：每连接自动关联一份[受控存储位置](./storage-locations)，`StorageConnectionOut` 在创建、查询、列表与更新响应中直接返回服务端核验的 `location_id`（便于前端内联建源后自动选中，无需额外匹配）。被内容位置或用途绑定引用后，改向配置与删除返 `409`（改名与密钥轮换仍可用，密钥轮换会令旧能力证据失效）。审计动作见[AuditAction](/dev/concepts/audit-and-notifications#auditaction)。

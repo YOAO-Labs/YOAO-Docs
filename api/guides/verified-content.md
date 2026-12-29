@@ -2,12 +2,12 @@
 audience: [dev, project_admin, super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-12-17
+last_reviewed: 2026-12-21
 ---
 
-# 内容核验与严格图片读取
+# 内容核验与严格原件读取
 
-基路径 `/api/v1`。服务端先读完整字节、校验 SHA-256（图片另做解码验证）再从请求内临时快照响应，读取前后均重检账号、API Key、权限与绑定（原路径被覆写不影响在途快照）。
+基路径 `/api/v1`。服务端先按可信文件分类施加单文件预算（标定 4 MiB / 图像 64 MiB / 点云 512 MiB / 视频 5 GiB），读完整字节、校验 SHA-256（按模态校验图像/视频/点云/标定结构）再从请求内临时快照响应，读取前后均重检账号、API Key、权限与绑定（原路径被覆写不影响在途快照）。
 
 ## 目录观测条目核验与读取
 
@@ -28,7 +28,7 @@ last_reviewed: 2026-12-17
 | 相机原件 | `/files/tasks/{task_id}/links/{link_id}/original-identity` | `/files/tasks/{task_id}/links/{link_id}/original` | `tasks:read` + Task 可见 + 精确 `camera_` 链接 |
 | DatasetItem | `/datasets/{dataset_id}/items/{item_id}/original-identity` | `/datasets/{dataset_id}/items/{item_id}/original` | `datasets:read` + Dataset 管理权 |
 
-- 响应 `application/octet-stream`、`no-store`、`nosniff`、强 ETag 与 `X-Content-SHA256`；拒 Range（`416`）、HEAD（`405`）与 304。上限 **512 MiB**（超限 `413`）、每进程 2 暂存槽（满返 `429`）、复制/发送各 120s 合作期限。原地引用返 `409 reference_requires_verified_content`。已发布封存迁移映射时按目标 VersionId/ETag 读取（见[迁移映射运维](/ops/deploy/storage-migration-inventory#发布托管原件读取映射)）。
+- 响应 `application/octet-stream`、`no-store`、`nosniff`、强 ETag 与 `X-Content-SHA256`；拒 Range（`416`）、HEAD（`405`）与 304。上限 **512 MiB**（超限 `413`）、每进程 2 暂存槽（满返 `429`）、复制/发送各 120s 合作期限。支持托管原件与已登记原地引用非图像原件（3D 点云主原件与多模态关联相机图按已验证原件绑定读取；引用图像主任务走严格图片读取端点 `/files/tasks/{task_id}/content`，未登记或不支持形态返 `409 reference_requires_verified_content`）。已发布封存迁移映射时按目标 VersionId/ETag 读取（见[迁移映射运维](/ops/deploy/storage-migration-inventory#发布托管原件读取映射)）。
 
 ### 单请求读取托管任务原图
 
@@ -55,7 +55,7 @@ last_reviewed: 2026-12-17
 | `GET / HEAD /media/original-playback/{lease_id}` | 凭路径 Cookie 读取，每次重检原凭据/关系/Gate；支持完整 `200` 与单段 `206`（`If-Range` 仅精确匹配 `"sha256:<SHA>"`；畸形 `400`、越界 `416`） |
 | `DELETE .../original-playback/{lease_id}` | Bearer + `{"session_id":...}` 释放租约（可加 `Prefer: ignore-missing` 幂等返 `204`） |
 
-- **单 API 进程预算**：每进程 ≤ **2 个 stage**（单 5 GiB / 总 10 GiB）、≤ 8 活动响应、每 stage ≤ 32 租约（满 `429 Retry-After: 1`）；租约 300s、stage 最迟 3600s 退休；跨实例/重启/过期返 `410 video_playback_expired` 需重新 Bearer 准备。
+- **单 API 进程预算与引用视频支持**：同时覆盖托管视频与已登记原地引用视频（引用视频同样核验内容身份与权限并支持 `200`/`206` Range 读取）；每进程 ≤ **2 个 stage**（单 5 GiB / 总 10 GiB）、≤ 8 活动响应、每 stage ≤ 32 租约（满 `429 Retry-After: 1`）；租约 300s、stage 最迟 3600s 退休；跨实例/重启/过期返 `410 video_playback_expired` 需重新 Bearer 准备。原件读取端点在等待并发任务锁时使用有界 `FOR SHARE`（3s `lock_timeout`），避免任务加锁/解锁与视频首播准备碰撞产生瞬时 `409 content_busy`。
 
 ## 图片任务
 
@@ -70,7 +70,7 @@ last_reviewed: 2026-12-17
 
 ### 已登记目录引用
 
-引用任务带 `storage_mode=reference` + `content_sha256`（`file_path` 非 S3 key）。登记需 API `read` 探测，此后沿节点锚点与 SHA-256 核验；手工标注/生命周期写入在 Task 行锁内复核原图与权限（读取失败整事务回滚）。外部 S3 绑固定 VersionId 与条件 GET；SFTP 依赖服务器只读 jail + 逐级 `lstat` 与完整 SHA。
+引用任务带 `storage_mode=reference` + `content_sha256`（`file_path` 非 S3 key），支持图像、视频、3D 点云与多模态相机图。登记需 API `read` 探测，此后沿节点锚点、已验证原件绑定自带的模态/预算与 SHA-256 核验；手工标注与任务锁写入采用两阶段守卫：先在无行锁状态按已验证绑定执行原件回源与哈希核验，再获取短时 `Task` 行锁（锁生命周期端点仅持 `FOR SHARE`）复核原件绑定与修订未漂移，既防止长 I/O 阻塞并发读取，又在绑定或权限变化时整事务回滚。外部 S3 绑固定 VersionId 与条件 GET；SFTP 依赖服务器只读 jail + 逐级 `lstat` 与完整 SHA。
 
 ### 完整原图缓存的接入状态
 

@@ -2,10 +2,14 @@
 audience: [project_admin, super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-12-14
+last_reviewed: 2026-12-22
 ---
 
 # Mask 标注导入与数据导出格式
+
+插件市场展示 11 个内置格式家族。卡片上的图像、视频和 3D 点云徽章说明适用范围，详情列出每个变体能否导入或导出。停用家族会同时关闭所有模态下的变体。升级前只停用部分变体的家族默认停用，管理员可整组启用。训练依赖的 Ultralytics YOLO 始终启用。Pascal VOC 保留同步 API，不在市场或导出弹窗展示。
+
+在项目中展开 YOLO、PNG Mask 或 MOTChallenge，即可选择当前模态支持的变体。COCO 自动匹配图像、视频逐帧分割或多相机投影。视频项目的「YOAO 原生 JSON」下，选择「原生 JSON」保留项目配置，选择「视频轨迹 JSON」可指定关键帧或插值展开所有帧。
 
 导出目标可多选，一次导出产出**一个** ZIP 包：单选时落包根，多选时各目标落各自的 `{target}/` 子目录。
 
@@ -35,7 +39,7 @@ last_reviewed: 2026-12-14
 | 图像         | 逐实例 Binary PNG  | `binary-png`                  | 以独立 0/255 PNG 无损保留重叠实例                                         |
 | 图像         | Indexed PNG        | `indexed-png`                 | 每图用一张索引 PNG 区分实例；重叠时需选择处理方式                         |
 | 图像         | 原生 JSON          | `native_json`                 | 分别保存预测候选与正式标注，保留项目配置                                  |
-| **视频轨迹** | Video JSON         | `video_json`                  | 轨迹备份 / 质检 / 继续编辑                                                |
+| **视频轨迹** | 视频轨迹 JSON      | `video_json`                  | 轨迹备份 / 质检 / 继续编辑                                                |
 | 视频轨迹     | YOLO 逐帧检测      | `yolo-frames-det`             | 视频逐帧检测训练（polygon / polyline 降级为顶点外接框）                   |
 | 视频轨迹     | YOLO 逐帧分割      | `yolo-frames-seg`             | 视频逐帧分割训练；支持单帧与轨迹多边形，不支持 Mask、bbox 或 polyline     |
 | 视频轨迹     | COCO 逐帧分割      | `coco-frames-seg`             | 标准 COCO 分割；支持单帧／轨迹多边形与 Mask 轨迹，不支持 bbox 或 polyline |
@@ -59,9 +63,9 @@ last_reviewed: 2026-12-14
 
 ## 导入 Mask 标注
 
-项目卡片 `⋮` 菜单的「导入 Mask 标注」由后端格式 registry 驱动，只列出当前项目媒体类型下已验证且开放 UI 的 adapter。图片项目可导入 原生 JSON、COCO Instance、Label Studio BrushLabels、逐实例 Binary PNG、Indexed PNG 和 YOLO Segmentation；视频项目可导入 COCO Frames、DAVIS、YouTube-VOS 与 MOTS。
+项目卡片 `⋮` 菜单的「导入 Mask 标注」由后端格式 registry 驱动，只列出当前项目媒体类型下已验证且开放 UI 的 adapter。图片项目可导入 原生 JSON、COCO Instance、Label Studio BrushLabels、逐实例 Binary PNG、Indexed PNG 和 YOLO 检测、旋转框、分割；视频项目可导入 COCO Frames、DAVIS、YouTube-VOS 与 MOTS。
 
-1. 选择格式并上传 JSON 或 ZIP；浏览器会计算 SHA-256，上传后先生成短时预检收据。
+1. 选择格式，有多个变体时再选择「格式变体」。YOLO 检测导入矩形框，旋转框按四角点解析，分割导入光栅掩码。上传 JSON 或 ZIP；浏览器会计算 SHA-256，上传后先生成短时预检收据。
 2. 预检展示无损、有损或不支持，并列出尺寸冲突、任务未匹配和未知类别。未知类别必须映射到项目类别并重新预检。
 3. 有损计划需显式确认，不支持计划不可执行。提交后按 task 原子导入，可在任务铃查看进度。
 
@@ -262,15 +266,15 @@ names:
 
 ## 格式插件导出
 
-超级管理员启用支持导出的[格式适配器插件](/plugins/protocols/notification-format-theme#格式适配器协议)（例如 [LabelMe JSON](/plugins/official/format-adapter/labelme-json)）后，图片项目的导出弹窗会在内置格式下方列出该插件，可与内置格式一起多选。
+超级管理员启用支持导出的 `yoao-format-adapter/stdio-v1` [格式适配器插件](/plugins/protocols/notification-format-theme#格式适配器协议)（例如在插件市场一键启用的官方 [LabelMe JSON](/plugins/official/format-adapter/labelme-json)，或经本地上传/URL 暂存安装的第三方包）后，图片项目的导出弹窗会在内置格式下方列出该插件，可与内置格式一起多选。
 
+- 插件由宿主按作业拉起为无网隔离 stdio 子进程，通过流式 NDJSON 逐任务读取标注并输出 `file`、`file_chunk` 或 `file_handle` 文件，不再受单次 HTTP 请求/响应体上限制约；单次导出总条目上限 `10,000` 个，总字节上限 `512 MiB`。
 - 插件文件按常规布局写入：单目标放在包根，多目标放在 `<format_id>/`。
-- 插件收到的图片路径与 COCO `file_name` 相同，默认图片仍由 `fetch_images.py` 按 `images_manifest.json` 回源；采用 `yoao-format-adapter/v2` 的插件还可在导出响应中声明 `media_layout`（例如官方 LabelMe JSON 勾选 `include_images`），由平台宿主核验配额与路径后将原图直接嵌入 ZIP（嵌入数量记录在 `data_contract.json` 的 `format_adapters.<format_id>.embedded_media_files`）。
-- 导出作业创建时记录插件版本。作业执行前插件被停用、退役或升级时，作业失败并提示重新发起。
-- 插件返回的文件或 `media_layout` 路径与平台生成的文件（`data.yaml`、`fetch_images.py` 等）或延迟下载的图片目标路径冲突（含大小写不敏感与目录前缀冲突），或总文件数超出归档预算时，作业失败，不会覆盖。
-- 一次导出发给插件的标注载荷不超过 16 MiB，超出时作业失败。
+- 插件收到的图片路径与 COCO `file_name` 相同，默认图片仍由 `fetch_images.py` 按 `images_manifest.json` 回源；插件还可在导出流中输出 `media_ref` 帧（例如官方 LabelMe JSON 勾选 `include_images`），由平台宿主核验配额与路径后将原图直接嵌入 ZIP（嵌入数量记录在 `data_contract.json` 的 `format_adapters.<format_id>.embedded_media_files`）。
+- 导出作业创建时固定插件版本与不可变制品摘要。作业执行前插件被停用、退役或升级时，作业失败并提示重新发起；执行期间缺失终态 `end` 帧或进程异常退出时原子丢弃暂存输出，不发布残缺归档。
+- 插件返回的文件或 `media_ref` 路径与平台生成的文件（`data.yaml`、`fetch_images.py` 等）或延迟下载的图片目标路径冲突（含大小写不敏感与目录前缀冲突），或总文件数与字节数超出归档预算时，作业失败，不会覆盖。
 - 暂不支持视频与点云项目，暂不导出栅格 Mask 标注（导出预检会将其标记为不支持，实际跳过数量记录在 `data_contract.json` 的 `format_adapters.<format_id>.skipped_mask_annotations`）。
-- 插件声明的分组（`group`）与导出选项（含必填项）会自动在导出弹窗与数据管理器选任务导出中渲染为分组控件与表单，校验后随 `format_options` 发送给插件 `/export/render`。
+- 插件清单声明的分组（`group`）与导出选项（含必填项）会自动在导出弹窗与数据管理器选任务导出中渲染为分组控件与表单，校验后随 `meta.options` 传给插件 `render_export` 流程。
 
 ## 原生 JSON {#aap-json-1-5-无损}
 

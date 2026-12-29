@@ -3,7 +3,7 @@ title: 只读站点 Agent
 audience: [ops, dev]
 type: how-to
 status: stable
-last_reviewed: 2026-10-26
+last_reviewed: 2026-12-21
 ---
 
 # 只读站点 Agent
@@ -25,13 +25,13 @@ yoao-storage-agent --config /etc/aap-storage-agent/agent.json --check
 
 ## 恢复语义与资源边界
 
-- **读取与关闭**：先完整读取、算摘要并复核来源再分块上传，单文件上限 `64 MiB`、单块上限 `256 KiB`；中心最多 `4` 个并发中继预算，原图读取优先于探测/浏览/扫描。读超时不等于物理句柄已关闭——关闭未决期间停领新任务，本地保留关闭证据等待对账。
+- **读取与关闭**：先完整读取、算摘要并复核来源再分块上传，单块上限 `256 KiB`。默认单文件上限 `64 MiB`；当本地配置 `max_state_bytes > 256 MiB` 时，Agent 自动在心跳 `reported_limits.capabilities` 声明 `extended_reads`，有效单文件上限为 `min(5 GiB, max_state_bytes // 2)`（由命令创建、轮询接收、本地执行与结果验收四处全程协商，未声明该能力的旧 Agent 接入点云/视频等大文件时会明确返回 `agent_capability_unsupported`）。中心最多 `4` 个并发中继预算，原件读取优先于探测/浏览/扫描。读超时不等于物理句柄已关闭——关闭未决期间停领新任务，本地保留关闭证据等待对账。
 - **三态确认与限流**：本地完成、中心收到、业务已确认独立记录；仅当身份与摘要匹配的终态确认返回后才释放待确认 stage。授权过期不再发分块，中心接收时复验期限。带宽取中心签发值与本地上限的较小值（原图分块与目录/结果正文共用，控制消息不计；重启允许有界首片突发）。
 - Agent 的只读原语、协议与中心配对可分别运行[站点 Agent 专项测试](/dev/how-to/run-specialized-tests#数据集、存储迁移与只读站点-agent-测试)。部署后用配置的 HTTPS 与只读挂载验证一次根探测和读取。
 
 ## 中心接入顺序
 
-中心需安装两个本地共享包（`yoao-filesystem-read`、`yoao-site-agent-contract`），应用迁移 `0265`（`sites`/`agent_registrations`/`agent_credentials`）、`0266`（`site_agent_commands`）与 `0267`（`dataset_reference_replicas`），并按部署方式刷新 API 与 Celery Worker。
+中心需安装本地共享包 `yoao-site-storage`（含受控只读原语与站点 Agent 线协议），应用迁移 `0265`（`sites`/`agent_registrations`/`agent_credentials`）、`0266`（`site_agent_commands`）与 `0267`（`dataset_reference_replicas`），并按部署方式刷新 API 与 Celery Worker。
 
 1. **创建站点与 Agent**：超管（JWT 或含 `datasets:write` 的 API Key）调 `POST /api/v1/site-agents/sites`（`name`、可选 `region`），再调 `/sites/{site_id}/agents`（`name`、可选 `limits`）取得一次性配对码（10 分钟有效、单次消费，中心仅存摘要）。
 2. **本地配对**：保存私有配对文件并运行 `--pairing-file`，换取最长 30 天有效的 Agent 专用身份凭据。
@@ -47,7 +47,7 @@ yoao-storage-agent --config /etc/aap-storage-agent/agent.json --check
 - `POST /agents/{id}/drain`（`expected_revision`、`draining`）：暂停新派发，保留已领取命令收尾与中继释放。
 - `POST /agents/{id}/rotate`（`expected_revision`）：要求已 drain 且无 `leased`/`received`/`unsettled` 命令。
 - `POST /agents/{id}/revoke`（`expected_revision`）：立即拒绝新任务与分块上传；旧凭据摘要保留，仅允许向已有命令的结果端点上报物理关闭元数据。
-- 心跳超 `60s` 显示离线（不删除既有样本）；命令默认签发 `45s`、最长 `120s`，同一耐久 `session` 丢失轮询响应时可重领原命令且不延长授权（已过期命令仅重投以回报关闭，不重读来源）。
+- 心跳超 `60s` 显示离线（不删除既有样本）；标准命令默认签发 `45s`、最长 `120s`，协商通过 `extended_reads` 的大文件读取命令最长支持 `600s` 读时限与 `900s` 租约，同一耐久 `session` 丢失轮询响应时可重领原命令且不延长授权（已过期命令仅重投以回报关闭，不重读来源）。
 
 ## 兼容升级
 
@@ -55,7 +55,7 @@ yoao-storage-agent --config /etc/aap-storage-agent/agent.json --check
 
 1. 中心暂停该 Agent 新派发并停止其受监督进程；用**旧程序**和原配置执行 `aap-storage-agent --config /etc/aap-storage-agent/agent.json --drain` 处理待确认结果（同一状态目录禁跑双进程）。
 2. 确认所有已领取命令物理关闭且中心终态已确认（`received` 仍须等待最终确认）。
-3. 在 Agent 独立 venv 同步升级 `yoao-filesystem-read`、`yoao-site-agent-contract`、`yoao-storage-agent`；中心升级 API/Worker 并应用迁移 `0265`–`0267`。
+3. 在 Agent 独立 venv 同步升级 `yoao-site-storage`、`yoao-storage-agent`；中心升级 API/Worker 并应用迁移 `0265`–`0267`。
 4. 原配置执行 `--check` 后启动新程序，确认心跳、根 handle/修订与预算后恢复派发，并实测位置探测与一张已登记原图读取。
 
 ### 中心中继命名切换

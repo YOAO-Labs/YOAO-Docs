@@ -2,7 +2,7 @@
 audience: [dev, ops]
 type: explanation
 status: stable
-last_reviewed: 2026-10-19
+last_reviewed: 2026-12-25
 ---
 
 # 运行环境形态：开发态 / staging / 生产态
@@ -16,7 +16,7 @@ last_reviewed: 2026-10-19
 `docker-compose.yml` 只定义**基础设施 + Celery**（api/web 不在内）。开发态与生产态的差异由三件事决定：
 
 1. **谁进容器** —— 开发态 API/Web 跑宿主机进程；生产态用叠加文件 `docker-compose.prod.yml` 把 api/web 以容器拉起
-2. **哪些 profile 启用** —— 各插件叠加文件的 `gpu*`（配合 `docker-compose.ml.yml`）、`training`（`docker-compose.training.yml`）与 `monitoring` 默认不启动
+2. **哪些 profile 启用** —— 各插件叠加文件的 `gpu*`（配合 `docker-compose.ml.yml`）、`training`（`infra/compose/docker-compose.training.yml`）与 `monitoring` 默认不启动
 3. **`ENVIRONMENT` 变量取值** —— 驱动 `config.py` / `main.py` 的启动断言和环境安全策略
 
 ```bash
@@ -39,7 +39,7 @@ docker compose --env-file .env.production \
 | API / Web                  | 宿主机进程（`uvicorn --reload` + `pnpm dev:web`）；不在默认 compose 文件    | 同生产：`docker-compose.prod.yml` 容器 + nginx 反代 | `docker-compose.prod.yml` 容器 + 外层 nginx/Caddy 终结 TLS |
 | 基础设施（PG/Redis/MinIO） | compose 拉起，本地默认值                                                    | 独立实例，贴近生产                                  | 托管 RDS、Redis 挂 AOF、MinIO 换 S3/OSS                    |
 | Celery worker/beat         | 容器内 + 源码热挂载（`./apps/api:/app`），改码 `docker restart` 即可        | 镜像冻结源码                                        | 镜像冻结源码                                               |
-| GPU ML Backend & 训练节点  | 插件叠加的 `gpu*` 与 `docker-compose.training.yml` 的 `training` 默认不启动 | 按需启用                                            | 按需启用，调显存预算与 GPU 独占锁                          |
+| GPU ML Backend & 训练节点  | 插件叠加的 `gpu*` 与 `infra/compose/docker-compose.training.yml` 的 `training` 默认不启动 | 按需启用                                            | 按需启用，调显存预算与 GPU 独占锁                          |
 | 监控（Prometheus/Grafana） | `profile: monitoring` 默认不启动                                            | 按需启用                                            | 按需启用                                                   |
 | 邮件                       | Mailpit 假收件箱（`:8025`），不外发                                         | 默认不发送；可显式配置真实 SMTP                     | 默认不发送；可显式配置真实 SMTP                            |
 
@@ -74,11 +74,11 @@ environment: Literal["development", "staging", "production"] = "development"
 
 ## 多工作树的本机隔离开发
 
-`pnpm dev:worktree` 在现有开发形态上增加工作树级资源归属，不复用主目录的业务数据库或后台任务消费者。PostgreSQL/MinIO 进程可以共享，但每个工作树、每种模式拥有独立的 database、**九个存储桶**（含 `training` 桶）、Redis 容器和本地数据目录；API/Web 与可选 worker 都运行当前 checkout。
+`pnpm dev:worktree` 在现有开发形态上增加工作树级资源归属，不复用主目录的业务数据库或后台任务消费者。PostgreSQL/MinIO 进程可以共享，但每个工作树、每种模式拥有独立的 database、**十个存储桶**（含 `training` 与启用 versioning 的 `accepted-inputs` 桶）、独立 Redis（`dev`/`test` 优先宿主机 `redis-server`，`e2e` 或回退使用独立容器）和本地数据目录；API/Web 与可选 worker 都运行当前 checkout。
 
-运行时身份绑定工作树路径，配置通过子进程环境覆盖，不修改共享 `.env`。启动前检查迁移图和数据库 revision；停止保留数据，重建需要精确确认和资源归属检查。不同 Redis DB 编号不能隔离 Pub/Sub，因此这里使用独立 Redis 容器，并把 AOF 保存在工作树目录。
+运行时身份绑定工作树路径，配置通过子进程环境覆盖，不修改共享 `.env`。启动前检查迁移图和数据库 revision；停止保留数据，重建需要精确确认和资源归属检查。不同 Redis DB 编号不能隔离 Pub/Sub，因此这里使用独立 Redis 实例（本机进程或独立容器），并把 AOF 保存在工作树目录。
 
-此模式不启动 GPU 控制面、beat 或生产服务，也不提供数据库账号级安全沙箱。首次环境为空，不会复制其他分支的账号、项目和媒体。使用方法、测试模式和销毁边界见[多工作树隔离环境](../how-to/worktree-environments)。
+此模式不启动 GPU 控制面、完整 Beat 或生产服务，也不提供数据库账号级安全沙箱。首次环境不会复制其他分支的项目和媒体；`dev` 模式会自动 seed 内置开发测试账号。使用方法、测试模式和销毁边界见[多工作树隔离环境](../how-to/worktree-environments)。
 
 ## 相关
 

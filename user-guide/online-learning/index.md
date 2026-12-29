@@ -34,7 +34,7 @@ last_reviewed: 2026-12-17
 ## 专题导航
 
 - 闭环上手：[完成第一轮与第二轮](./quick-start) · [训练数据版本](./data-versions) · [创建与管理实验](./experiments) · [训练配置与复用](./configuration)
-- 训练器参数对照：[Ultralytics 训练器插件](/plugins/official/trainer/ultralytics) · [LibreYOLO 训练器插件](/plugins/official/trainer/libreyolo)
+- 训练器参数对照：[Ultralytics YOLO 训练器插件](/plugins/official/trainer/ultralytics-yolo) · [LibreYOLO 训练器插件](/plugins/official/trainer/libreyolo)
 - 监控与决策：[训练监控与指标](./metrics) · [实验比较与参数搜索](./comparison) · [模型回流与默认预标](./models) · [逐样本评估](./sample-evaluation)
 - 自动化与排障：[自动训练策略](./automation) · [主动学习选样](./active-learning) · [常见问题与能力边界](./troubleshooting)
 

@@ -9,6 +9,8 @@ last_reviewed: 2026-12-01
 
 `P` 激活多边形工具（图片与视频通用，归 `region` 类别域）。至少 3 个顶点，`Enter` / 双击 / 单击首点闭合，`Backspace` 撤最后一点，`Esc` 取消草稿。
 
+要连续绘制同类区域，点击图片画布左上角的「多边形」，从「更多设置」开启[图片连续创建](./#图片连续创建)。收起工具菜单后可点击「沿已有边界」追踪已有轮廓。
+
 <DocsVideo
   src="/media/polygon/draw.mp4"
   poster="/media/polygon/draw-poster.webp"

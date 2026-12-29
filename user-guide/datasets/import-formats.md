@@ -2,29 +2,28 @@
 audience: [project_admin, super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-21
 ---
 
 # 点云 / 多模态数据集导入格式
 
-平台直接接受原生目录约定；nuScenes / KITTI 等异构公开格式须先用配套脚本离线转换或直接脚本入库。
+平台直接接受原生目录约定，既支持本地 ZIP 归档上传，也支持通过[数据来源与增量同步](./sources)从受控目录、外部 S3、只读 SFTP 或跨网络站点 Agent 原地引用/托管复制接入；nuScenes / KITTI 等异构公开格式须先离线转换或脚本入库。
 
 ## 原生目录约定
 
-路径为 ZIP 内逻辑相对路径（非对象存储 key）：
+路径为 ZIP 内或外部数据来源根下的逻辑相对路径（非对象存储 key）：
 
 ```
-<dataset_name>/lidar/<frame>.pcd              # 点云帧
+<dataset_name>/lidar/<frame>.pcd              # 点云帧（支持 .pcd / .ply / .bin / .las；不含 .laz）
 <dataset_name>/camera/<cam>/<frame>.jpg       # 同帧各相机图
 <dataset_name>/calib/camera/<cam>.json        # 该相机通用标定
 ```
 
-- **帧对齐键 = 文件名 stem**：lidar 与各相机同帧必须同名（去掉扩展名，如 `000970`）。相机名取 `camera/` 下一段。
+- **支持的点云格式**：支持 `.pcd`、`.ply`、`.bin`（挂载来源接入时须显式声明 `bin_layout`：`xyz_f32` / `xyzi_f32` / `xyzir_f32` / `xyzrgb_f32`）与 `.las`；`.laz` 压缩点云暂不支持。工作台按已核验的格式与 `bin_layout` 自动选择对应解码器渲染。
+- **帧对齐键与多 Scene 作用域**：同 Scene 内 lidar 与各相机同帧按文件名 stem 对齐（如 `000970`），相机名取 `camera/` 下一段。多 Scene 目录（如 `seq_a/lidar/0001.pcd` 与 `seq_b/lidar/0001.pcd`）按 `(scene_key, frame_stem)` 独立分组，不再因跨场景同名 stem 相互覆盖或混用标定。
 - **目录别名**：`lidar_point_cloud_*` / `velodyne` / `points` → `lidar`；`camera_image_*` / `image` / `cam` → `camera`；`calibration` → `calib`。
-- **单 Scene vs 多 Scene**：顶层直接是角色目录（`lidar/` `camera/` `calib/`）判定为单 Scene（取 Dataset 名）；顶层为多个场景名子目录且各自内含 `lidar/ camera/ calib/` 判定为**多 Scene**。
-  - **帧命名避坑**：多 Scene 时帧 stem 必须带场景前缀（如 `scene-0061_000000`），避免不同 Scene 都叫 `000000` 引发帧键冲突漏建 Task。
-  - **保留目录名**：切勿将 `lidar` / `camera` / `calib` / `image` / `video` 用作顶层 Scene 名，否则会被误判为单 Scene。
-- **自动推断边界**：仅 ZIP 导入在数据集**尚无任何 Scene 或 Scene 分配**时自动推断 Scene；对象桶扫描不推断 Scene。跨帧导航（`Shift+→`、邻帧叠加）按 Scene 内 `frame_index` 推进，跨 Scene 不串帧。
+- **单 Scene vs 多 Scene 与增量登记**：顶层直接是角色目录（`lidar/` `camera/` `calib/`）判定为单 Scene（取 Dataset 名）；顶层为多个场景名子目录且各自内含 `lidar/ camera/ calib/` 判定为**多 Scene**。通过外部数据来源接入多模态目录时，首次关联及后续第二轮增量登记都会自动按 Scene 组帧并补建对应 3D 任务、相机链接与标定；切勿将 `lidar` / `camera` / `calib` / `image` / `video` 用作顶层 Scene 名。
+- **跨帧导航与 ZIP 边界**：ZIP 自动推断 Scene 仅在数据集尚无任何 Scene 或 Scene 分配时触发，对象桶历史扫描不推断 Scene。跨帧导航（`Shift+→`、邻帧叠加）按 Scene 内 `frame_index` 推进，跨 Scene 不串帧。
 
 ## 时序声明与 Scene 模式关联硬门
 

@@ -2,7 +2,7 @@
 audience: [dev]
 type: how-to
 status: stable
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-28
 ---
 
 # 发布流程
@@ -20,8 +20,53 @@ last_reviewed: 2026-12-15
 - `apps/api/app/config.py` 的 `app_version`
 - `apps/api/pyproject.toml` 的 `project.version`
 - `apps/web/package.json` 的 `version`
+- `apps/desktop/package.json` 的 `version`
 
-`apps/api/uv.lock` 由 `uv lock` 刷新；`apps/api/openapi.snapshot.json` 由 OpenAPI 生成流程刷新，不手改。
+`apps/api/uv.lock` 由 `uv lock` 刷新；`apps/api/openapi.snapshot.json` 由 OpenAPI 生成流程刷新，不手改。可使用 `python3 scripts/ops/prepare-release.py <version>` 自动同步上述文件。
+
+## 发布渠道与制品 {#distribution}
+
+先按产品选择仓库与渠道，再核对标签、清单和 `SHA256SUMS`。应用标签不决定 SDK 或插件的版本。全组织跨平台制品统一采用 `macos` / `linux` / `windows` 与 `amd64` / `arm64` 架构命名。
+
+| 交付物 | 发布位置 | 验收依据 |
+| --- | --- | --- |
+| 平台容器镜像 | GHCR：`ghcr.io/yoao-labs/yoao-api`、`ghcr.io/yoao-labs/yoao-web` | 候选阶段由 `release-verify.yml` 推送候选镜像并记录 digest；正式发布由 `release-publish.yml` 按已验摘要晋级打标，不重复构建。 |
+| 平台总交付 | [YOAO GitHub Releases](https://github.com/YOAO-Labs/YOAO/releases)（`YOAO v<version>`） | 随附 `openapi.snapshot.json`、`rc-verification-receipt.json` 与 `SHA256SUMS`，并列出同版本 GHCR 镜像摘要。GitHub 自动生成的源码归档不是安装程序。 |
+| 桌面预览版（Pre-release） | [YOAO GitHub Releases](https://github.com/YOAO-Labs/YOAO/releases)（`YOAO Desktop v<version>-YYYYMMDD`，Pre-release 置顶，不抢占 `Latest`） | 由 `desktop-package.yml` 产出 `yoao-desktop-<version>-YYYYMMDD-<macos\|linux\|windows>-<amd64\|arm64>.*` 与统一 `SHA256SUMS`；桌面端正式 GA 后可在 `release-publish.yml` 启用合并发布。 |
+| 平台 Python SDK、CLI、TUI | [PyPI `yoao-sdk`](https://pypi.org/project/yoao-sdk/)（由 `YOAO` 仓 `sdk-publish.yml` 通过 OIDC 发布，`sdk-v*` 标签） | 源码维护在 [YOAO/packages/python-sdk](https://github.com/YOAO-Labs/YOAO/tree/dev/packages/python-sdk)。`yoao-sdk` 与 `yoao-plugin-sdk` 是不同包；`yoao --version` 中的平台目标不是 SDK 版本。 |
+| 插件开发工具 | [PyPI `yoao-plugin-sdk`](https://pypi.org/project/yoao-plugin-sdk/) 与 [npm `@yoao/plugin-sdk`](https://www.npmjs.com/package/@yoao/plugin-sdk)（由 `Plugin-SDK` 仓 `sdk-publish.yml` 通过 OIDC 发布，并同步归档到 [Plugin-SDK Releases](https://github.com/YOAO-Labs/Plugin-SDK/releases)） | 预发布使用标准 PEP 440（`X.Y.ZrcN`）与 npm `next` 标签，确保同名包内容不可变。`Plugin-SDK` 不再跨仓打包 `yoao-sdk`。 |
+| 官方插件 | [YOAO-Plugins 顶层目录](https://github.com/YOAO-Labs/YOAO-Plugins/blob/main/catalog-index.json) + 增量批次 [Releases](https://github.com/YOAO-Labs/YOAO-Plugins/releases)（`catalog-YYYY.MM.DD`） | `main` 分支维护唯一顶层目录；每次变更仅打包并上传发生变化的插件与 `SHA256SUMS`，未变更插件保持原有 Release URL 不变。权重按各自来源及许可按需下载并校验 SHA-256。 |
+| 文档、OpenAPI 与媒体 | [YOAO-Docs 源码](https://github.com/YOAO-Labs/YOAO-Docs) 发布到 [GitHub Pages](https://yoao-labs.github.io/YOAO-Docs/) | [在线 OpenAPI](https://yoao-labs.github.io/YOAO-Docs/openapi.json) 随站点同步。核对某次平台发布时使用对应标签的 `apps/api/openapi.snapshot.json`。 |
+
+[官方插件发布工作流](https://github.com/YOAO-Labs/YOAO-Plugins/blob/main/.github/workflows/plugin-python.yml)支持通过 `plugins` 参数按需增量打包单个或多个插件，产出 `catalog-YYYY.MM.DD` Release（标题 `YOAO Plugins Catalog YYYY.MM.DD`）并回写顶层 `catalog-index.json`。目录列出插件不代表当前目标已有可下载的包或有权拉取镜像；缺少匹配制品时，不要拼接 URL 或复用其他设备的包。
+
+[候选验证工作流](https://github.com/YOAO-Labs/YOAO/actions/workflows/release-verify.yml)验证 API/Web 镜像、Web `dist` 与 Python SDK，产出 `rc-verification-receipt.json`（默认推送候选镜像到 GHCR 供正式发布按摘要晋级）。`weekly-gate` 接受 `dev` 分支上最近一次完整全量 CI（周定时 `schedule` 或手动全量 `workflow_dispatch`，后者会自动收敛已修复的 `ci-nightly` 阻断 issue）。正式发布时由 [release-publish.yml](https://github.com/YOAO-Labs/YOAO/actions/workflows/release-publish.yml) 校验 RC 收据、晋级 GHCR 镜像、打包三端桌面安装程序并创建 `YOAO v<version>` Release。安装后的文件归属见[宿主机与 SSH 端点](../ops/deploy/ml-backend-maintenance#artifact-paths)。
+
+## SDK 发布与下游更新 {#sdk-rollout}
+
+在 `YOAO` 仓选择 **Actions → SDK rollout → Run workflow**。工作流读取 SDK 源码中的版本，不修改平台应用版本。正式发布前应已合并两个 SDK 的版本变更，且插件 SDK 声明的协议范围包含待发布的 `yoao-sdk` 版本。Python 与 npm 的插件 SDK 版本必须对应。
+
+| 模式 | 使用场景 | 写入范围 |
+| --- | --- | --- |
+| `preview`（默认） | 联调尚未发布的版本。平台选择要验证的分支，`plugin_sha` 和 `plugins_sha` 可分别指定 Plugin-SDK 和 YOAO-Plugins 的完整提交 SHA，留空使用各自的 `main`。 | 仅上传联测制品，不发布，不提交临时锁。 |
+| `publish` | 从 `dev` 依次发布 `yoao-sdk`，再发布 `yoao-plugin-sdk` 和 `@yoao/plugin-sdk`。只接受正式版。 | 通过原仓库的 OIDC 流程发布，并创建依赖升级 PR。 |
+| `refresh` | 正式制品已存在，只补做校验或生成下游 PR。 | 不发包，只为有变化的仓库开 PR。 |
+
+### 首次配置
+
+1. 在 PyPI 为两份 Python 包配置各自仓库的 `sdk-publish.yml` Trusted Publisher 和 `pypi` 环境。在 npm 为 `@yoao/plugin-sdk` 配置 `Plugin-SDK` 的同名工作流和 `npm` 环境。保留发布审批。
+2. 将专用 GitHub App 仅安装到 `YOAO`、`Plugin-SDK`、`YOAO-Plugins`。需要 Actions 读写、Checks 只读、Contents 读写和 Pull requests 读写。工作流分开签发调度和提交令牌，不向构建或依赖解析步骤提供写令牌。
+3. 在 `YOAO` 创建 `sdk-rollout` 环境，限制为 `dev` 并设置审批人。把 App ID 存为环境变量 `SDK_AUTOMATION_APP_ID`，私钥存为环境密钥 `SDK_AUTOMATION_PRIVATE_KEY`。不要复用文档同步令牌。`preview` 无需这些凭据。
+
+### 验收和重跑
+
+先运行 `preview`。工作流构建两个 Python wheel 和 npm 包，下载 Python 运行依赖，用空缓存、禁用索引的离线安装核对两个 SDK 的兼容性，再用临时依赖源检查平台和插件锁。这一步不替代完整插件的 GPU 或权重验收。开发时可在独立虚拟环境中用 `uv pip install -e ./YOAO/packages/python-sdk -e './Plugin-SDK/packages/python[inference-runtime]'`，不要把本地路径写入正式锁。
+
+确认发布时选 `dev` 和 `publish`，不要再单独推送同版本标签。工作流核对正式标签、GitHub Release 校验和、PyPI wheel 和 npm 制品后，使用正式源重新生成依赖。分别审查 `YOAO` 的插件测试依赖及关联锁、`Plugin-SDK` 的协议测试依赖、`YOAO-Plugins` 的插件锁、容器构建用哈希清单和目录摘要。PR 仍须各自通过 CI 并由维护者合并。应用发布候选不接受临时 SDK 源。
+
+- 若只有下游刷新失败，选择 `refresh`。同一组版本和相同内容复用已有分支和 PR，不覆盖维护者的修改。
+- 若已发布版本的源码目录后来有变动，在 `released_sdk_sha` 或 `released_plugin_sha` 填写该版本正式标签对应的完整提交 SHA。下游升级仍以当前默认分支为基线。
+- 若包只发布了一部分、标签不匹配或校验失败，先核对对应仓库的发布记录和制品。不要重写标签或重复上传同版本。恢复缺失的发布作业后再执行 `refresh`。
 
 ## 流程
 
@@ -43,11 +88,10 @@ last_reviewed: 2026-12-15
    ```
    `RELEASE_TEST_DATABASE_URL` 必须指向当次创建的临时数据库，`RELEASE_TEST_REDIS_URL` 必须指向空的专用 Redis DB。
 2. 把 `CHANGELOG.md` 的 `Unreleased` 折叠为当次日期版本，并在顶部留一个新的空 `Unreleased`。条目按 Keep a Changelog 的 `Added`、`Changed`、`Deprecated`、`Removed`、`Fixed`、`Security` 分类，空类别省略。
-3. 同步三个手工版本源，然后刷新 lock 和 OpenAPI：
+3. 同步版本源、lock、OpenAPI 与 SDK 目录（推荐使用 `python3 scripts/ops/prepare-release.py <version>`）：
    ```bash
-   cd apps/api && uv lock && cd ../..
-   pnpm openapi:export
-   pnpm openapi:check
+   python3 scripts/ops/prepare-release.py <version>
+   python3 scripts/ops/prepare-release.py <version> --check
    ```
    OpenAPI 在发布变更中只允许 `info.version` 不同。
 4. 运行文档影响、文档构建、bundle size 和仓库当时配置的全部 required CI checks。测试数据库必须是专用临时库，不得对开发库执行 Alembic downgrade。
@@ -67,7 +111,7 @@ last_reviewed: 2026-12-15
 
 ## 数据库迁移
 
-任何会动 schema 的版本，CHANGELOG 必须包含「迁移」小节，说明 alembic 版本号与回滚策略。
+涉及数据库变更时，在 CHANGELOG 适用分组内写明迁移版本、升级步骤和回退策略。空库与历史库使用不同的[迁移入口](../ops/upgrade-guide#baseline)。
 
 ## 文档同步
 

@@ -4,7 +4,7 @@ description: YOAO-Plugins 维护的 4 款明暗双模声明式主题插件（Git
 audience: [annotator, reviewer, project_admin, super_admin, dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-22
 ---
 
 # 官方主题插件
@@ -45,5 +45,5 @@ last_reviewed: 2026-12-15
 ## 相关页面
 
 - [官方插件目录](../)
-- [通知渠道、格式与主题规范](../../protocols/notification-format-theme#声明式主题规范)
+- [格式适配器与主题规范](../../protocols/notification-format-theme#声明式主题规范)
 - [Plugin-SDK（JavaScript / TypeScript）](../../sdk/javascript)

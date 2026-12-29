@@ -2,12 +2,12 @@
 audience: [super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-24
 ---
 
 # 离线分析面板（DuckDB）
 
-`/admin/analytics` 为 `super_admin` 专属的离线运营分析视图，由 Celery beat **每日 02:30 UTC** 将 `task_events` 与 `audit_logs` 增量同步到本地 DuckDB 文件（`./data/duckdb/analytics.duckdb`），支持近 7 / 30 / 90 天（API `days` 参数支持 1–365，默认 30）。
+超级管理员可在 `/admin/analytics` 查看近 7、30 或 90 天的运营数据（API `days` 参数支持 1–365，默认 30）。Celery Beat **每日 02:30 UTC** 发送同步任务，消费 `cleanup` 队列的 Worker 将 `task_events` 与 `audit_logs` 增量写入 DuckDB。API 只读同一文件。
 
 ## 面板口径与对应接口
 
@@ -23,12 +23,22 @@ last_reviewed: 2026-12-01
 ## 空态 vs 503「数据初始化中」
 
 - **正常空态**：DuckDB 已初始化但当前时间范围无匹配事件（样本数 0）。
-- **`503` 数据初始化中**：首次 Celery beat 尚未执行或 DuckDB 文件被删除，可手动触发同步：
+- **`503` 数据初始化中**：先检查首次同步是否完成，再确认 Worker 和 API 使用同一份分析库。
+
+源码开发默认读取 `<YOAO_DATA_DIR>/analytics/analytics.duckdb`，即仓库下的 `./data/analytics/analytics.duckdb`。显式设置 `DUCKDB_PATH` 时，读写进程须指向同一文件。生产 Compose 绑定宿主机的 `analytics/`，LAN 使用独立的 `duckdb` 卷，两者的[容器内路径相同](/ops/deploy/ml-backend-maintenance#artifact-paths)。
+
+请运维人员在生产 Compose 项目目录手动触发一次同步。LAN 部署将下例两个 `-f` 参数替换为 `-f docker-compose.lan-prod.yml`。
 
 ```bash
-docker exec ai-annotation-platform-celery-worker-1 \
-  celery -A app.workers.celery_app call app.workers.analytics.sync_to_duckdb
-ls -lh ./data/duckdb/analytics.duckdb
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml \
+  exec -T celery-worker celery -A app.workers.celery_app call app.workers.analytics.sync_to_duckdb
+```
+
+命令返回任务 ID 只表示任务已提交。待 Worker 日志显示同步成功后，再从 API 容器核对文件更新时间并刷新面板：
+
+```bash
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml \
+  exec -T api ls -lh /var/lib/yoao/analytics/analytics.duckdb
 ```
 
 ## 容量边界与迁移 ClickHouse 触发条件

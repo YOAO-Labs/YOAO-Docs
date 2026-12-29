@@ -3,7 +3,7 @@ title: 图片工作台栅格资源协调
 audience: [dev, ops]
 type: explanation
 status: stable
-last_reviewed: 2026-12-14
+last_reviewed: 2026-12-21
 ---
 
 # 图片工作台栅格资源协调
@@ -74,7 +74,7 @@ Worker operation 的 `cpu-transient` / `gpu-buffer` 与完成后留下的 base c
 | `pointcloud-neighbor-geometry` | `pointcloud-asset-cache`             | 优先淘汰非活跃邻帧几何                    |
 | `pointcloud-camera-texture`    | `pointcloud-asset-cache`（VRAM 域）  | 压力淘汰非当前帧相机纹理                  |
 
-跨模态外部缓存通过 `registerExternalMediaCache()` 向 `workbenchMediaBudget.ts` 注册字节上报与压力淘汰回调，将 `videoChunkDecoder`、`useVideoPreciseFrame` 与 `pointCloudAssetCache` 纳入统一内存压力治理；跨模态 WebGPU 运行时（`engine-gpu/runtime.ts`，[ADR-0214](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0214-experimental-unified-webgpu-engine.md)）同样通过 `gpu-buffer` 与 `background-detail` 预约向同一账本同步瓦片图集、实例化矢量/位掩码与 3D 点云/八叉树显存占用，并在 `device.lost` 熔断或舞台卸载时确定性归零。
+跨模态外部缓存通过 `registerExternalMediaCache()` 向 `workbenchMediaBudget.ts` 注册字节上报与压力淘汰回调，将 `videoChunkDecoder`、`useVideoPreciseFrame` 与 `pointCloudAssetCache` 纳入统一内存压力治理；跨模态统一 WebGPU 运行时（`engine-gpu/runtime.ts`，详见[工作台统一 WebGPU 渲染架构](./unified-webgpu-rendering)与 [ADR-0219](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0219-dual-domain-webgpu-topology-and-zero-readback-3d.md)）同样通过 `gpu-buffer` 与 `background-detail` 预约向同一账本同步瓦片图集、实例化矢量/位掩码与按资源身份去重计账的 3D 共享点云/八叉树显存占用，并在双域切域退役、`device.lost` 熔断或舞台卸载时确定性归零。
 
 ## OPFS 本地二进制缓存 Worker
 

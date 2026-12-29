@@ -1,32 +1,31 @@
 ---
 title: Python SDK 参考（yoao-plugin-sdk）
-description: yoao-plugin-sdk 的模块架构、7 个可选 extra、安装方式与扩展点协议模型参考
+description: yoao-plugin-sdk 的模块架构、6 个可选 extra、安装方式与扩展点协议模型参考
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-17
+last_reviewed: 2026-12-24
 ---
 
 # Python SDK 参考（`yoao-plugin-sdk`）
 
-`yoao-plugin-sdk`（源码位于 `Plugin-SDK/packages/python/`，要求 Python `>=3.10`）为五个扩展点提供统一清单模型、鉴权辅助、协议校验与共享运行时组件。下方的包版本、依赖列表与 CLI 子命令由脚本从 `Plugin-SDK` 源码提取生成。
+`yoao-plugin-sdk`（源码位于 `Plugin-SDK/packages/python/`，要求 Python `>=3.10`）为四个扩展点提供统一清单模型、鉴权辅助、协议校验与共享运行时组件。下方的包版本、依赖列表与 CLI 子命令由脚本从 `Plugin-SDK` 源码提取生成。
 
 <!-- plugin-sdk-python:start -->
 
 ## 包信息与可选依赖（extras）
 
-- **包名**：`yoao-plugin-sdk`（当前版本 `0.1.0`，Python `>=3.10`，License：MIT）
+- **包名**：`yoao-plugin-sdk`（当前版本 `0.2.0`，Python `>=3.10`，License：MIT）
 - **基础依赖**：仅 `pydantic>=2.5`，不锁定 PyTorch、TorchVision 或 OpenCV 版本
-- **CLI 入口**：`yoao-plugin = "yoao_plugin_sdk.cli:main"`（基础命令：`version`、`validate`、`init`、`trainer check`；推理 extra 增加 `dev`、`check`、`build`）
+- **CLI 入口**：`yoao-plugin = "yoao_plugin_sdk.cli:main"`（基础命令：`version`、`validate`、`init`、`format check`、`trainer check`；推理 extra 增加 `dev`、`check`、`build`）
 
 | Extra | 运行时依赖 | 适用场景与主要命名空间 |
 | --- | --- | --- |
-| 基础包（无 extra） | `pydantic>=2.5` | `yoao_plugin_sdk.{manifest,auth,cli,inference,trainer,notification,format_adapter}` |
+| 基础包（无 extra） | `pydantic>=2.5` | `yoao_plugin_sdk.{manifest,auth,cli,inference,trainer,format_adapter}` |
 | `[inference-runtime]` | 无额外运行时依赖 | `yoao_plugin_sdk.inference.runtime`（LRU 池、追踪会话、受管 GPU 生命周期、`plugin_service`） |
 | `[inference]` | 无额外运行时依赖 | `DetectionProvider` / `create_detection_app` 作者接口与 `dev` / `check` / `build` 命令 |
 | `[mask]` | `numpy>=1.24`, `opencv-python-headless>=4.8`, `shapely>=2.0` | `yoao_plugin_sdk.inference.mask_utils`（掩码转多边形、COCO RLE、交互提示适配） |
 | `[qualification]` | `PyJWT>=2.8,<3`, `uvicorn>=0.29` | `yoao_plugin_sdk.inference.runtime.qualification_http`（环回准入验证辅助） |
-| `[notification]` | `httpx>=0.27` | `yoao_plugin_sdk.notification` 配合异步 HTTP 客户端测试与服务 |
 | `[format]` | 无额外运行时依赖 | 声明格式适配器扩展点依赖边界 |
 | `[trainer]` | 无额外运行时依赖 | 声明训练器扩展点依赖边界 |
 
@@ -54,13 +53,17 @@ last_reviewed: 2026-12-17
 - `membership`：`InputMembership`、`POLICY_DIGEST`、`member_records`、`contract_for`、`observed_members`
 - `dataset` & `validation` & `cli`：`validate_source_lineage`、`validate_frozen_manifest_core`、`validate_sample_files`、`validate_yolo_bbox_label`、`validate_value`、`normalized`、`metrics_of`、`TrainerPlugin`、`run_trainer_cli`
 
-### 3. 通知与格式模型（`notification` & `format_adapter`）
+### 3. 格式适配器模型与运行时（`format_adapter`）
 
-- `yoao_plugin_sdk.notification`：`NOTIFICATION_CHANNEL_PROTOCOL`、`DeliveryEnvelope`、`DeliverRequest`、`DeliverResult`
-- `yoao_plugin_sdk.format_adapter`：`yoao-format-adapter/v1` 与 `yoao-format-adapter/v2` 协议常量（`FORMAT_ADAPTER_PROTOCOL`、`FORMAT_ADAPTER_PROTOCOL_V1`、`FORMAT_ADAPTER_PROTOCOL_V2`、`SUPPORTED_FORMAT_ADAPTER_PROTOCOLS`、`MAX_EXPORT_FILES`、`MAX_EXPORT_MEDIA_LAYOUT`、`MAX_PARSED_ITEMS`、`BUILTIN_FORMAT_IDS`、`BUILTIN_FORMAT_GROUPS`）与模型（`SetupResponseV1`、`SetupResponseV2`、`FormatAdapterImportSpecV2`、`FormatAdapterExportSpecV2`、`ParsedAnnotation`、`ParsedItem`、`ImportParseResponse`、`ImportParseResponseV2`、`ExportRenderRequest`、`ExportRenderRequestV2`、`ExportFile`、`ExportMediaRef`、`ExportRenderResponse`、`ExportRenderResponseV2`）
+- `yoao_plugin_sdk.format_adapter`：`yoao-format-adapter/stdio-v1` 运行时与协议模型：
+  - 运行时与安全辅助：`run_stdio_adapter(parse_import=..., render_export=...)`、`resolve_confined_path`、`StdioAdapterError`、`ImportContext`、`ExportContext`
+  - 协议常量与限额：`FORMAT_ADAPTER_PROTOCOL`、`FORMAT_ADAPTER_PROTOCOL_STDIO_V1`、`SUPPORTED_FORMAT_ADAPTER_PROTOCOLS`、`MAX_STDIO_RECORD_BYTES`（`4 MiB`）、`DEFAULT_FILE_CHUNK_BYTES`（`256 KiB`）、`MAX_PARSED_ITEMS`、`MAX_EXPORT_FILES`、`MAX_EXPORT_MEDIA_LAYOUT`、`ENV_INPUT_DIR`、`ENV_OUTPUT_DIR`、`BUILTIN_FORMAT_IDS`、`BUILTIN_FORMAT_GROUPS`
+  - 数据模型：`FormatAdapterImportSpec`、`FormatAdapterExportSpec`、`ParsedAnnotation`、`ParsedItem`、`ExportTaskRecord`、`ExportFile`（提供 `from_bytes` 与 `content_bytes`）、`ExportMediaRef`
+  - 离线探针校验（`yoao_plugin_sdk.format_adapter.check`）：`check_format_adapter_package`、`FormatCheckReportV1`、`FormatCheckStepV1`（对应 CLI `yoao-plugin format check <dir>`）
 
 ### 4. 推理创作接口与共享运行时
 
+- `yoao_plugin_sdk.inference.ui_modes`（基础包可用，无额外运行时依赖，顶层 `yoao_plugin_sdk.inference` 与 `yoao_plugin_sdk.inference.runtime` 同步导出）：`InferenceUiModeV1`、`HostToolIconV1`、`PluginSvgIconV1`、`validate_ui_modes`、`WORKBENCH_TOOL_ICON_IDS`、`MAX_UI_MODES_PER_BACKEND`，与平台共享契约保持 JSON Schema 一致
 - `yoao_plugin_sdk.inference.authoring`（由 `[inference]` 提供，顶层 `yoao_plugin_sdk.inference` 延迟导出）：`Detection`、`DetectionConfig`、`DetectionModel`、`DetectionProvider`、`create_detection_app`、`load_manifest`
 - `yoao_plugin_sdk.inference.runtime`（由 `[inference-runtime]` 提供）：`ManagedLruPool`、`TrackerSessionManager`、`ManagedGpuLifecycle`、`perf_hud`（`NvmlPerfHudCollector` 实测 NVML 物理 GPU / MIG UUID 与进程所属 Linux cgroup CPU/内存采样；缺少 Python NVML 绑定时支持显式传入 `allow_nvidia_smi_fallback=True` 按绑定 UUID/索引回退至 `nvidia-smi` 采样）、`plugin_service`、`backend_auth` 等
 - `yoao_plugin_sdk.inference.mask_utils`（由 `[mask]` 提供）：`mask_to_polygon`、`mask_to_multi_polygon`、`mask_to_preview_polygon`、`normalize_coords`、`encode_coco_rle`、`decode_coco_rle`、`validate_coco_rle`
@@ -71,15 +74,22 @@ last_reviewed: 2026-12-17
 
 ## 安装命令示例
 
+按[发布清单](../../dev/release#distribution)核验 `yoao-plugin-sdk` 和依赖，放入本地 wheelhouse。开发推理插件时还需配套的 `yoao-sdk[protocol]`。
+
 ```sh
-# 仅开发训练器、通知渠道、格式适配器或清单校验工具
-python -m pip install yoao-plugin-sdk
+# 仅开发训练器、格式适配器、声明式主题或清单校验工具
+python -m pip install --no-index --find-links /path/to/verified-wheelhouse yoao-plugin-sdk
 
-# 开发推理插件（需从可信 wheelhouse 提供 yoao-sdk[protocol]）
-python -m pip install "yoao-plugin-sdk[inference]"
+# 开发推理插件
+python -m pip install --no-index --find-links /path/to/verified-wheelhouse "yoao-plugin-sdk[inference]"
 
-# 运行完整测试（在 Plugin-SDK/packages/python 目录）
-python -m pytest tests/test_sdk.py tests/trainer
+# 初始化并校验一个 stdio-v1 格式适配器示例包
+yoao-plugin init --type format_adapter --example ./my-format-plugin
+yoao-plugin validate ./my-format-plugin/manifest.json
+yoao-plugin format check ./my-format-plugin
+
+# 运行核心、格式适配器与训练器测试（在 Plugin-SDK/packages/python 目录）
+python -m pytest tests/test_sdk.py tests/test_format_adapter_sdk.py tests/trainer
 ```
 
 ## 相关页面

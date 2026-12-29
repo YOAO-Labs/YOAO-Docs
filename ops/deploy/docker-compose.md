@@ -3,7 +3,7 @@ title: 生产部署（Docker Compose）
 audience: [ops]
 type: how-to
 status: stable
-last_reviewed: 2026-10-26
+last_reviewed: 2026-12-24
 ---
 
 # 生产部署（Docker Compose）
@@ -29,17 +29,17 @@ last_reviewed: 2026-10-26
 
 #### 自定义连接器的 Source 边界 {#source-registered-io}
 
-使用已登记自定义 S3/SFTP 时启用 `docker-compose.assets-source.yml` 的 `assets-source`（内建 MinIO / 受控目录 / 站点 Agent 不额外启服务）。先迁移并安装普通授权，再创建无成员、无私表权限的 Source LOGIN 并以迁移身份授权：
+使用已登记自定义 S3/SFTP 时启用 `infra/compose/docker-compose.assets-source.yml` 的 `assets-source`（内建 MinIO / 受控目录 / 站点 Agent 不额外启服务）。先迁移并安装普通授权，再创建无成员、无私表权限的 Source LOGIN 并以迁移身份授权：
 
 ```bash
 psql -X "$MIGRATION_PSQL_URL" -v expected_database="$DB_NAME" \
   -v assets_source_saved_io_login="$SAVED_IO_LOGIN" \
-  -f infra/docker/source-channel-saved-io-grants.sql
+  -f infra/docker/pg-assets-source-saved-io-grants.sql
 ```
 
 - 普通调用方经私网 `ASSETS_SOURCE_URL` 访问，仅挂载所需作用域令牌（宿主 `ASSETS_SOURCE_CLIENT_{READ,WRITE,CLEANUP,CONNECTIONS}_TOKEN_FILE` → 容器 `ASSETS_SOURCE_SAVED_IO_*` / `ASSETS_SOURCE_CONNECTIONS_TOKEN_FILE`）；Source 独占 `ASSETS_SOURCE_SAVED_IO_DATABASE_URL[_FILE]`、连接器加密 key、主机白名单与 SFTP 公钥。`ASSETS_SOURCE_SAVED_IO_CUTOVER_TOKEN[_FILE]` 仅给 Source 与获准 CLI（明文与 `_FILE` 二选一，未选变量须移除）。
 - Source overlay 的 `ASSETS_SOURCE_NETWORK` 默认 `default`（LAN 叠加设 `shared`，不发布宿主 8767）。准备独用暂存目录 `install -d -o 10003 -g 10003 -m 0700 "$scratch"` 赋 `ASSETS_SOURCE_SAVED_IO_SPOOL_DIR`（勿用 tmpfs，可用空间须大于 `ASSETS_SOURCE_SAVED_IO_MAX_UPLOAD_BYTES`，默认 `68719476736` / 64 GiB）。
-- 启用 `docker-compose.assets-import.yml` 时，Importer 与 Source 加入同一 `ASSETS_SOURCE_NETWORK`，指向 `http://assets-source:8767`（见[持久连接器导入](../../api/guides/assets-source#持久连接器导入)）。
+- 启用 `infra/compose/docker-compose.assets-import.yml` 时，Importer 与 Source 加入同一 `ASSETS_SOURCE_NETWORK`，指向 `http://assets-source:8767`（见[持久连接器导入](../../api/guides/assets-source#持久连接器导入)）。
 
 #### 独立 Notifications 发布者 {#notification-publisher-split}
 
@@ -47,7 +47,7 @@ psql -X "$MIGRATION_PSQL_URL" -v expected_database="$DB_NAME" \
 
 ```bash
 docker compose --env-file .env.production \
-  -f docker-compose.lan-prod.yml -f docker-compose.notifications-publisher.yml \
+  -f docker-compose.lan-prod.yml -f infra/compose/docker-compose.notifications-publisher.yml \
   up -d --build --wait notifications-publisher api celery-worker celery-worker-export celery-beat
 ```
 
@@ -71,11 +71,11 @@ docker compose --env-file .env.production \
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
-| `MINIO_ENDPOINT` / `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` **必填** | `localhost:9000` / `minioadmin` | 不含协议前缀；生产必换密钥 |
-| `MINIO_BUCKET` / `MINIO_DATASETS_BUCKET` / `MINIO_BUG_REPORTS_BUCKET` | `annotations` / `datasets` / `bug-reports` | 主标注 / 数据集 / 反馈附件桶 |
-| `MINIO_AVATARS_BUCKET` / `MINIO_TRAINING_BUCKET` | `avatars` / `training` | 头像与训练冻结包；永久保留、纳入备份、不挂 lifecycle |
-| `MINIO_INPUTS_BUCKET` | `accepted-inputs` | 已受理推理输入桶；**必须启用 versioning**，不挂 lifecycle，不可与 `media-cache` 共用 |
-| `MINIO_DATA_DIR` / `MINIO_PUBLIC_URL` / `MINIO_USE_SSL` | `miniodata` / 空 / `false` | 卷或 bind 路径 / 外网签名 origin / 内部端点是否 TLS（公网 HTTPS 由 `MINIO_PUBLIC_URL` 决定） |
+| `S3_ENDPOINT` / `S3_ACCESS_KEY` / `S3_SECRET_KEY` **必填** | `localhost:9000` / `minioadmin` | 不含协议前缀；生产必换密钥 |
+| `S3_BUCKET` / `S3_DATASETS_BUCKET` / `S3_BUG_REPORTS_BUCKET` | `annotations` / `datasets` / `bug-reports` | 主标注 / 数据集 / 反馈附件桶 |
+| `S3_AVATARS_BUCKET` / `S3_TRAINING_BUCKET` | `avatars` / `training` | 头像与训练冻结包；永久保留、纳入备份、不挂 lifecycle |
+| `S3_INPUTS_BUCKET` | `accepted-inputs` | 已受理推理输入桶；**必须启用 versioning**，不挂 lifecycle，不可与 `media-cache` 共用 |
+| `S3_DATA_DIR` / `S3_PUBLIC_URL` / `S3_USE_SSL` | `rustfsdata` / 空 / `false` | 卷或 bind 路径（勿挂旧 `miniodata`） / 外网签名 origin / 内部端点是否 TLS（公网 HTTPS 由 `S3_PUBLIC_URL` 决定） |
 | `ML_BACKEND_STORAGE_HOST` | 空 | 模型可达的对象存储地址 `host:port` |
 | `MASK_FORMAT_TEMP_QUOTA_BYTES` / `MAX_ENTRY_BYTES` / `MAX_ARCHIVE_FILES` / `MAX_COMPRESSION_RATIO` | `8 GiB` / `512 MiB` / `200000` / `100` | Mask 格式导入导出暂存与防压缩炸弹配额 |
 
@@ -86,12 +86,16 @@ import 桶已移除应用自动创建的 7 天规则（已登记预标输入由�
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
 | `ENVIRONMENT` **必填** | `development` | `development / staging / production` |
+| `YOAO_DATA_DIR` | `./data` | 宿主机持久数据根。API 容器内固定为 `/var/lib/yoao`。`keys/`、`training/`、`analytics/` 等分别挂载，详见[目录与挂载表](./ml-backend-maintenance#artifact-paths)。 |
+| `YOAO_MASTER_KEY` / `YOAO_MASTER_KEY_FILE` | 留空 | 新装自动生成 `<YOAO_DATA_DIR>/keys/master.key`，仅 API 可读。外管时只填密钥或文件路径之一，单独保管原件。参见[配套备份与恢复](/ops/upgrade-guide#master-key-cutover)。 |
+| `YOAO_EDITION` | `team` | 运行版本模式：`team`（默认）要求项目显式启用已就绪推理服务，新项目不自动继承；`personal` 下兼容且活跃的推理服务对新旧项目按需自动可用（不批量写入 `project_ml_backend_pool`，单项目显式停用仍生效） |
+| `PLUGIN_SECURITY_PROFILE` / `TRUSTED_INTERNAL_NETWORKS` | `default` / 空 | 插件安全档位：`default` 放行回环与 RFC1918 私网、阻断公网 HTTP/元数据/重定向；`strict` 要求内网目标命中 `TRUSTED_INTERNAL_NETWORKS` 且强制 Bearer 令牌 |
 | `SECRET_KEY` **必填** | — | 强随机密钥（API 媒体签名；未设 `IDENTITY_EMBEDDED_SIGNING_SECRET(_FILE)` 时兼作内嵌 JWT 派生源） |
 | `CORS_ALLOW_ORIGINS` **production 必填** | dev localhost | 非空 JSON 数组或逗号分隔（同源也须显式填写）；`CORS_ALLOW_ORIGIN_REGEX` 生产自动忽略 |
 | `ALLOW_OPEN_REGISTRATION` / `REQUIRE_EMAIL_VERIFICATION` | `false` / 生产默认开 | 开放注册与邮箱验证（开启验证前须先部署验证 `identity-mail-v2`） |
 | `TURNSTILE_ENABLED` / `TURNSTILE_{SITE,SECRET}_KEY` / `VITE_TURNSTILE_SITE_KEY` | `false` / 空 | Cloudflare Turnstile（secret 绝不给前端） |
 | `AUDIT_RETENTION_MONTHS` / `ACCESS_TOKEN_EXPIRE_MINUTES` | `12` / `1440` | 每月 2 日归档超期审计分区 / JWT TTL（高敏环境可设 `480`） |
-| `CONNECTOR_ENCRYPTION_KEY` / `CONNECTOR_HOST_ALLOWLIST` / `CONNECTOR_DEPLOYMENT_SFTP_HOST` | 空 | Fernet 加密密钥 / 主机白名单默认值 / 部署主机 SFTP 快捷地址（公钥放 `config/ssh/known_hosts` 只读挂载） |
+| `CONNECTOR_ENCRYPTION_KEY` / `CONNECTOR_HOST_ALLOWLIST` / `CONNECTOR_DEPLOYMENT_SFTP_HOST` | 空 | Fernet 加密密钥 / 主机白名单默认值 / 部署主机 SFTP 快捷地址（容器内通过 `SSH_KNOWN_HOSTS_FILE` 只读挂载 `known_hosts`，默认 `/dev/null` 拒绝未知主机；独立 Source 另用 `ASSETS_SOURCE_SFTP_KNOWN_HOSTS_FILE`） |
 | `FRONTEND_BASE_URL` / `VITE_SENTRY_DSN` / `VITE_EXPERIMENTAL_RASTER_MASK_WEBGPU` | `http://localhost:5173` / 空 / `true` | 前端硬编码同源 `/api/v1`（不读 `VITE_API_URL`）；WebGPU 开关改动须重建 Web 镜像 |
 | `SENTRY_DSN` / `SENTRY_ENVIRONMENT` / `SENTRY_TRACES_SAMPLE_RATE` | 空 / `development` / `0.1` | 生产空 DSN 仅打 WARN |
 | 未列 `.env.example` 可选项 | `config.py` | `MAX_INVITATIONS_PER_DAY=30`、`INVITATION_TTL_DAYS=7`、`ML_PREDICT_TIMEOUT=100`、`ML_HEALTH_TIMEOUT=10`、`AUDIT_ASYNC=true`、`TASK_EVENTS_ASYNC=true`、`OFFLINE_THRESHOLD_MINUTES=5`、`LOGIN_CAPTCHA_THRESHOLD=5`、`LOGIN_FAILED_WINDOW_SECONDS=3600` |
@@ -108,7 +112,7 @@ import 桶已移除应用自动创建的 7 天规则（已登记预标输入由�
 
 ```bash
 docker compose --env-file .env.production --env-file "$IDENTITY_OWNER_ENV" \
-  -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.identity.yml \
+  -f docker-compose.yml -f docker-compose.prod.yml -f infra/compose/docker-compose.identity.yml \
   up -d --build --wait identity-mail-v2
 ```
 
@@ -198,14 +202,14 @@ CREATE ROLE yoao_jobs_dispatch_relay_client LOGIN NOINHERIT NOSUPERUSER NOCREATE
 CREATE ROLE yoao_jobs_publication_client LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 ```
 
-普通库先装应用授权（可参考[局域网部署](./lan-production#lan-cold-start)的 `lan-production-grants.sql`），再装 Jobs 授权（模块 NOLOGIN owner 库改用 `jobs-grants.sql -v grant_dispatch=1` + `platform-grants.sql -v grant_module_execution=1`）：
+普通库先装应用授权（可参考[局域网部署](./lan-production#lan-cold-start)的 `pg-lan-production-grants.sql`），再装 Jobs 授权（模块 NOLOGIN owner 库改用 `pg-jobs-grants.sql -v grant_dispatch=1` + `pg-platform-grants.sql -v grant_module_execution=1`）：
 
 ```bash
 psql -X -U "$AAP_MIGRATION_ROLE" -d "$AAP_DB" \
   -v grant_recovery=1 \
   -v expected_database="$AAP_DB" -v migration_role="$AAP_MIGRATION_ROLE" \
   -v application_role="$AAP_APP_ROLE" -v dispatch_role=yoao_jobs_dispatch_relay_client \
-  -v publication_role=yoao_jobs_publication_client < infra/docker/jobs-grants.sql
+  -v publication_role=yoao_jobs_publication_client < infra/docker/pg-jobs-grants.sql
 ```
 
 将两份单行 `postgresql://`（勿写 `+asyncpg`）DSN 写入仓库外私有文件，配 `JOBS_DISPATCH_DATABASE_URL_FILE`（仅给恢复 worker）与 `JOBS_PUBLICATION_DATABASE_URL_FILE`（给恢复 worker 与必要 producer/消费者；Beat 不挂载）。
@@ -218,12 +222,12 @@ psql -X -U "$AAP_MIGRATION_ROLE" -d "$AAP_DB" \
 psql -X -U "$AAP_MIGRATION_ROLE" -d "$AAP_DB" \
   -v grant_media=1 -v expected_database="$AAP_DB" -v migration_role="$AAP_MIGRATION_ROLE" \
   -v assets_owner="$AAP_MIGRATION_ROLE" -v asset_media_worker_role=yoao_asset_media_worker_client \
-  < infra/docker/assets-grants.sql
+  < infra/docker/pg-assets-grants.sql
 
 psql -X -U "$AAP_MIGRATION_ROLE" -d "$AAP_DB" \
   -v grant_image=1 -v expected_database="$AAP_DB" -v migration_role="$AAP_MIGRATION_ROLE" \
   -v assets_owner="$AAP_MIGRATION_ROLE" -v asset_image_worker_role=yoao_asset_image_worker_client \
-  < infra/docker/assets-grants.sql
+  < infra/docker/pg-assets-grants.sql
 ```
 
 将单行 DSN 文件配为 `ASSETS_CELERY_VIDEO_DATABASE_URL_FILE`（挂通用 / GPU / CPU worker）与 `ASSETS_CELERY_IMAGE_DATABASE_URL_FILE`（另挂图片 worker；API / Beat / Jobs 恢复 / 维护 / 导出 / GPU 控制不挂载）。显式切 `split` 时改用 `ASSETS_MEDIA_WORKER_DATABASE_URL_FILE` / `ASSETS_IMAGES_DATABASE_URL_FILE`。
@@ -282,7 +286,10 @@ uv run celery -A app.workers.celery_app worker -l info -Q export --concurrency=2
 uv run celery -A app.workers.celery_app worker -l info -Q image-pyramid --concurrency=1 --prefetch-multiplier=1
 uv run --env-file "$JOBS_RECOVERY_ENV" python -m app.workers.jobs_dispatch
 uv run --env-file "$JOBS_RECOVERY_ENV" celery -A app.workers.celery_app worker -l info -Q jobs.recovery --concurrency=1 --prefetch-multiplier=1
-uv run celery -A app.workers.celery_app beat -l info --schedule=/tmp/celerybeat-schedule
+# 此处工作目录是 apps/api。若已指定数据根，请使用宿主机绝对路径。
+beat_dir="${YOAO_DATA_DIR:-$PWD/../../data}/host/celery"
+mkdir -p -m 0700 "$beat_dir"
+uv run celery -A app.workers.celery_app beat -l info --schedule="$beat_dir/beat-schedule"
 
 # Web 静态产物 → 宿主机 Nginx
 pnpm install --filter web && pnpm --filter web build
@@ -294,7 +301,7 @@ pnpm install --filter web && pnpm --filter web build
 
 数据库（含所有 owner 私有 schema、回执与窗口字节，不可仅导 `public`）、九用途对象及独立密钥须属同一备份代次，须覆盖 API / Worker / Beat / 清理与外部写入的全局停写门禁。本地演练见[一致备份与隔离恢复演练](./storage-recovery)。
 
-视频执行与推理路由权威绑定数据库身份。隔离恢复目标须先停源端所有写入凭据，再安装 `inference-grants.sql -v grant_video_restore=1` 并通过[离线视频恢复 operator](/api/guides/inference-runtime#离线视频恢复-operator)轮换两类权威与全局 drain 后，才允许新 claim。详见 [ADR-0160](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0160-coordinated-video-restore.md)。
+视频执行与推理路由权威绑定数据库身份。隔离恢复目标须先停源端所有写入凭据，再安装 `pg-inference-grants.sql -v grant_video_restore=1` 并通过[离线视频恢复 operator](/api/guides/inference-runtime#离线视频恢复-operator)轮换两类权威与全局 drain 后，才允许新 claim。详见 [ADR-0160](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0160-coordinated-video-restore.md)。
 
 ### 5.1 Postgres、MinIO、Redis 与卷路径
 
@@ -309,15 +316,22 @@ mc mirror anno/datasets    s3-backup/anno/datasets
 mc mirror anno/avatars     s3-backup/anno/avatars
 ```
 
-- **`MINIO_INPUTS_BUCKET`（`accepted-inputs`）**：必须使用能保留原始 `VersionId`、ETag 与元数据的备份方式（普通 `mc mirror` 重新 PUT 会生成新 VersionId，破坏冻结引用）。恢复顺序见[恢复顺序与物理映射](./storage-recovery#恢复顺序与物理映射)。
+- **`S3_INPUTS_BUCKET`（`accepted-inputs`）**：必须使用能保留原始 `VersionId`、ETag 与元数据的备份方式（普通 `mc mirror` 重新 PUT 会生成新 VersionId，破坏冻结引用）。恢复顺序见[恢复顺序与物理映射](./storage-recovery#恢复顺序与物理映射)。
 - **Redis**：无业务真值，重启 / 丢失需对账 Celery 作业、重置锁 / 路由账本并评估 JWT 黑名单失效风险。
-- **宿主机统一卷路径**（`docker-compose.hostvols.yml` 重定向 `pgdata / miniodata / gsam2-* / sam3-* / prometheus / grafana`）：
+
+### 5.2 将基础设施卷放到指定磁盘 {#host-volumes}
+
+新建部署时，先将 `DATA_ROOT` 设为宿主机绝对路径，再创建四个子目录。`infra/compose/docker-compose.hostvols.yml` 只重定向 `pgdata`、`rustfsdata`、`prometheus_data` 和 `grafana_data`。确保各服务账号能写入自己的目录。
 
 ```bash
 export DATA_ROOT=/srv/annotation-data
-mkdir -p "$DATA_ROOT"/{pgdata,minio,gsam2-checkpoints,gsam2-hf-cache,sam3-checkpoints,sam3-hf-cache,prometheus,grafana}
-docker compose -f docker-compose.yml -f docker-compose.hostvols.yml up -d
+mkdir -p "$DATA_ROOT"/infra/{postgres,minio,prometheus,grafana}
+docker compose --env-file .env.production \
+  -f docker-compose.yml -f docker-compose.prod.yml \
+  -f infra/compose/docker-compose.hostvols.yml up -d
 ```
+
+`DATA_ROOT` 不会改变 `YOAO_DATA_DIR`、模型权重卷或插件部署队列。若 `S3_DATA_DIR` 已指定宿主目录，RustFS 直接使用该目录，不使用 `rustfsdata` 卷。后续管理同一项目时，沿用相同的 Compose 文件列表和 `DATA_ROOT`。
 
 ## 6. 升级与健康检查
 
@@ -375,7 +389,7 @@ docker compose exec -T postgres psql -U <schema-owner> -d annotation \
 
 ### 启用官方推理 GPU Service
 
-从 [YOAO-Plugins](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins/inference) 准备已审核镜像与模型资产，为拟启用插件配 `*_IMAGE` / `_IMAGE_DIGEST` / `_LIFECYCLE_SHA256` 及实例级 `*_GPU_LIFECYCLE_{REGISTRY,RESOURCE}_ID`。启动容器后，在插件市场直连接入服务。
+从 [YOAO-Plugins](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins/inference) 准备已审核镜像与模型资产，为拟启用插件配 `*_IMAGE` / `_IMAGE_DIGEST` / `_LIFECYCLE_SHA256`、`YOAO_PLUGIN_TOKEN_FILE`（非回环部署必填） 及实例级 `*_GPU_LIFECYCLE_{REGISTRY,RESOURCE}_ID`。启动容器后，在插件市场直连接入服务。
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.ml.yml -f docker-compose.ml-gsam2.yml --profile gpu up -d grounded-sam2-backend
@@ -393,19 +407,20 @@ SigV4 将 Host 纳入签名，禁止改写已签链接主机名：
 
 | 配置方式 | 签名与代理要求 |
 | --- | --- |
-| `MINIO_PUBLIC_URL` 为空 | 浏览器直连内部端点 |
-| 相对 `/minio` | 签内部端点；代理去 `/minio` 并恢复 Host 为精确内部端点（`localhost:9000` 与 `127.0.0.1:9000` 不可混用；Vite 配 `MINIO_PROXY_TARGET`） |
+| `S3_PUBLIC_URL` 为空 | 浏览器直连内部端点 |
+| 相对 `/minio` | 签内部端点；代理去 `/minio` 并恢复 Host 为精确内部端点（`localhost:9000` 与 `127.0.0.1:9000` 不可混用；Vite 配 `S3_PROXY_TARGET`） |
 | 绝对 `https://objects.example.com` | 签公共 origin；代理保留原 Host |
 | 绝对 `https://app.example.com/files` | 签公共 origin；代理去前缀但保留公共 Host |
 | `ML_BACKEND_STORAGE_HOST` | 模型可达的 `host:port`（如 dev 容器桥 `172.17.0.1:9000`），与浏览器地址无关 |
 
 ### 8.5 受控训练监督器与训练器插件 {#_8-5-受控训练执行器-training-executor}
 
-`apps/training-executor`（`docker-compose.training.yml`）无 ML 依赖，领取作业后按 `yoao-trainer/v1` 拉起一次性断网非 root 训练器容器。
+`apps/training-executor`（`infra/compose/docker-compose.training.yml`）无 ML 依赖，领取作业后按 `yoao-trainer/v1` 拉起一次性断网非 root 训练器容器。
+
+升级使用登记存储的远端训练节点时，先暂停新任务并等待在途训练和预览收尾。在同一维护窗口更新存储网关、API 和训练监督器。恢复接单前，确认试训能通过 `validate-config --spec` 校验，预览图和报告能按原对象版本回读。不要用上传进度或对象存在代替完成回执。
 
 ```bash
-# 1. 生成共享 Token（0600）与查物理 GPU UUID
-openssl rand -hex 32 > ./secrets/training_executor_token && chmod 600 ./secrets/training_executor_token
+# 1. 查看物理 GPU UUID（节点与槽位受限凭据由平台 /api/v1/admin/training/nodes/provision 签发，租约签名密钥由 API 从 YOAO_MASTER_KEY 派生）
 nvidia-smi -L
 
 # 2. 准备并分发受控基础权重（TRAINING_MODELS_PATH 同机用同一绝对路径）
@@ -423,16 +438,16 @@ docker buildx build -f apps/training-executor/Dockerfile -t "$TRAINING_IMAGE" --
 export TRAINING_IMAGE_DIGEST=$(jq -er '."containerimage.digest" | select(test("^sha256:[0-9a-f]{64}$"))' "$TRAINING_BUILD_METADATA")
 rm -f "$TRAINING_BUILD_METADATA"
 
-# 4. 注册、核验并启用官方训练器插件，然后启动监督器
-yoao plugins trainer register --manifest /path/to/manifest.json --source-tier official \
-  --execution-mode container --artifact "registry.example.com/team/trainer-ultralytics@sha256:..." \
-  --capabilities /path/to/capabilities.json
-yoao plugins trainer qualify yoao.trainer.ultralytics --expected-revision 1 --report /path/to/qualification.json
-yoao plugins trainer enable yoao.trainer.ultralytics --expected-revision 2
-docker compose -f docker-compose.training.yml --profile training up -d training-executor
+# 4. 启动训练监督器（本地包路径可选设置 TRAINING_LOCAL_PLUGIN_ROOTS，无需 local-plugins.json 或 Docker）
+docker compose --project-directory . -f infra/compose/docker-compose.training.yml --profile training up -d training-executor
+
+# 5. 在插件市场训练器详情页（或 POST /api/v1/admin/trainer-plugins/trials）选择不可变镜像 @sha256:... 或节点已发现的本地训练器包，
+#    由在线执行器自动完成 describe / validate-config / 固定样本 train 试训核验（default 档位可自动启用，strict 档位试训通过后执行 enable）
+yoao plugins trainer list --json
+yoao plugins trainer enable yoao.trainer.ultralytics-yolo --expected-revision 2 --yes
 ```
 
-平台 `.env` 配 `TRAINING_ENABLED=true`、`TRAINING_EXECUTOR_TOKEN`、`TRAINING_NODE_ID`、`TRAINING_GPU_UUID`（多卡用 `TRAINING_GPU_UUIDS` / `TRAINING_CPU_SLOTS`）；监督器另配 `TRAINING_EXECUTOR_TOKEN_PATH`、`TRAINING_MODELS_PATH`、`TRAINING_IMAGE`、`TRAINING_IMAGE_DIGEST`。
+平台 `.env` 配 `TRAINING_ENABLED=true`、`TRAINING_NODE_ID`、`TRAINING_GPU_UUID`（多卡用 `TRAINING_GPU_UUIDS` / `TRAINING_CPU_SLOTS`）；监督器另配节点登记签发的槽位凭据、`TRAINING_MODELS_PATH`、`TRAINING_IMAGE`、`TRAINING_IMAGE_DIGEST`（训练租约签名与执行器凭据校验均由 API 基于 `YOAO_MASTER_KEY` 派生，无需手工配置静态执行器密钥；本地进程模式可省略容器镜像并可选配 `TRAINING_LOCAL_PLUGIN_ROOTS` 指定本地训练器包扫描目录，获准摘要经 `/claim` 动态同步，无需重启执行器）。
 
 #### 5. 实际训练成员回执的部署验收 {#5-实际训练成员回执的部署验收}
 

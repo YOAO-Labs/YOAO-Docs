@@ -3,7 +3,7 @@ title: Inference Protocol v2
 audience: [dev, ops]
 type: reference
 status: stable
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-25
 ---
 
 # Inference Protocol v2（ML Backend 协议契约）
@@ -15,7 +15,8 @@ last_reviewed: 2026-11-27
 ## 任务字段、端点总览与鉴权
 
 - **任务词表**（`packages/python-sdk/src/yoao_task_contract`）：规范 `task` 为 `detect / segment / classify / pose / obb / ocr / doc_layout / tracker / interactive_seg`。参考 backend 在 `/setup` 声明 `task_contract_revision=1`，预测经 `context.task` 接收任务，`context.type` 仅传提示模式（`text / point / interactive_box / exemplar / mask / scribble`）；未声明修订的旧 backend 由平台在传输层恢复旧视觉 `context.type`。`POST /reload` 用 `modality=image|video`（兼容旧 `task_type`）。
-- **鉴权**：匿名实例不发认证头；手动 / 系统托管实例携带 `Authorization: Bearer <token>`（校验 `/setup`、`/predict`、模型与控制端点；`/health` 与 `/metrics` 公开）。托管握手 `GET /managed-auth` 返回 `200 {"provider":"<provider>","mode":"managed"}`。
+- **鉴权**：使用 SDK 提供的认证，不自行读取令牌或实现第二套鉴权。只有受平台监督、仅监听回环地址的本机插件可省略令牌。容器和远端实例由平台单独注入 `YOAO_PLUGIN_TOKEN_FILE`，显式指定的文件无效时拒绝启动。`/health` 保持公开；启用认证后，访问 `/setup`、`/predict`、控制、路由与模型回流端点都要提供同一实例的 Bearer 令牌。
+- **直连进程校验**：连接时平台要求 `/health` 在响应头原样回显本次健康挑战，读取 `residency.boot_id`，再核对 `/setup` 中的身份和能力。发送 `POST /predict` 时，平台用 `X-YOAO-Direct-Boot-ID` 指明已核验的进程。SDK 拒绝重复、与当前进程不符或发送给受管实例的启动标识（409）。此标识不能代替访问凭据。
 
 | 端点 | 方法 | 用途 | 条件 |
 | --- | --- | --- | --- |
@@ -138,8 +139,36 @@ last_reviewed: 2026-11-27
 
 `/setup` 是能力唯一真相源（架构决策见 [ADR-0020](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0020-ml-backend-capability-negotiation.md)、[ADR-0036](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0036-ml-backend-capability-protocol-v2-multi-model.md)）。
 
-- **顶层字段**：必填 `name`、`version`、`model_version`；推荐 `protocol_version`（`"2.1"` 或 `"2.2"`）、`compat_protocol_versions`、`task_contract_revision: 1`、`infra`（`pytorch|onnx|paddle|tensorrt|openvino|other`）、`warmup_endpoint`、`model_metadata_endpoint`、`managed_lifecycle`、`models[]`。缺少 `models[]` 时平台由顶层字段合成隐式单 model `id="default"`。
+- **直连服务**：使用 `protocol_version: "2.2"`，通过 `plugin_identity` 返回清单里的 `plugin_id` 和 `version`。声明实际运行设备、并发池和非空 `models[]`，不要填入受管实例的 `registry_id` 或 GPU 绑定。缺少身份或模型时无法登记。`infra`、`warmup_endpoint`、`model_metadata_endpoint` 和 `managed_lifecycle` 按实际支持的能力声明。
 - **`models[]` 条目关键字段**：`id`、`display_name`、`task`、`model_family`、`infra?`、`is_interactive`、`composition`（`atom` 默认 / `composite`，编排下游选择器仅收 `atom`）、`supported_prompts`、`supported_inputs`、`supported_geometric_outputs`、`output_attribute_types`、`output_attribute_schema`（`select/multiselect` 的 `options` 须为 `[{value,label}]`）、`supported_text_outputs`、`supported_trackers`、`text_driven_trackers`、`supported_variants`（多轴 `{key,title,variants:[{value,label,vram_gb?,tier?,recommended?}]}`）、`variant_combinations`（非笛卡尔积合法组合白名单）、`variants_shared_across_tasks`、`default_variants`（优先级：项目级 > backend > 启动 env）、`default_thresholds`、`resource_profile: {device, batchable}`、`params`（Draft-07 子集；`x-platform-role` 取 `confidence|iou|maxDet|textThreshold|simplifyTolerance|modelVariant`）。
+- **交互参数 UI 提示（`x-ui-*`）与服务池指纹隔离**：
+  - 仅在所选模型的 `models[].params.properties` 字段描述符上声明；当模型未定义非空参数时才整体回退到顶层 `params`，不合并两套同名字段。
+  - `x-ui-scope`：非空提示族字符串数组；工作台交互工具栏消费 `point`、`interactive_box`、`scribble`、`exemplar`（`text` 与 `batch` 保留给各自入口，不在交互工具栏显示；未声明表示适用所有交互提示族）。
+  - `x-ui-placement`：`primary`（放交互工具栏快捷主区）或默认 `advanced`（保留在「模型与参数」）。
+  - `x-ui-widget`：`slider`（需有限 `minimum` 与 `maximum`）、`segmented`（需非空 `enum`）、`select`（需非空 `enum`）、`switch`（需 `boolean`）；缺失、未知或与字段类型不匹配时回退基础控件，保留原有可编辑性。
+  - 这些提示仅控制工作台展示布局，不改变请求合法性、必填约束、`exemplar` 独立阈值会话或按后端的参数偏好存储。服务池能力指纹仅在参数 Schema 注解位置排除 `x-ui-*`（不剥离 `properties` 下的真实参数名、`default`/`const`/`enum`/`examples` 中的数据值或变体键），增删展示提示不导致已有服务池失配。
+
+- **可执行交互预设（`ui_modes[]`）与能力约束**：
+  - `/setup` 可选声明 `ui_modes[]`（单后端最多 16 条，严格类型 `InferenceUiModeV1`，禁止额外字段）。数组超限时拒绝整组模式；单条非法或 `id` 重复时仅排除对应条目，并生成结构化 `CapabilityWarning`（`warnings[]`），不阻断普通模型能力。
+  - 平台对 `/setup`、`/capabilities`、`POST /capabilities/refresh` 与健康快照复用同一份规范化结果：`/setup` 保留原始 `params` Schema、`labels` 及其他合法字段，仅将 `ui_modes` 与 `warnings` 替换为规范化后的受控结果。
+  - **执行条件**：每条模式必须指向同一响应中明确声明的 `models[].id`，满足 `task == "interactive_seg"` 且 `is_interactive == true`，并同时具备所声明 `prompt_family`（仅支持 `point`、`interactive_box`、`scribble`、`exemplar`）、对应必需输入（`point` 需 `point_prompt`，`interactive_box` 需 `bbox_prompt`，`scribble` 需 `scribble_prompt`、`mask_prompt` 与原生 `mask` 输出，`exemplar` 遵循现有示例召回能力）与输出几何（`default_output_geometry` 仅支持 `polygon`、`mask`）。`text` 走批量路径，`ocr`、跟踪器（`tracker`）与 3D 模型不进入本次交互预设契约。
+  - **默认参数（`default_params`）**：仅接受目标模型有效 `params.properties` 中可编辑且满足类型、枚举与范围约束的值；禁止覆盖模型变体（`model_variant`/`variants`/`model_variants`/`sam_variant`/`dino_variant`）、模型身份、提示类型、输入来源、输出几何、会话凭据或 `exemplar` 专属阈值（`score_threshold`）。
+  - **图标与服务池指纹隔离**：`icon.kind == "host"` 仅接受平台内置 `WorkbenchToolIconId`；`icon.kind == "plugin_svg"` 仅允许已安装（非直连）插件引用平台可核对为当前安装制品所有的已清洗单色 SVG，由平台解析为同源 `icon_url`（不接受上游任意 URL）。`ui_modes[]` 属于请求构造提示，不参与服务池能力指纹计算，增删或调整展示字段不触发服务池失配。
+  - **工作台消费语义**：工作台在 `ToolDock` 子菜单与 `InteractiveToolBar` 中按上下文筛选展示有效模式，选择时在当前项目内原子绑定 `backend_id + mode_id + model_id`、提示工具、临时参数覆盖（`default_params` 优先于用户普通偏好，退出后恢复）与有效输出几何；后端停用或不再拥有目标模型时退出预设并提示，不静默回退到首个模型或其他后端。切换预设、调整有效参数、能力失效或切项目会递增会话代次并作废在途请求与旧候选。`plugin_svg` 通过 CSS `mask-image` 与 `currentColor` 渲染并在失败时回退宿主图标；`suggested_hotkey` 仅作建议，不覆盖固定键、用户自定义绑定或冲突按键。
+
+```json
+{
+  "id": "sam3-box-polygon",
+  "label": "框选分割",
+  "description": "拖框生成多边形候选",
+  "prompt_family": "interactive_box",
+  "model_id": "sam3-interactive-seg",
+  "default_params": { "simplify_tolerance": 1.5 },
+  "default_output_geometry": "polygon",
+  "icon": { "kind": "host", "id": "smart-box" },
+  "suggested_hotkey": null
+}
+```
 
 | `task` | 几何输出（`supported_geometric_outputs`） | result type |
 | --- | --- | --- |
@@ -151,7 +180,7 @@ last_reviewed: 2026-11-27
 | `tracker` | per-frame geometry | `video_tracker` 或 `video_track_bbox` |
 
 - **`supported_inputs` 兼容合成**：老 backend 缺此字段时，平台默认给 `full_image`（非交互另加 `crop`），并按 `supported_prompts` 映射 `bbox/point/mask/scribble_prompt`，但**绝不自动猜测 `video`**。
-- **可跑参考实现**：[YOLO 插件](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins/inference/yolo)、[RapidOCR 插件](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins/inference/rapidocr)、[`examples/ml-backend/mock-v2-backend/`](https://github.com/YOAO-Labs/YOAO/tree/dev/examples/ml-backend/mock-v2-backend) 与 [Echo 示例](./http-from-scratch#step-1-跑通-echo-示例)。平台派生目录接口见 [ML Backend 平台 API](/api/guides/ml-backend#能力目录-capabilities)。
+- **可跑参考实现**：[Ultralytics YOLO 插件](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins/inference/ultralytics-yolo)、[RapidOCR 插件](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins/inference/rapidocr)、[`examples/ml-backend/mock-v2-backend/`](https://github.com/YOAO-Labs/YOAO/tree/dev/examples/ml-backend/mock-v2-backend) 与 [Echo 示例](./http-from-scratch#step-1-跑通-echo-示例)。平台派生目录接口见 [ML Backend 平台 API](/api/guides/ml-backend#能力目录-capabilities)。
 
 ### 4.2 运行时观测、`/health.pool` 与 `POST /warmup`
 
@@ -195,7 +224,7 @@ last_reviewed: 2026-11-27
 
 ## 12. 受控自训模型部署协议 (/managed-models)
 
-覆盖平台训练产物的受控回流：Ultralytics 原生图片检测、受控 `yolo11n-seg` 实例分割，以及合格 LibreYOLO YOLO9 `t/s/m/c` 原生检测（独立插件）。认证用 `Authorization: Bearer <token>`（`YOLO_MANAGED_MODELS_TOKEN` 优先于 `AAP_BACKEND_AUTH_TOKEN` 与凭据文件；缺失 / 不匹配 `403`）。模型身份由 `(model_version_id, sha256, classes_digest)` 固定。
+覆盖平台训练产物的受控回流：Ultralytics 原生图片检测、受控 `yolo11n-seg` 实例分割，以及合格 LibreYOLO YOLO9 `t/s/m/c` 原生检测（独立插件）。认证统一使用 `Authorization: Bearer <token>`，匹配插件启动时通过 `YOAO_PLUGIN_TOKEN_FILE` 加载的单一令牌（缺失或不匹配返回 `403`）。模型身份由 `(model_version_id, sha256, classes_digest)` 固定。
 
 ### 内置模型类别观测：`GET /models/metadata`
 

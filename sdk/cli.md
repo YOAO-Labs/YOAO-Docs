@@ -3,7 +3,7 @@ title: yoao CLI 参考
 audience: [dev]
 type: reference
 status: beta
-last_reviewed: 2026-12-16
+last_reviewed: 2026-12-22
 ---
 
 # yoao CLI 参考
@@ -128,7 +128,7 @@ yoao service-pools topology|runtime
 | 分组 | 命令与核心参数 |
 | --- | --- |
 | **推理插件** (`yoao plugins`) | `inspect-image --image <ref@sha256:...>`、`prepare --config\|--image/--name/--url/--network --state-dir`、`qualify --state-dir --fixture --asset-dir --model-approval-ref --fixture-approval-ref`、`prepare-assets`、`install --state-dir --qualification\|--qualify --yes`、`migrate-state --state-dir --manifest --image-id --yes`、`asset-approvals`、`approve-assets --state-dir --descriptor --choices --expected-revision --yes`、`status`、`disable`、`restart`、`upgrade --from-state --state-dir --yes`、`register-direct --name --url --token-file\|--auth-token --source-tier`、`probe --installation-id`、`uninstall --state-dir --yes` |
-| **训练器插件** (`yoao plugins trainer`) | `list [--include-retired] [--status]`、`get <plugin_id>`、`register --manifest --capabilities --execution-mode --source-tier`、`qualify <plugin_id> --expected-revision <n> --report <json>`、`enable\|disable\|retire <plugin_id> --expected-revision <n> --yes` |
+| **训练器插件** (`yoao plugins trainer`) | `list [--include-retired] [--status]`、`get <plugin_id>`、`enable\|disable\|retire <plugin_id> --expected-revision <n> --yes`（登记与核验由插件市场或 `POST /api/v1/admin/trainer-plugins/trials` 触发在线执行器自动试训完成，已移除手工 `register` / `qualify`） |
 
 ## `--json` 与错误输出契约
 
