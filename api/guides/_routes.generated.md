@@ -148,6 +148,7 @@
 | POST | `/runners/paired-node-credentials` |
 | POST | `/runners/paired-node-fingerprint-mismatch` |
 | POST | `/jobs` |
+| GET | `/jobs` |
 | GET | `/jobs/{job_id}` |
 | POST | `/jobs/{job_id}/enable-projects` |
 | POST | `/jobs/{job_id}/acknowledge` |
@@ -1437,4 +1438,4 @@
 
 ---
 
-_共 120 模块 / 880 路由_
+_共 120 模块 / 881 路由_
