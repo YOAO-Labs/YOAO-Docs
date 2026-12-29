@@ -3,7 +3,7 @@ title: 公开事件流与有界监听
 audience: [dev]
 type: how-to
 status: beta
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-29
 ---
 
 # 公开事件流与有界监听
@@ -11,7 +11,7 @@ last_reviewed: 2026-12-01
 `client.streams` 提供 6 条固定 `/ws` 频道（独立于 HTTP 覆盖计数）。核心包即可离线发现频道，建立连接需 `yoao-sdk[streams]`（CLI 另需 `cli`，TUI 已内置）：
 
 ```bash
-python -m pip install --no-index --find-links /path/to/verified-wheelhouse 'yoao-sdk[cli,streams]'
+python -m pip install 'yoao-sdk[cli,streams]'   # 离线环境可改用 --no-index --find-links <wheelhouse>
 yoao streams list --json
 yoao streams describe batch-events --json
 yoao describe streams.batch_events --json

@@ -2,7 +2,7 @@
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-29
 ---
 
 # 场景、位姿与标定
@@ -22,4 +22,4 @@ last_reviewed: 2026-12-08
 
 - **标定摘要算法不可更改**：必须经 `SensorCalibration` 归一化、排序紧凑 JSON 并计算 SHA-256（不可用 PG JSONB 文本重算，防 `-0.0` 归一化改写版本身份）；历史无持久修订的合法旧标定返回虚拟 `revision=1, created_at=null`。
 - **事务与权限隔离**：Scene、布局、位姿与标定写入与不可变操作回执同事务提交（标定同步写历史修订与审计）。相机成员标注仅核对当前标注权与相机链接，不要求素材标定管理权。后台点云准备读取标定文件使用固定 datasets 桶与 S3 条件读（锁外 I/O，不覆盖人工修订）。
-- **nuScenes 导入**：导入同事务组合准备与 provenance，只填缺失摘要，不覆写已有摘要。
+- **nuScenes 导入与 `.bin` 点云布局**：导入同事务组合准备与 provenance，只填缺失摘要，不覆写已有摘要。对于无头二进制 `.bin` 点云，任务点云清单 `GET /api/v1/tasks/{task_id}/point-cloud/manifest` 返回可选 `bin_layout`（如 `xyz_f32` / `xyzi_f32` / `xyzir_f32` / `xyzrgb_f32`），与 `GET /api/v1/dataset-sources/capabilities` 声明保持一致。

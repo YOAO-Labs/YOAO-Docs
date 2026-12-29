@@ -3,12 +3,12 @@ title: yoao CLI 参考
 audience: [dev]
 type: reference
 status: beta
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-29
 ---
 
 # yoao CLI 参考
 
-`yoao` 由 `yoao-sdk[cli]` 提供（与 SDK/TUI 共用独立 SemVer，`yoao --version` 附已验证平台 target）。安装需可信 wheelhouse，详见[快速上手](./quickstart)。
+`yoao` 由 `yoao-sdk[cli]` 提供（与 SDK/TUI 共用独立 SemVer，`yoao --version` 附已验证平台 target）。可直接从 PyPI 安装（离线环境使用本地 wheelhouse），详见[快速上手](./quickstart)。
 
 ## 配置与迁移
 
@@ -38,7 +38,7 @@ yoao tui                                       # 启动 TUI（需 [tui] extra）
 | `videos` / `task-videos` / `video-tracker` / `video-review` / `templates` / `storage` | 视频媒体与分段租约、追踪与纠错、模板与存储诊断重试 | [视频、模板与存储运维](./video-and-templates) |
 | `comments` / `annotation-history` / `bug-reports` / `mask-formats` / `mask-qc` / `point-cloud-quality` | 讨论附件、缺陷队列、Mask 格式导入/QC/修复回滚、点云质量评估 | [讨论与质量处理](./annotation-quality) |
 | `auth` / `account` / `api-keys` / `users` / `groups` / `invitations` / `health` / `ml-capabilities` / `system-settings` / `audit-logs` / `storage-connections` / `admin-operations` / `ml-diagnostics` / `project-ml` | 账户、凭据（敏感输出需 `--show-secret` 或 `--json`）、权限、系统设置、审计与运维 | [账户、管理与运维](./account-and-operations) |
-| `project-performance` / `search` / `guide-assets` / `failed-predictions` | 成员绩效、聚合搜索、指引三步上传、失败预测重试/放弃 | [项目、批次与数据运维](./project-workflows) |
+| `project-performance` / `search` / `guide-assets` / `failed-predictions` | 成员绩效、聚合搜索、指引单次认证上传/读取、失败预测重试/放弃 | [项目、批次与数据运维](./project-workflows) |
 
 ### `yoao projects` / `datasets` / `batches` / `members`
 
@@ -48,6 +48,7 @@ yoao datasets list [--state active|archived|all] [--has-scenes|--no-scenes] ...
 yoao datasets create|update|items|delete-item|projects|delete ...
 yoao datasets upload <dataset-id> ./videos --concurrency 3 --checkpoint-dir ./checkpoints
 yoao datasets upload <dataset-id> ./images.zip --zip --idempotency-key <uuid>
+yoao datasets backfill-media-status <dataset-id> <job-id> [--json]
 yoao datasets link|preview-unlink|unlink <dataset-id> <project-id> [--idempotency-key <UUID>]
 yoao datasets archive|restore <dataset-id> [--yes]   # 先预览影响再提交（JSON 预览写 stderr）
 yoao batches list|create|update|delete [--force]|transition|reject|reset|distribute ...
@@ -95,7 +96,8 @@ yoao export project <project-id> --target <格式>... [--body <file|->] --out <�
 
 ```text
 yoao ml-backends list|get|available|enable|disable|health|pools|pool-enable|pool-disable --project <id>
-yoao ml-registry list|create|update|delete|health|unload ...   # 仅 super-admin；token 用 --prompt-auth-token 或 --auth-token-env
+yoao ml-registry list|update|delete|health|unload ...   # 仅 super-admin；token 用 --prompt-auth-token 或 --auth-token-env（旧 create 已移除，连接推理服务改走插件或 client.ml_registry.connect）
+yoao ml-diagnostics overview|gpu-resources|inference-readiness|reset-gpu-ledger|observe|probe|smoke-test ...
 yoao service-pools list|get|create|update|delete|member-add|member-remove|member-drain|member-resume ...
 yoao service-pools drift-preview|drift-accept <pool-id> --registry-id <id> --expected-fingerprint <fp> [--enable-pool] [--yes]
 yoao service-pools topology|runtime
@@ -128,7 +130,7 @@ yoao service-pools topology|runtime
 | 分组 | 命令与核心参数 |
 | --- | --- |
 | **推理插件** (`yoao plugins`) | `inspect-image --image <ref@sha256:...>`、`prepare --config\|--image/--name/--url/--network --state-dir`、`qualify --state-dir --fixture --asset-dir --model-approval-ref --fixture-approval-ref`、`prepare-assets`、`install --state-dir --qualification\|--qualify --yes`、`migrate-state --state-dir --manifest --image-id --yes`、`asset-approvals`、`approve-assets --state-dir --descriptor --choices --expected-revision --yes`、`status`、`disable`、`restart`、`upgrade --from-state --state-dir --yes`、`register-direct --name --url --token-file\|--auth-token --source-tier`、`probe --installation-id`、`uninstall --state-dir --yes` |
-| **训练器插件** (`yoao plugins trainer`) | `list [--include-retired] [--status]`、`get <plugin_id>`、`enable\|disable\|retire <plugin_id> --expected-revision <n> --yes`（登记与核验由插件市场或 `POST /api/v1/admin/trainer-plugins/trials` 触发在线执行器自动试训完成，已移除手工 `register` / `qualify`） |
+| **训练器插件** (`yoao plugins trainer`) | `list [--include-retired] [--status]`、`get <plugin_id>`、`trial --execution-mode container\|local_process [--image \| --plugin-id] [--catalog-id] [--target-resource-id] [--artifact-digest] [--auto-enable/--no-auto-enable]`、`retry-trial <plugin_id> [--target-resource-id] [--artifact-digest] [--auto-enable/--no-auto-enable]`、`trials [--trial-id \| --plugin-id] [--limit]`、`cancel-trial <trial_id> --yes`、`enable\|disable\|retire <plugin_id> --expected-revision <n> --yes`（已移除手工 `register` / `qualify`） |
 
 ## `--json` 与错误输出契约
 

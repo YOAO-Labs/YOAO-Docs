@@ -3,7 +3,7 @@ title: 任务上下文、租约与几何工作流
 audience: [dev]
 type: how-to
 status: beta
-last_reviewed: 2026-12-14
+last_reviewed: 2026-12-29
 ---
 
 # 任务上下文、租约与几何工作流
@@ -26,7 +26,7 @@ last_reviewed: 2026-12-14
 
 ## 显式任务租约
 
-`task_locks.acquire` / `heartbeat` / `release` 管理当前账号任务锁（TTL **300 秒**）；响应 `unique_id` 不是 CAS token；SDK 不启后台续租线程，也不在写几何前自动加锁。协作视频的 segment lease 与 task lock 独立，不可互代。
+`task_locks.acquire` / `heartbeat` / `release` 管理当前账号任务锁（TTL **300 秒**；`heartbeat` 返回 `TaskLockHeartbeat` 含 `status` 与 `expire_at`）；服务端同时接受可选请求头 `X-Task-Lock-Token`（传入 `unique_id` UUID 作为编辑窗口围栏令牌，跨窗口接管时返 `409 task_lock_taken_over`，但非数据 CAS 版本）。SDK 不启后台续租线程，也不在写几何前自动加锁。协作视频的 segment lease 与 task lock 独立，不可互代。
 
 ## 点云相机成员与标定
 

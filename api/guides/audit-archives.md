@@ -2,12 +2,12 @@
 audience: [dev, super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-07
+last_reviewed: 2026-12-29
 ---
 
 # 审计归档
 
-基路径 `/api/v1/audit-logs`，列表与分页读取均**仅限当前超级管理员**（沿用账号与 API Key 角色，不增额外 scope）。
+基路径 `/api/v1/audit-logs`，列表与分页读取均**仅限当前超级管理员**（沿用账号与 API Key 角色，不增额外 scope；个人版 `YOAO_EDITION=personal` 下整组 `/audit-logs/*` 端点返 `403 team_edition_required`）。
 
 ## 端点与契约
 
