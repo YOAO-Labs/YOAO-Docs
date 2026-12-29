@@ -2,14 +2,14 @@
 audience: [dev]
 type: how-to
 status: stable
-last_reviewed: 2026-10-22
+last_reviewed: 2026-12-29
 ---
 
 # CI 服务依赖踩坑
 
 GitHub Actions e2e job 跑挂的几个非典型问题，集中归档。
 
-## 症状 1：MinIO 镜像 manifest not found / unauthorized
+## 症状 1：对象存储镜像 manifest not found / unauthorized（历史 MinIO → 现 RustFS）
 
 ```
 Error response from daemon: manifest for bitnami/minio:latest not found
@@ -17,41 +17,15 @@ Error response from daemon: manifest for bitnami/minio:latest not found
 
 ### 根因
 
-Bitnami 撤了该镜像的 manifest；Quay 的社区镜像也已停止分发，原先固定的 digest 会返回 `unauthorized`。这类错误发生在容器启动前，不能靠延长 FastAPI 或 Playwright 超时修复。
+Bitnami 与 Quay 社区 MinIO 镜像相继撤回或停发，未固定摘要或浮动 `latest` 标签会导致容器在启动前即拉取失败，不能靠延长 FastAPI 或 Playwright 超时修复。
 
-### 修复
+### 修复（当前已切换至 RustFS 1.1.0）
 
-使用 [IBM 公告提供的镜像](https://www.ibm.com/support/pages/node/7289585)，保留原 digest。`ci.yml`、`e2e-run.yml` 与 `docker-compose.yml` 使用相同镜像；更新时先验证 manifest digest 与运行平台，再同步三个入口，不能改为浮动 `latest`。
+当前 `docker-compose.yml` 与 CI 的 `CI / S3` 作业已统一改为**固定摘要的 `linux/amd64` RustFS 镜像**（`docker.io/rustfs/rustfs@sha256:...`）：
 
-若 `Start MinIO` 报 `Client.Timeout exceeded while awaiting headers`，失败发生在镜像注册表连接阶段。
-CI 对同一固定摘要最多拉取三次，失败后分别等待 5 秒和 10 秒；第三次仍失败则终止，不启动容器。
-容器启动后的健康检查和测试断言保留各自的失败条件。
-
-GitHub Actions 的 `services:` 块**不接受 image 的 args**（没法给 MinIO 镜像传 `server` 子命令）。直接在 step 里 `docker run` 最干净：
-
-```yaml
-- name: Start MinIO
-  run: |
-    minio_image=icr.io/fusion-open/minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
-    for attempt in 1 2 3; do
-      if docker pull "$minio_image"; then break; fi
-      if [ "$attempt" -eq 3 ]; then exit 1; fi
-      sleep "$((attempt * 5))"
-    done
-    docker run -d --name minio \
-      -p 9000:9000 \
-      -e MINIO_ROOT_USER=minioadmin \
-      -e MINIO_ROOT_PASSWORD=minioadmin \
-      "$minio_image" server /data
-
-    # 轮询 health 端点直到就绪
-    for i in $(seq 1 30); do
-      if curl -fsS http://127.0.0.1:9000/minio/health/live; then exit 0; fi
-      sleep 1
-    done
-    docker logs minio
-    exit 1
-```
+- `CI / S3` 作业集中拉取并缓存镜像索引与平台清单，后续后端、Worktree 与 E2E 作业离线加载前均核验平台清单和镜像 ID，并从容器提取随附的 `/usr/bin/rc` 客户端（注意设置 `RUSTFS_ACCESS_KEY` / `RUSTFS_SECRET_KEY` 凭据与 `rc` 对齐）。
+- 更新镜像时先验证目标平台清单与不可变 `@sha256:` 摘要，再同步 `docker-compose.yml` 与 CI 配置，严禁改用浮动 `latest`。
+- GitHub Actions 的 `services:` 块不支持向镜像传递自定义启动参数，因此在 step 中显式 `docker run` 并轮询 `http://127.0.0.1:9000/health` 就绪。
 
 桶 `annotations` 由 FastAPI lifespan `ensure_bucket` 第一次 HeadBucket 失败时自建，无需预建。
 
@@ -69,7 +43,7 @@ E2E job 之前没声明 `minio` service，FastAPI lifespan 里 `boto3.HeadBucket
 
 ### 修复
 
-显式定义 minio service（早期沿用 `bitnami/minio` 时）或用上文 `docker run` 方案。FastAPI 必须能在 lifespan 里成功 `HeadBucket` 才会暴露 `/health`。
+确保对象存储容器（当前为 `CI / S3` 提供的 RustFS）已在 API 启动前完成健康就绪检查。FastAPI 必须能在 lifespan 里成功 `HeadBucket` 才会暴露 `/health`。
 
 ## 症状 3：E2E IPv6 解析失败
 

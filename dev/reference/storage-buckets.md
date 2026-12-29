@@ -1,14 +1,14 @@
 ---
-title: MinIO 存储桶布局
+title: 对象存储桶布局（S3 / RustFS）
 audience: [dev, ops]
 type: reference
 status: stable
-last_reviewed: 2026-10-26
+last_reviewed: 2026-12-29
 ---
 
-# MinIO 存储桶布局
+# 对象存储桶布局（S3 / RustFS）
 
-平台按九种用途管理对象存储（另设 `accepted-inputs` 独立已受理输入桶）。下表列出默认部署桶；已开放用途可绑定登记的全局 S3 目标或共用物理桶，实际对象地址始终以各自持久化记录为准，不能从用途名或当前绑定反推历史位置。
+平台默认对象存储为 **RustFS 1.1.0**（兼容 MinIO / S3 / OSS），按九种用途管理对象存储（另设 `accepted-inputs` 独立已受理输入桶）。下表列出默认部署桶；已开放用途可绑定登记的全局 S3 目标或共用物理桶，实际对象地址始终以各自持久化记录为准，不能从用途名或当前绑定反推历史位置。
 
 ## 桶清单与职责矩阵
 
@@ -32,7 +32,7 @@ last_reviewed: 2026-10-26
 ## 读写路由规则
 
 - **写入侧**：已开放用途分配时固定当前绑定目标，后续服务与 Worker 沿保存 owner 写入，已有及在途对象不改向。
-- **预测输入与导入暂存**：`PredictionInputLease` 上传前持久登记 `import` 位置（外部目标 `_aap_managed/import/`），结束主动回收，失败/过期由 `cleanup` 队列按保存位置与准确版本清理；已移除整桶 7 天过期规则。Dataset/Task 直传 `Creation` 与 `MaskFormatUpload`/`MaskFormatImport` 的远端暂存当前不自动 GC。完整预算见[预测流水线](../concepts/prediction-pipeline.md#crop-投递通用化)。
+- **预测输入与导入暂存**：`PredictionInputLease` 上传前持久登记 `import` 位置（外部目标 `_aap_managed/import/`），结束主动回收，失败/过期由 `cleanup` 队列按保存位置与准确版本清理；已移除整桶 7 天过期规则。已发布的 Dataset/Task 直传原件暂存副本（`dataset-uploads/<uuid>/source`、`task-uploads/<uuid>/payload`）由 `services/import_staging_cleanup.py` 与 `app.workers.import_staging_cleanup` 仅对满 1 天且核验已发布的对象执行受控回收；`MaskFormatUpload`/`MaskFormatImport` 的远端暂存当前不自动 GC。完整预算见[预测流水线](../concepts/prediction-pipeline.md#crop-投递通用化)。
 - **完整原图缓存**：以 `original_cache` `AssetLocation` 登记，独立配额/TTL 账本 + `cleanup` 队列回收，不挂桶级过期。详见[完整原图缓存的资源归属](../concepts/storage-connections.md#完整原图缓存的资源归属)。
 - **读取侧**：新 `media-cache` 输出沿保存引用选客户端，浏览器走同源短期能力 URL。`StorageService.bucket_for_cache_key(key)` 仅兼容旧路径，带新 owner 或受控根的路径禁止落入此兜底或按当前绑定猜读：
 
@@ -107,7 +107,7 @@ mc mirror --remove-source annotations/audit-archive/  audit-archive/
 
 ## 软删评论附件清理
 
-每天 03:00 UTC 的 `purge_soft_deleted_attachments`（`cleanup` 队列）每次无序取最多 500 条 `is_active=false` 且 `updated_at < now() - 7d` 的评论（空附件占名额但跳过）。原样传 JSON 项 `storage_key` 给 MinIO；单对象删除异常记日志但仍清空行，无重试/outbox，全部清空后单次 SQL 提交（非跨介质原子）。
+每天 03:00 UTC 的 `purge_soft_deleted_attachments`（`cleanup` 队列）每次无序取最多 500 条 `is_active=false` 且 `updated_at < now() - 7d` 的评论（空附件占名额但跳过）。原样传 JSON 项 `storage_key` 给对象存储（RustFS / S3）；单对象删除异常记日志但仍清空行，无重试/outbox，全部清空后单次 SQL 提交（非跨介质原子）。
 
 ## Raster Mask 引用与清理
 

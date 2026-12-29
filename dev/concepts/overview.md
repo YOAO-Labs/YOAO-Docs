@@ -3,7 +3,7 @@ title: 系统全景
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-10-26
+last_reviewed: 2026-12-29
 ---
 
 # 系统全景 {#系统全景}
@@ -24,7 +24,7 @@ last_reviewed: 2026-10-26
 
 1. **同步写入与鉴权**：浏览器通过 Nginx 访问 FastAPI API（携带 JWT）；API 负责权限校验、参数验证和数据库事务边界，将同步变更写入 PostgreSQL。
 2. **异步派发**：耗时任务（预标注、导出、金字塔构建、样本评估等）由 API 入队至 Redis，交由专职 Celery Worker 消费；长耗时模型训练则由独立拉取式执行器（`training-executor`）通过内部 HTTP 端点认领。
-3. **落盘与通知**：Worker 或执行器读写 MinIO 对象存储、调用 ML 推理服务或启动原生训练子进程，完成后将结果写回 PostgreSQL，并通过 Redis Pub/Sub + WebSocket 通知前端刷新状态。
+3. **落盘与通知**：Worker 或执行器读写对象存储（默认 RustFS，兼容 S3/MinIO）、调用 ML 推理服务或启动原生训练子进程，完成后将结果写回 PostgreSQL，并通过 Redis Pub/Sub + WebSocket 通知前端刷新状态。
 
 平台内的核心业务流如下（详见[数据流](./data-flow)）：
 
@@ -33,7 +33,8 @@ last_reviewed: 2026-10-26
 - **数据集与目录来源同步**：受控本地目录（`openat2`）、外部 S3/SFTP 或跨网络只读站点 Agent（`apps/storage-agent`）扫描 → 批量预检六类差异 → 原地引用或托管复制采纳 → 按需缓存与验证读取（详见[数据集、目录来源与增量同步架构](./dataset-sources-and-sync)）
 - **AI 预标注**：API 入队 Celery → 服务池路由选择物理 ML 实例 → 写回 `predictions` 或自动转 `annotations`
 - **数据导出**：API 创建 `AsyncJob` 并入队 → Worker 单飞构建 ZIP 与独立媒体包写入保存目标 → 推送有期限下载链接
-- **在线学习闭环**：已审核标注冻结为规范任务数据版本（`export` 队列物化至 `training` 用途保存目标） → `training-executor` 通过 OS `flock` 协调同一资源的执行器执行训练 → 产物校验并注册为 `TrainedModelVersion` → `yolo-backend` 受控热加载并完成样本试运行 → 发布为项目当前模型反哺预标注与主动选样（详见[在线学习与训练体系](./training-datasets)）
+- **在线学习闭环**：已审核标注冻结为规范任务数据版本（`export` 队列物化至 `training` 用途保存目标） → `training-executor` 通过 OS `flock` 协调同一资源的执行器执行训练 → 产物校验并注册为 `TrainedModelVersion` → 受控推理插件（如 `ultralytics-yolo` / `libreyolo`）热加载并完成样本试运行 → 发布为项目当前模型反哺预标注与主动选样（详见[在线学习与训练体系](./training-datasets)）
+- **个人桌面版运行形态**：`apps/desktop`（Electron 壳层）与 `native/`（Rust 原生原语 `yoao-os` 与本机监督器 `yoao-host`）在同一代码基上以 `YOAO_EDITION=personal` 提供免 Docker 单机桌面体验，内置受控 `yoao-asset://` 直读协议、动态宿主目录授权与远端 GPU 配对。
 
 ## 逻辑分层 {#逻辑分层}
 
@@ -42,6 +43,8 @@ last_reviewed: 2026-10-26
 ```text
 app/
 ├── api/v1/                  # HTTP 路由（薄壳：参数解析、权限守卫、调用服务）
+├── assembly/                # 声明式内建模块装配（路由、Celery includes/beat、迁移与 Compose 叠加）
+├── application/             # 跨领域事务工作流与端口装配
 ├── services/                # 业务逻辑核心（状态机、跨表事务与领域子包）
 │   ├── gpu_arbitration/     # GPU 显存契约、策略、账本、fence 与编排
 │   ├── ml_routing/          # 服务池能力指纹、加权轮询与路由租约账本
@@ -58,7 +61,7 @@ app/
 ├── schemas/                 # Pydantic 请求/响应契约模型
 ├── core/                    # 配置、安全、JWT 与权限原语
 ├── middleware/              # 限流、审计与 Request ID 注入
-├── workers/                 # 7 类 Celery 队列任务与 Beat 定时调度
+├── workers/                 # 8 类 Celery 队列任务与 Beat 定时调度
 └── main.py                  # FastAPI 应用入口
 ```
 
@@ -73,7 +76,9 @@ src/
 │   ├── Projects/            # 项目工作区（含 DataManager / 在线学习 ProjectLearningPage）
 │   ├── Training/            # 全局训练中心（开始训练 / 队列与历史 / 训练仓库）
 │   ├── AIPreAnnotate/       # 全局预标注流水线库与 DAG 画布
-│   ├── ModelMarket/         # 模型市场、物理实例注册表与服务池拓扑
+│   ├── ModelMarket/         # 模型能力目录、已接入实例与服务池拓扑
+│   ├── PluginMarket/        # 插件市场、集中部署器、部署任务与内置格式家族治理
+│   ├── RemoteNodes/         # SSH 远端计算节点配对、状态核查与隧道管理
 │   ├── Review/              # 审核工作台与任务队列
 │   ├── Dashboard/           # 角色工作台看板
 │   ├── Datasets/            # 数据集工作台、目录来源同步、个人视图与图片质量复核

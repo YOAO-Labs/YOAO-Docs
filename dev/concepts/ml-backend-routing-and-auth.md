@@ -2,7 +2,7 @@
 audience: [dev, ops, super_admin]
 type: explanation
 status: stable
-last_reviewed: 2026-12-24
+last_reviewed: 2026-12-29
 ---
 
 # 模型服务接入、路由与认证
@@ -50,8 +50,11 @@ flowchart TD
 
 ## 可安装插件、安全档位与受限远端通道
 
+- **统一插件接入与移除环境同步（[ADR-0221](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0221-plugin-only-inference-registration.md)）**：团队版与个人版均只允许通过插件市场受管安装或直连插件注册接入推理服务（直连时校验服务身份与插件清单，保留外部进程管理权）。API 启动不再按环境变量同步注册表，推理服务已撤下 `registry_ingress` 环境同步端点；项目可用性判断与执行路由均校验完整、已激活的插件安装记录。
 - **项目可用性与版本契约（`YOAO_EDITION`）**：在默认 `YOAO_EDITION=team` 模式下，项目必须显式启用服务池（`project_ml_backend_pool.enabled=true`）才能使用该推理服务，新项目不自动继承；在 `YOAO_EDITION=personal` 模式下，项目列表、工作台、单图试跑、批量预标与模型回流统一按需计算可用性——已获准、活跃且未处于移除中的兼容服务直接对新旧项目可用，不再批量写入 `project_ml_backend_pool`，但显式项目停用（`enabled=false`）始终优先覆盖。
-- **插件身份、多运行模式与异步移除**：受管推理插件同时支持容器（绑定不可变 OCI `@sha256` 摘要）与无 Docker 的 `uv_venv`（绑定类型化 OS 进程身份：`pid`、`pgid`、`start_ticks`、`host_boot_id`、`launch_generation`、`lockfile_sha256`），以及外部直连 HTTP 服务。统一异步移除入口（`POST /api/v1/admin/ml-integrations/plugins/installations/{id}/remove` → `202`）区分受管实例的 `uninstall` 与直连服务的 `disconnect`：一次确认后立即停止新派发（`disable` + `drain`），后台等待在途执行与 Tracker 范围精确退出并核对依赖后清理（外部直连断开不停止外部进程）；重复提交复用同一活动移除作业，超时或结果待确认时置 `uncertain` 并提供 `recheck` 复核。`disable` 在全部路由模式阻断新流，`quiesce` 须待全部在途执行与 Tracker 范围完成精确退出并返回 `safe_to_stop` 方可停机。
+- **插件身份、多运行模式与统一 `uv` 源码安装**：受管推理插件同时支持容器（绑定不可变 OCI `@sha256` 摘要，支持容器跟踪镜像一键检查更新）与无 Docker 的 `uv_venv`（统一按源码快照安装、更新与离线迁移，API、部署节点与 `yoao-sdk` 校验同一源码快照，支持自定义 Git、受控目录与离线包，绑定类型化 OS 进程身份：`pid`、`pgid`、`start_ticks`、`host_boot_id`、`launch_generation`、`lockfile_sha256`），以及外部直连 HTTP 服务。统一异步移除入口（`POST /api/v1/admin/ml-integrations/plugins/installations/{id}/remove` → `202`）区分受管实例的 `uninstall` 与直连服务的 `disconnect`：一次确认后立即停止新派发（`disable` + `drain`），后台等待在途执行与 Tracker 范围精确退出并核对依赖后清理（外部直连断开不停止外部进程）；重复提交复用同一活动移除作业，超时或结果待确认时置 `uncertain` 并提供 `recheck` 复核。`disable` 在全部路由模式阻断新流，`quiesce` 须待全部在途执行与 Tracker 范围完成精确退出并返回 `safe_to_stop` 方可停机。
+- **跨宿主机重启恢复与三态治理（[ADR-0180](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0180-installable-inference-plugins.md)）**：本机容器模式安装持久化 `desired_state`（`running`/`stopped`）与单调递增 `intent_revision` 区分管理员主动停止与意外断电。仅当归属部署节点（`owner_node_id`）在新的 `host_boot_id` 上确认旧容器非运行且单调时间越过旧 GPU 准入令牌的 `token_expiry_high_water` 与租约硬期限后，GPU 仲裁器才允许提交 `termination_kind = "host_reboot"` 离线终止证明并定向结清残留租约与旧 `boot_id` 的 SAM3 `tracker`/`uncertain` 作用域；同次开机内的容器崩溃或 OOM 仍拒绝自动走离线接管。缺少历史 `host_boot_id` 的存量实例需先只读预检，再由 `super_admin` 签发一次性 `legacy_host_reboot_takeover` 作业接管。
+- **集中部署器、部署任务与 SSH 远端节点**：管理员可在插件市场集中配对部署器、轮换凭据、按节点/插件/状态分页核查与清理终态部署任务，并集中管理 SSH 远端节点（保留待确认命令并在目标失效时阻断误提交；桌面端在存在运行中任务时提示休眠与退出风险）。
 - **样本门禁更新与自动回滚**：插件更新统一按新安装身份拉起候选制品，经独立探活与固定样本真实推理验证后执行单次路由与项目服务池切流（旧任务保持原版本）；候选失败自动恢复旧制品并复测，复测失败停流并告警 `rollback_failed_halted`。
 - **安全档位与认证错误隔离**：默认使用 `PLUGIN_SECURITY_PROFILE=default`，放行回环与 RFC1918 私网并支持可选 Bearer 令牌，硬阻断公网明文 HTTP、元数据、链路本地与重定向；设为 `PLUGIN_SECURITY_PROFILE=strict` 时要求内网目标命中 `TRUSTED_INTERNAL_NETWORKS` 且强制携带 Bearer 令牌（不再使用独立的插件出网白名单）。预检与实际请求均固定 DNS 解析目标，拦截元数据、链路本地、危险 IPv6 映射及重定向绕过。插件侧返回 `401/403` 时以独立服务认证错误呈现并保留平台登录会话，绝不静默降级为匿名调用。
 - **远端节点一次性配对与自动数据路由**：远端 SSH 主机经 `/api/v1/admin/remote-nodes/*` 一次性确认主机指纹并安装受限 Ed25519 公钥（`restrict,port-forwarding,permitlisten="127.0.0.1:*"`），私钥由 `YOAO_MASTER_KEY` 派生的 `node_ssh_key_wrap` 子密钥封装保存；日常部署、更新与隧道自动复用，指纹漂移立即触发 `fingerprint_mismatch` 暂停操作，解除配对立即作废本地私钥、切断会话与授权并核验远端 `authorized_keys` 清理（离线标记 `cleanup_pending`）。平台分开检查「平台 → 模型」与「模型 → 输入」并按实际运行位置自动路由：同机用本地路径；远端先从模型实际进程/容器探测预签名 URL，直连可达直接走 `direct_url` 且不建隧道；仅当直连失败且节点已配对时才自动建立随机临时端口（`0`）的受限反向隧道，签发绑定项目、作业、对象版本、内容摘要与短有效期的单对象只读授权（不转发完整 API、对象存储、数据库或宿主目录，绝不把 `127.0.0.1`、容器域名或本地路径交给远端节点）。未配对 SSH 的外部直连服务不会被自动接管。
@@ -88,4 +91,4 @@ flowchart TD
 | `health_stale` | 健康检查超过有效期 | 刷新服务状态后重试；不需要重新批准权重 |
 | API 启动报指纹不匹配 | 根密钥与数据库不配套 | 停止写入，按[恢复步骤](/ops/upgrade-guide#master-key-cutover)找回原密钥和同批数据，不能用新钥覆盖 |
 
-实现入口：`apps/api/app/core/master_key.py`、`services/ml_client.py`、`services/ml_routing/`、`yoao_plugin_sdk.inference.runtime.plugin_service`；决策参考 [ADR-0050](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0050-ml-backend-service-pools-and-request-routing.md)。
+实现入口：`apps/api/app/core/master_key.py`、`apps/inference/src/yoao_inference/backend_transport.py`、`services/ml_routing/`、`yoao_plugin_sdk.inference.runtime.plugin_service`；决策参考 [ADR-0050](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0050-ml-backend-service-pools-and-request-routing.md) 与 [ADR-0221](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0221-plugin-only-inference-registration.md)。

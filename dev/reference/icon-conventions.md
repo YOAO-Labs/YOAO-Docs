@@ -3,7 +3,7 @@ title: 图标语义规范
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-10-19
+last_reviewed: 2026-12-29
 ---
 
 # 图标语义规范
@@ -55,6 +55,14 @@ last_reviewed: 2026-10-19
 - Topbar 智能切题 / Topbar 一键预标 / ToolDock SAM 文本子工具 / AIInspectorPanel AI 助手标题 / AIInspectorPanel 一键预标 / AIInspectorPanel SAM 文本提示标题 / BoxListItem 置信度徽章 / BoxRenderer 画布角标 / StatusBar AI 待审
 
 后续新业务请按表挑，**不要再把 sparkles 挂在 AI 操作按钮上**。
+
+## 插件品牌图标托管规范（`PluginBrandMark`）
+
+插件市场、模型目录与工作台工具栏展示的第三方/官方插件图标不再使用内联 `icon_data_url` 或前端静态 `public/plugin-icons/`，而是统一走内容寻址托管链路：
+
+- **清单契约与校验**：插件在 `manifest.json` 声明 `icon`（由 `Plugin-SDK` 与 `uv`/OCI 校验检查格式、体积与单色 SVG 规范，确保明暗主题下可读）。
+- **服务端内容寻址存储**：后端将核验后的插件图标写入内容寻址存储，通过 `icon_url` 交付（迁移 `0003_plugin_icons` 与 `0004_plugin_icon_owner_boundaries` 维护独立图标存储与归属边界）。
+- **前端统一渲染**：所有插件图标消费方统一使用共享组件 `PluginBrandMark` 渲染已核验的托管 `icon_url`，并在图标缺失或加载失败时安全回退至对应插件类别的语义图标。
 
 ## 添加新图标
 

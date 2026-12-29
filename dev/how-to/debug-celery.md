@@ -3,7 +3,7 @@ title: 调试 Celery 后台任务
 audience: [dev]
 type: how-to
 status: stable
-last_reviewed: 2026-10-19
+last_reviewed: 2026-12-29
 ---
 
 # How-to：调试 Celery
@@ -12,7 +12,7 @@ last_reviewed: 2026-10-19
 
 ## 队列与 Worker 服务映射
 
-平台按任务负载特性将后台任务划分为 7 个独立 Worker 服务与 1 个定时调度器（`celery-beat`）：
+平台按任务负载特性将后台任务划分为 8 个独立 Worker 服务与 1 个定时调度器（`celery-beat`）：
 
 | Compose 服务名                | 订阅队列（`-Q`）              | 核心消费职责                                                  |
 | ----------------------------- | ----------------------------- | ------------------------------------------------------------- |
@@ -23,15 +23,16 @@ last_reviewed: 2026-10-19
 | `celery-worker-export`        | `export`                      | 数据导出、训练数据版本构建与打包                              |
 | `celery-worker-image-pyramid` | `image-pyramid`               | 大图金字塔（DZI）切片生成                                     |
 | `celery-worker-gpu-control`   | `gpu.control`                 | GPU 生命周期控制与仲裁维护                                    |
+| `celery-worker-jobs-recovery` | `jobs.recovery`               | 启动预扫 `jobs_dispatch` 并消费持久化作业派发与恢复队列       |
 
-Celery 不会自动热重载挂载的 Python 源码。修改 Worker 或其调用的 Service 后，需要刷新实际消费队列的进程。训练数据构建走 `export`，自动训练与 Study 协调走 `default`；原生训练由独立执行器拉取，不存在 `training` 队列消费者。以 `apps/api/app/workers/celery_app.py` 的 `task_routes` 和 Compose 的 `-Q` 为准。
+Celery 不会自动热重载挂载的 Python 源码。修改 Worker 或其调用的 Service 后，需要刷新实际消费队列的进程。训练数据构建走 `export`，自动训练与 Study 协调走 `default`；原生训练由独立执行器拉取，不存在 `training` 队列消费者。路由与定时真值分别在 `apps/api/app/modules/jobs/queue_routes.json`、`apps/api/app/assembly/modules/*.py` 与 Compose 的 `-Q`（`celery_app.py` 另包含 D3a 跨平台池守卫：仅非 Windows 的 `prefork`/`processes` 池启用 `worker_max_memory_per_child`）。
 
 ## 本地单进程调试启动
 
 若希望在宿主机终端直接启动某个队列的 Worker 以便挂载断点或观察实时日志：
 
 ```bash
-docker compose up -d redis postgres minio
+docker compose up -d redis postgres rustfs
 cd apps/api
 uv run celery -A app.workers.celery_app worker -l info -Q default,media,export
 ```

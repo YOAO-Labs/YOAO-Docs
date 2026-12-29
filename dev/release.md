@@ -2,7 +2,7 @@
 audience: [dev]
 type: how-to
 status: stable
-last_reviewed: 2026-12-28
+last_reviewed: 2026-12-29
 ---
 
 # 发布流程
@@ -41,6 +41,14 @@ last_reviewed: 2026-12-28
 [官方插件发布工作流](https://github.com/YOAO-Labs/YOAO-Plugins/blob/main/.github/workflows/plugin-python.yml)支持通过 `plugins` 参数按需增量打包单个或多个插件，产出 `catalog-YYYY.MM.DD` Release（标题 `YOAO Plugins Catalog YYYY.MM.DD`）并回写顶层 `catalog-index.json`。目录列出插件不代表当前目标已有可下载的包或有权拉取镜像；缺少匹配制品时，不要拼接 URL 或复用其他设备的包。
 
 [候选验证工作流](https://github.com/YOAO-Labs/YOAO/actions/workflows/release-verify.yml)验证 API/Web 镜像、Web `dist` 与 Python SDK，产出 `rc-verification-receipt.json`（默认推送候选镜像到 GHCR 供正式发布按摘要晋级）。`weekly-gate` 接受 `dev` 分支上最近一次完整全量 CI（周定时 `schedule` 或手动全量 `workflow_dispatch`，后者会自动收敛已修复的 `ci-nightly` 阻断 issue）。正式发布时由 [release-publish.yml](https://github.com/YOAO-Labs/YOAO/actions/workflows/release-publish.yml) 校验 RC 收据、晋级 GHCR 镜像、打包三端桌面安装程序并创建 `YOAO v<version>` Release。安装后的文件归属见[宿主机与 SSH 端点](../ops/deploy/ml-backend-maintenance#artifact-paths)。
+
+### 桌面端签名与校验策略 {#desktop-signing}
+
+详见主仓 [CODE_SIGNING_POLICY.md](https://github.com/YOAO-Labs/YOAO/blob/dev/CODE_SIGNING_POLICY.md)：
+
+- **Linux AppImage**：由 `desktop-package.yml` 自动使用 YOAO 独立 OpenPGP 公钥（`apps/desktop/packaging/keys/yoao-release-signing-key.asc`，指纹 `ADE6955DA4CC30FD8C5EAE5A2EC0BD46F9558E95`）生成分离签名，下载后同时核对 `SHA256SUMS` 与 GPG 签名。
+- **Windows 安装程序与便携包**：当前预览版尚未获得 SignPath Foundation 审批（`Get-AuthenticodeSignature` 预期为 `NotSigned`），发布页通过 `SHA256SUMS` 校验文件完整性；未来启用签名后范围仅覆盖 NSIS 安装程序（`*-windows-amd64-setup.exe`）与源码编译的 Rust 宿主 `resources\bin\yoao-host.exe`（排除 `electron.exe` 及第三方运行时/DLL），且仅限 GitHub-hosted runner 上的 `desktop-package.yml` 产出物送签。
+- **macOS**：`.dmg` 随附 `SHA256SUMS`，且 `strict_release=true` 门禁核验内嵌运行时、签名/公证与许可合规（macOS 内嵌 LGPL FFmpeg 不含 `libx264`，使用 OpenH264 编码，见 [ADR-0222](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0222-personal-runtime-dependencies.md)）。
 
 ## SDK 发布与下游更新 {#sdk-rollout}
 
