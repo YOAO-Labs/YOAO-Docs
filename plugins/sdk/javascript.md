@@ -60,12 +60,12 @@ const tokens = validateThemeTokens({
 可直接从 npm 安装（`npm install @yoao/plugin-sdk`），或在 [Plugin-SDK 源码](https://github.com/YOAO-Labs/Plugin-SDK/tree/main/packages/js)的 `packages/js` 目录直接通过 Node.js（`>=20`）运行 `node ./src/cli.mjs`：
 
 ```sh
-# 从 npm 安装依赖包
+# 从 npm 安装依赖包（本地安装到 ./node_modules/.bin）
 npm install @yoao/plugin-sdk
 
-# 使用 CLI 校验清单或主题 Token 文件
-yoao-plugin-js validate ./manifest.json
-yoao-plugin-js validate-theme ./tokens.json
+# 通过 npx 调用本地 CLI 校验清单或主题 Token 文件（全局安装后可直接运行 yoao-plugin-js）
+npx yoao-plugin-js validate ./manifest.json
+npx yoao-plugin-js validate-theme ./tokens.json
 
 # 在 Plugin-SDK/packages/js 目录运行原生测试
 node --test test/sdk.test.mjs
