@@ -2,7 +2,7 @@
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-10-19
+last_reviewed: 2026-12-29
 ---
 
 # 状态机总览
@@ -99,7 +99,7 @@ last_reviewed: 2026-10-19
 关键点：
 
 - 失败或取消版本可基于同一冻结快照重试，沿用既有序号（`ordinal`）与版本 ID，仅在 `training_dataset_versions.attempt_id` 上分配新 UUID 并写入 `attempts/{attempt_id}/dataset.zip`。
-- 终态且无下游实验或子版本引用的数据版本，可通过 `training_storage_deletions` 两阶段清理意图表安全删除数据库记录与 MinIO 对象。
+- 终态且无下游实验或子版本引用的数据版本，可通过 `training_storage_deletions` 两阶段清理意图表安全删除数据库记录与对象存储（RustFS / S3）对象。
 - 序号（`next_ordinal`）在所属 `(project_id, canonical_task)` 版本流内严格单调递增，失败与取消版本占号不回收。
 
 ### 训练实验与执行尝试（TrainingRun & Attempt）

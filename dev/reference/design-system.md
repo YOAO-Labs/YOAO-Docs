@@ -3,7 +3,7 @@ title: 设计系统（Design System）
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-17
+last_reviewed: 2026-12-29
 ---
 
 # 设计系统（Design System）
@@ -205,8 +205,9 @@ pnpm --filter web lint
 
 ### 共享表单、弹窗与详情抽屉约定
 
-- **共享参数表单（`SchemaForm`、`VariantSelector`、`PreannotateConfigForm`）**：`SchemaForm` 默认 `columns={1}`（保护 300px 工作台窄栏），在宽工作区与弹窗中通过 `columns={2}` 开启双列网格；有界滑块同步渲染紧邻的精确数字输入框（失焦或回车钳制范围）。`VariantSelector` 在宽视图通过 `presentation="cards"` 且选项数 `<= 5` 时渲染 `@ui-sdk/react/radio` 横向单选卡片（显式展示显存、档位、推荐标识与说明），下拉态选项标签保持简洁不塞入长说明。`PreannotateConfigForm` 在 `layout="workspace"` 下将 `PresetRow` 内嵌于推理参数标题栏右侧。
-- **弹窗固定底栏与无嵌套卡片**：内容较长的操作或新建弹窗统一将主次按钮放入 `<Modal footer={...}>` 固定底栏；宽模态内部的右侧摘要 `<aside>` 用竖向分割线（`border-s`）划分而非再套带边框圆角卡片，遵守全站反嵌套卡片门禁。
+- **共享参数表单（`SchemaForm`、`VariantSelector`、`PreannotateConfigForm`）**：`SchemaForm` 默认 `columns={1}`（保护 300px 工作台窄栏），在宽工作区与弹窗中通过 `columns={2}` 开启双列网格；有界滑块同步渲染紧邻的精确数字输入框（失焦或回车钳制范围）；交互参数 Schema 支持 `x-ui` 展示提示以控制工作台 `InteractiveToolBar` 分区，且 `x-ui` 不影响服务池能力指纹。`VariantSelector` 在宽视图通过 `presentation="cards"` 且选项数 `<= 5` 时渲染 `@ui-sdk/react/radio` 横向单选卡片（显式展示显存、档位、推荐标识与说明），下拉态选项标签保持简洁不塞入长说明。`PreannotateConfigForm` 在 `layout="workspace"` 下将 `PresetRow` 内嵌于推理参数标题栏右侧；工作台另支持交互预设（`ToolDock` 与 `InteractiveToolBar` 严格绑定当前模型与会话代次）。
+- **页面副标题收敛与无首屏抢焦**：密集管理页（如插件部署器与 SSH 远端节点页）可将辅助说明收敛为标题右侧的 `InfoHint` 帮助图标，且禁止在页面首次挂载时强制将键盘焦点落到标题上。
+- **弹窗固定底栏与无嵌套卡片**：内容较长的操作、详情、配对或确认弹窗统一将主次按钮放入 `<Modal footer={...}>` 固定底栏；宽模态内部的右侧摘要 `<aside>` 用竖向分割线（`border-s`）划分而非再套带边框圆角卡片，遵守全站反嵌套卡片门禁。
 - **列表项详情抽屉**：在线学习末端详情优先在列表页通过右侧贴边 `Sheet`（`sm:max-w-2xl`，URL 同步 `?drawer=`）承接并提供「独立页查看」直达独立路由，避免连续查看多条记录时反复整页跳出。
 
 | 层级     | 组件／元素            | 字号阶梯                    | 用途                       |

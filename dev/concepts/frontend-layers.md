@@ -2,12 +2,12 @@
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-10-19
+last_reviewed: 2026-12-29
 ---
 
 # 前端分层
 
-前端应用位于 `apps/web/`（包名 `web`，路径别名 `@/*` → `apps/web/src/*`），采用 React 18 + TypeScript + Vite + React Router 构建。
+前端应用位于 `apps/web/`（包名 `web`，路径别名 `@/*` → `apps/web/src/*`），采用 React 18 + TypeScript + Vite + React Router 构建。仓库 `pnpm-workspace.yaml` 另包含 `apps/desktop/`（Electron 个人桌面壳层），通过预加载桥接（`apps/desktop/src/preload/`）与 `apps/web/src/components/desktop/DesktopBridgeHost.tsx` 协同窗口焦点、目录授权、诊断信息与受控 `yoao-asset://` 直读。
 
 ## 核心依赖方向
 
@@ -20,7 +20,7 @@ pages (路由页面与领域工作流)
 
 ## 1. 页面与工作台分层（`src/pages/`）
 
-普通管理页面按「一个路由模块一个目录」组织（如 `Projects/`、`Training/`、`ModelMarket/`、`AIPreAnnotate/`、`Review/`），通常拆分为：
+普通管理页面按「一个路由模块一个目录」组织（如 `Projects/`、`Training/`、`ModelMarket/`、`PluginMarket/`、`RemoteNodes/`、`AIPreAnnotate/`、`Review/`、`Admin/`），通常拆分为：
 
 - 页面主组件与局部子组件（`components/`）
 - URL 查询参数纯函数解析器（`*UrlState.ts`，无网络副作用，配独立单测）

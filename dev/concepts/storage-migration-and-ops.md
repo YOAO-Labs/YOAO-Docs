@@ -3,12 +3,12 @@ title: 对象存储迁移、站点 Agent 与容量观测架构
 audience: [dev, ops]
 type: explanation
 status: stable
-last_reviewed: 2026-10-26
+last_reviewed: 2026-12-29
 ---
 
 # 对象存储迁移、站点 Agent 与容量观测架构
 
-本页说明对象存储受控迁移（清单、可恢复复制、维护窗口、源端封闭、读取映射与九用途原子切换/回滚）、只读站点 Agent 与显式引用副本，以及六分类对象占用盘点、增量对账与来源故障/观测率架构。
+本页说明对象存储受控迁移（清单、可恢复复制、维护窗口、源端封闭、读取映射与九用途原子切换/回滚）、只读站点 Agent 与显式引用副本，以及六分类对象占用盘点、增量对账与来源故障/观测率架构。（文中提及的 `0209`–`0267` 等历史迁移编号现已统一归并入 `alembic/versions/0001_baseline.py`，保留编号仅作设计溯源。）
 
 关联文档：[存储位置、连接器与用途绑定](./storage-connections) · [数据集、目录来源与增量同步](./dataset-sources-and-sync) · [原件验证读取、缓存与保留回收](./original-access-and-retention) · [迁移清单与切换运维](/ops/deploy/storage-migration-inventory)。
 
@@ -23,7 +23,7 @@ last_reviewed: 2026-10-26
 
 ### 原生源端写入封闭
 
-运维命令 `scripts/storage_source_fence.py` 通过私有 Journal、固定拒写入口与完整源进程退出封闭已签发 URL 与在途写入（限定本机回环 HTTP、单实例固定 MinIO 构建与登记 Docker 拓扑；不写应用库、不提供 HTTP 导入证明，见[MinIO 原生源端封闭](/ops/deploy/storage-migration-inventory#minio-原生源端封闭)）。
+运维命令 `scripts/storage_source_fence.py` 通过私有 Journal、固定拒写入口与完整源进程退出封闭已签发 URL 与在途写入（限定本机回环 HTTP、单实例固定 MinIO 迁移源与登记 Docker 拓扑；默认新部署已切换为 RustFS 1.1.0；不写应用库、不提供 HTTP 导入证明，见[MinIO 原生源端封闭](/ops/deploy/storage-migration-inventory#minio-原生源端封闭)）。
 
 ### 最终清单与复制封存
 
