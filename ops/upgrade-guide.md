@@ -3,7 +3,7 @@ title: 版本升级指南
 audience: [ops]
 type: how-to
 status: stable
-last_reviewed: 2026-12-24
+last_reviewed: 2026-12-29
 ---
 
 # 版本升级指南
@@ -14,16 +14,16 @@ last_reviewed: 2026-12-24
    ```bash
    docker exec ai-annotation-platform-postgres-1 pg_dump -U user annotation > backup-$(date +%Y%m%d).sql
    ```
-   同步备份 MinIO 九用途桶（版本化输入桶须保留 `VersionId`）、加密密钥与私有环境文件；通知用户进入维护窗口（当前不支持两版 API 并行滚动升级）。
-2. **确认部署归属并停旧写入**：核对 checkout、Compose 项目、挂载与队列消费者，停止写入口并排空 API / Worker / Beat 在途任务。
+   同步备份 S3 对象存储（默认 RustFS，或既有的 MinIO / SeaweedFS）九用途桶（版本化输入桶须保留 `VersionId`）、加密密钥与私有环境文件；通知用户进入维护窗口（当前不支持两版 API 并行滚动升级）。
+2. **确认部署归属并停旧写入**：核对 checkout、Compose 项目（如默认开发项目、`yoao-development` 或 LAN 生产 `yoao-production`）、挂载与队列消费者，停止写入口并排空 API / Worker / Beat 在途任务。
 3. **检查构建输入变化并更新代码**：
    ```bash
    git fetch --tags origin
    git diff <deployed-commit>..<target-tag> -- apps/api/pyproject.toml apps/api/uv.lock \
-     apps/web/package.json pnpm-lock.yaml packages infra/docker \
-     apps/*-backend/Dockerfile docker-compose*.yml
+     apps/web/package.json pnpm-lock.yaml packages infra/docker infra/compose \
+     docker-compose*.yml
    ```
-   共享包、依赖或 Dockerfile 变化时必须重建消费镜像（仅改挂载源码无需重建，但 Celery 不会热重载，环境变量变化须重建容器而非 `restart`）。
+   共享包、依赖或 Dockerfile 变化时必须重建消费镜像（仅改挂载源码无需重建，但 Celery 不会热重载，环境变量变化须重建容器而非 `restart`）。官方推理与训练插件镜像由 [YOAO-Plugins](https://github.com/YOAO-Labs/YOAO-Plugins) 与插件部署器独立维护，不再随主仓构建。
 4. **先显式执行迁移**：使用迁移账号，按[当前库版本](#baseline)选择命令，确认数据库已到唯一的 head。
    - 从 Redis 导出锁升级至 PostgreSQL advisory lock 前，须先排空停止旧导出 worker（两类锁不互斥）。
 5. **同步启动匹配版本并验证**：启动 API / 全部 Worker / Beat / Web 后验证健康（开发默认地址）：
@@ -44,9 +44,28 @@ last_reviewed: 2026-12-24
 - **合并前的开发库**：不支持原地升级。旧链也使用过 `0001`，仅看版本号不能判断是否兼容。保留原库和备份，改用独立空库安装。新库不会自动导入旧数据。
 - **非空库缺版本、版本未知、多头或迁移来源不明**：停止升级，核查原部署和备份。不要 `stamp`、改版本表或执行基线 SQL 覆盖现有库。
 
-升级后用 `alembic current` 和 `alembic heads` 核对版本，再按部署重放受限角色授权并验证。基线不支持向下迁移。回退时须恢复同一停写点的数据库、对象和密钥，再启动配套的旧程序。
+升级后用 `alembic current` 和 `alembic heads` 核对版本，再按部署重放受限角色授权并验证。当前所有迁移均为线性前向迁移（由 `scripts/alembic_migration_policy.py` 校验，无分支合并、不支持向下迁移）。回退时须恢复同一停写点的数据库、对象和密钥，再启动配套的旧程序。
 
-使用 `pg-lan-production-grants.sql` 的环境须为普通应用账号重新执行该授权脚本。确认该账号不能直接读取或删除 `public.project_task_views` 中的记录。用户仍可通过平台管理有权访问的任务视图；删除项目时，该项目的视图会一并删除。
+### 当前迁移链（`0001`–`0004`）
+
+| 迁移 | 文件 | 变更内容与升级要求 |
+| --- | --- | --- |
+| `0001` | `0001_baseline.py` | 完整基线 schema 与库级初始状态（整合历史开发迁移；拒绝在非空无版本库执行，不支持降级） |
+| `0002` | `0002_plugin_w1_w5_blockers.py` | 新增 `yoao_inference_routing_v1.scopes.personal_default`、按项目模态过滤个人版默认推理路由并修复 `needs_reauth` 安装投影；升级后刷新 API 与 Worker |
+| `0003` | `0003_plugin_icons.py` | 新增内容寻址插件图标表 `yoao_settings_v1.plugin_icons` 与制品绑定 `icon_url` 列，自动迁移库内历史 `icon_data_url` |
+| `0004` | `0004_plugin_icon_owner_boundaries.py` | 将插件图标跨模块引用检查隔离至各拥有模块的 `SECURITY DEFINER` 谓词（`yoao_{inference_topology,labeling,learning,identity}_v1.plugin_icon_referenced`）；升级后须重放授权脚本 |
+
+PostgreSQL 授权脚本已统一命名为 `infra/docker/pg-*-{grants,revoke,verify}.sql`（替代旧 `m2b-runtime-grants.sql`、`module-data-grants.sql` 等）。应用 `0003`/`0004` 后按部署类型重放授权并验证：
+- **模块 owner 库**：先跑 `infra/docker/pg-module-owners-grants.sql`，再跑 `infra/docker/pg-ordinary-runtime-grants.sql` 与 `infra/docker/pg-ordinary-runtime-verify.sql`。
+- **LAN 生产库**：为普通应用账号重新执行 `infra/docker/pg-lan-production-grants.sql`，确认普通应用账号不能直接读取或删除 `public.project_task_views` 中的记录（用户仍可通过平台管理有权访问的任务视图，删除项目时一并清理），且已获得 `yoao_settings_v1.*plugin_icon*` 执行授权。
+
+### 运行时与基础设施升级要点（2026-12）
+
+- **S3 环境变量统一重命名与默认切换 RustFS 1.1.0**：原 `MINIO_*` 环境变量与配置键已统一重命名为 `S3_*`（`S3_ENDPOINT`、`S3_ENDPOINT_DOCKER`、`S3_ACCESS_KEY`、`S3_SECRET_KEY`、`S3_PUBLIC_URL`、`S3_USE_SSL`、`S3_DATA_DIR` 及各桶变量）。开发与生产基础 Compose 默认服务已切换为 `rustfs`（数据卷 `rustfsdata`；`infra/compose/docker-compose.hostvols.yml` 对应 `${DATA_ROOT}/infra/rustfs`）。保留既有 MinIO 实例时显式配置 `S3_ENDPOINT`，**切勿将旧 `miniodata` 卷直接挂载给 RustFS**。
+- **团队版与个人版统一通过插件接入推理服务（ADR-0221）**：API 启动不再按环境变量自动同步推理地址，已移除 `ML_BACKEND_DEFAULT_URL`、`ML_BACKEND_OBSERVE_URLS` 以及独立推理服务的 `registry_ingress` 能力与全部 `INFERENCE_REGISTRY_INGRESS_*` / `INFERENCE_RUNTIME_REGISTRY_INGRESS_*` 凭据（`INFERENCE_REQUIRED_CAPABILITIES` 缩减为 7 项，`pg-module-owners-grants.sql` 角色数由 18 减为 17）。旧式仅靠环境变量同步的推理服务须核对项目依赖、清理旧记录后，在插件市场重新安装或通过「连接已有服务」校验 `manifest.json` 接入。
+- **官方格式适配器沙箱卷（`format_adapter_artifacts`）**：生产与 LAN Compose 新增 `format_adapter_artifacts` 命名卷与 `FORMAT_ADAPTER_ARTIFACTS_DIR=/var/lib/yoao/format-adapter-artifacts`（`api` 读写，`celery-worker` 与 `celery-worker-export` 只读，且三者启用 `seccomp:unconfined` 与 `apparmor:unconfined` 以支持容器内 `bwrap` 沙箱）。官方格式适配器改为按需从官方插件仓库拉取，不再打入主仓镜像。
+- **历史 `uv` 推理插件实例离线升级与迁移**：将既有 Runner 托管的 `uv` 实例迁至统一的 `uv` 源码安装与离线 wheelhouse 契约时，在同时挂载平台队列目录与全部部署器状态根（含 SSH 控制端）的主机使用 `apps/api/.venv/bin/python scripts/ops/migrate_uv_plugin_instances.py` 依次执行 `inventory` → `migrate`（异常回退用 `restore --backup-manifest`；`--backup-root` 须为独立 `0700` 私有目录且位于状态根与队列目录之外）。
+- **systemd 单元与 Compose 项目名收敛为 `yoao-*`**：LAN 生产默认项目名已由 `aap-production` 更名为 `yoao-production`；`infra/systemd/` 下模板已统一命名为 `yoao-development-*`、`yoao-production-health.{service,timer}`、`yoao-host*`、`yoao-plugin-deployer.service.in` 与 `yoao-training-executor@.service.in`。升级宿主机守护定时器时按新单元名重装并停用旧 `aap-*` 单元。
 
 ## 关键迁移门禁
 
@@ -90,7 +109,7 @@ pnpm dev:worktree -- exec --mode dev -- sh -c \
 | Identity Admission / Mail / 通知 publisher | API 默认内嵌签发。已有外部签发器的部署保留其地址和控制凭据。停用旧邮件进程与 kick 任务，启用 `identity-mail-v2` 后移除旧 Mail DSN、`mail-v2` profile 和 API/worker 的 `SMTP_PASSWORD(_FILE)` |
 | 独立 Notifications socket / publisher | 删 `NOTIFICATION_SOCKET_*`，反代指向 API；仅 publish-only 隔离时启用新发布 overlay |
 | Assets Catalog / Source / Media | 退役 Catalog HTTP 与 `ASSETS_CATALOG_*`；按 `ASSETS_{VIDEO,IMAGE}_EXECUTOR` 与[媒体执行角色](./deploy/docker-compose#media-executor-provisioning)装配；自定义 S3/SFTP 走[Source 边界](./deploy/docker-compose#source-registered-io) |
-| 独立 Inference Registry / Health / Probe | 合并指向同一私网 `inference:8768`，各用途 bearer / 窄 SQL LOGIN / GPU Redis / 签名文件继续分离 |
+| 独立 Inference Registry / Health / Probe | 合并指向同一私网 `inference:8768`，各用途 bearer / 窄 SQL LOGIN / GPU Redis / 签名文件继续分离；`registry_ingress` 能力与对应凭据已移除（ADR-0221），自定义配置须从 `INFERENCE_REQUIRED_CAPABILITIES` 删除该项 |
 | Audit | 保持 Beat 与维护 worker（一次性 CLI 不替代定时归档） |
 
 - **迁移与恢复授权顺序**：迁移 LOGIN 跑 `alembic upgrade head` →（采用 NOLOGIN owner 的库）跑 `psql -X -v ON_ERROR_STOP=1 … -f infra/docker/pg-module-owners-grants.sql`（含九用途迁移预览依赖的 Assets owner 校验）→ 安装普通运行档与各窄角色授权。隔离新库恢复须先撤销 PUBLIC 连接与 TEMP，再 `pg_restore --no-owner --no-privileges`，然后完整重放上述授权并核对运行 LOGIN 对私表 / 列 / 分区 / MV / 序列零有效权限，以及普通账号无法开封推理后端令牌。

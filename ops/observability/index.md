@@ -3,12 +3,12 @@ title: 可观测性 / 运维监控
 audience: [ops, dev]
 type: reference
 status: stable
-last_reviewed: 2026-10-26
+last_reviewed: 2026-12-29
 ---
 
 # 可观测性 / 运维监控
 
-FastAPI `/metrics` 暴露 Prometheus 指标。管理员可在 `/admin/health?tab=performance` 查看推理资源，超级管理员还可在服务健康视图查看 DB、Redis、MinIO 和 Celery 探测。
+FastAPI `/metrics` 暴露 Prometheus 指标。管理员可在 `/admin/health?tab=performance` 查看推理资源，超级管理员还可在服务健康视图查看 DB、Redis、S3（RustFS / MinIO，健康探针路径保留 `/health/minio`）和 Celery 探测。
 
 ## 核心指标与隐私边界
 
@@ -60,14 +60,14 @@ Grafana 自动加载数据源（`infra/grafana/provisioning/`）与仪表盘 `An
 ## 存储与数据集运维观测
 
 - **平台桶快照与分类（`GET /api/v1/storage/buckets`）**：只读返回最近 `storage_usage` 盘点结果（无在线 HEAD/LIST）、6 类归属小计 `breakdown`、26 类生产者增量账目 `accounting` 与对账摘要 `reconciliation`（未知保持 `null`/`partial` 不渲染为 0）。
-- **15 分钟停滞提示（`0259`）**：扫描 / 登记 / 质量 / 盘点 / 迁移复制等长任务超 15 分钟未推进时展示停滞提示（不自动释放物理许可）。
-- **每日 UTC 回源率（`0261`）与去重故障状态（`0249`）**：`GET /api/v1/storage-locations/{id}/faults` 返回当日 UTC `original_read` / `preview_generate` 成功率与按范围去重的 `active/recovered` 故障（仅状态转换记 `storage.fault` / `storage.fault.recovered` 审计）。详见[受控存储位置 API](/api/guides/storage-locations)。
+- **15 分钟停滞提示（已并入 `0001` 基线，原 `0259`）**：扫描 / 登记 / 质量 / 盘点 / 迁移复制等长任务超 15 分钟未推进时展示停滞提示（不自动释放物理许可）。
+- **每日 UTC 回源率（原 `0261`）与去重故障状态（原 `0249`）**：`GET /api/v1/storage-locations/{id}/faults` 返回当日 UTC `original_read` / `preview_generate` 成功率与按范围去重的 `active/recovered` 故障（仅状态转换记 `storage.fault` / `storage.fault.recovered` 审计）。详见[受控存储位置 API](/api/guides/storage-locations)。
 
 ## 关键文件索引
 
 | 主题 | 路径 |
 | --- | --- |
-| Metrics / Raster Mask / 健康聚合 | `apps/api/app/observability/{metrics,raster_mask}.py` · `apps/api/app/api/v1/admin_system_health.py` |
+| Metrics / Raster Mask / 健康聚合 | `apps/api/app/observability/{metrics,raster_mask,mask_ai}.py` · `apps/api/app/api/v1/admin_system_health.py` |
 | HTTP SD 端点与路由诊断 | `apps/api/app/api/v1/internal.py` · `apps/api/app/services/ml_routing/{diagnostics,metrics}.py` |
 | Prometheus / Alertmanager / Grafana | `infra/prometheus/{prometheus,alerts}.yml` · `infra/alertmanager/alertmanager*.yml` · `infra/grafana/` |
-| Sentry 初始化与 `/metrics` 挂载 | `apps/api/app/main.py:22-45, 108-130` |
+| Sentry 初始化与 `/metrics` 挂载 | `apps/api/app/main.py`（`_sentry_before_send` 与 `@app.get("/metrics")`） |

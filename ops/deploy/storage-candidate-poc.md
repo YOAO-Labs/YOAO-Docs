@@ -3,12 +3,12 @@ title: 对象存储候选本地验证
 audience: [ops, dev]
 type: how-to
 status: stable
-last_reviewed: 2026-10-25
+last_reviewed: 2026-12-29
 ---
 
 # 对象存储候选本地验证
 
-`verify_storage_candidates.py` 在独立短期容器中顺序验证锁定的 SeaweedFS 与 RustFS 构建（输入固定 `scripts/storage_s3_candidates.lock.json`），不读 `.env`、不连业务库或现有 MinIO。`selection_ready` 与 `production_ready` 始终为 `false`。
+平台默认 Compose、CI 与测试夹具现已切换为 **RustFS 1.1.0**（环境变量统一为 `S3_*`，随附 `scripts/s3_admin_cli.py` 与 `/usr/bin/rc`）。`verify_storage_candidates.py` 保留为独立短期容器基准工具，按 `scripts/storage_s3_candidates.lock.json` 顺序验证锁定的 SeaweedFS 4.49 与 RustFS 1.0.3 候选构建，不读 `.env`、不连业务库或现有 S3 实例；报告中的 `selection_ready` 与 `production_ready` 始终为 `false`。
 
 ## 运行与清理
 
@@ -43,13 +43,7 @@ PYTHONDONTWRITEBYTECODE=1 apps/api/.venv/bin/python \
 
 ## Native 输出目标的单独资格
 
-验证 Native 回收必需的有界 `ListMultipartUploads`、重启完整枚举、条件删与受限 IAM 策略（复用锁定 SeaweedFS 镜像，仅发布自有 Docker bridge 私有网关）：
+Native 金字塔回收要求目标对象存储具备有界 `ListMultipartUploads`、重启后双游标完整枚举、条件删与受限 IAM 策略（策略**必须显式拒绝 `AbortMultipartUpload` 与 `ListMultipartUploadParts`**，避免 `PutObject` 扩权）。
 
-```bash
-apps/api/.venv/bin/python scripts/verify_native_storage_contract.py \
-  --manifest /tmp/native-storage-owner.json \
-  --report /tmp/native-storage-contract.json
-```
-
-- 实测 122 个上传按 `100 + 22` 分页，重启后双游标续页一致；条件读写删、精确旧版本删除、媒体缓存绑定探针（`media_cache_storage_target.probe_target`）与受限策略全部通过。策略**必须显式拒绝 `AbortMultipartUpload` 与 `ListMultipartUploadParts`**（缺拒绝时该构建会将 `PutObject` 扩权）。
-- **普通 Native 整链验收**：`tests/test_native_pyramid_lifecycle_live.py` 位于独占 `native-lifecycle` profile（先跑上述合同并退休资源，再建新 Native 提供方验证 A→B 切换、独立读与回收；不替代 8K 浏览器、通用 S3 选型或生产容量验收）。
+- 早期一次性本地合同驱动脚本 `verify_native_storage_contract.py` 与独占 profile 用例 `test_native_pyramid_lifecycle_live.py` 已随仓库脚本清理退役；当前自动化验证由 `scripts/tests/test_storage_s3_contract.py` 与 `apps/api/tests/test_native_pyramid_read_permits.py` 持续覆盖。
+- 实测历史基线中 SeaweedFS 122 个上传按 `100 + 22` 分页，重启后双游标续页一致，条件读写删、精确旧版本删除与媒体缓存绑定探针全部通过；生产启用 Native 回收前仍须按实际目标存储版本核验上述合同。

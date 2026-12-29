@@ -2,7 +2,7 @@
 audience: [dev, ops]
 type: how-to
 status: stable
-last_reviewed: 2026-12-25
+last_reviewed: 2026-12-29
 ---
 
 # 开发部署（本地）
@@ -11,8 +11,8 @@ last_reviewed: 2026-12-25
 
 ## 1. 运行形态
 
-- **本机无 Docker 直连（推荐）**：通过 `pnpm setup` 自动完成子模块、依赖、凭据、本机 PostgreSQL 16+ / Redis 7+ / S3（`rustfs`、`minio` 或 `seaweedfs`）初始化、Alembic 迁移与 6 个受限角色授权，并写入 `~/.local/share/yoao-dev/host/runtime.json`；日常用 `pnpm dev:up` / `pnpm dev:status` / `pnpm dev:logs <service>` / `pnpm dev:down` 管理宿主机 API、8 个带 `bwrap` 隔离的 Celery worker 与单实例 Beat，另起 `pnpm dev:web`（端口被占用时指定 `PORT=3002 pnpm dev:web`）。
-- **Docker Compose（`docker-compose.yml`）**：`postgres :5432`、`redis :6379`、`minio :9000/:9001`、`mailpit :1025/:8025`、8 类 Celery worker 与单实例 `celery-beat`（9 个服务共用构建镜像 `${YOAO_API_IMAGE:-yoao-api:local}`；如需在容器内复用宿主机 `known_hosts`，在 `.env` 设置 `SSH_KNOWN_HOSTS_FILE=~/.ssh/known_hosts`，留空默认只读挂载 `/dev/null` 拒绝未知主机）。其中 `celery-worker-jobs-recovery` 使用镜像内的源码，其余 7 类 worker 和 Beat 挂载 `./apps/api:/app`；宿主机另起 `uvicorn :8000 --reload` 与 `vite :3000`。
+- **本机无 Docker 直连（推荐）**：通过 `pnpm setup` 自动完成子模块、依赖、凭据、本机 PostgreSQL 16+ / Redis 7+ / S3（`rustfs`、`minio` 或 `seaweedfs`）初始化、Alembic 迁移、6 个受限角色授权与幂等注入默认本地超管（`admin` / `123456`），并写入 `~/.local/share/yoao-dev/host/runtime.json`；日常用 `pnpm dev:up` / `pnpm dev:status` / `pnpm dev:logs <service>` / `pnpm dev:down` 管理宿主机 API、8 个带 `bwrap` 隔离的 Celery worker 与单实例 Beat，另起 `pnpm dev:web`（端口被占用时指定 `PORT=3002 pnpm dev:web`）。
+- **Docker Compose（`docker-compose.yml`）**：`postgres :5432`、`redis :6379`、`rustfs :9000/:9001`（默认 RustFS 1.1.0，S3 兼容）、`mailpit :1025/:8025`、8 类 Celery worker 与单实例 `celery-beat`（9 个服务共用构建镜像 `${YOAO_API_IMAGE:-yoao-api:local}`；如需在容器内复用宿主机 `known_hosts`，在 `.env` 设置 `SSH_KNOWN_HOSTS_FILE=~/.ssh/known_hosts`，留空默认只读挂载 `/dev/null` 拒绝未知主机）。其中 `celery-worker-jobs-recovery` 使用镜像内的源码，其余 7 类 worker 和 Beat 挂载 `./apps/api:/app`；宿主机另起 `uvicorn :8000 --reload` 与 `vite :3000`。
 
 > 开发端口默认绑本机，切勿暴露公网（见[端口暴露与网络安全](/ops/deploy/network-security)）。
 
@@ -40,11 +40,11 @@ pnpm dev:web            # 启动前端开发服务器
 从 `.env.example` 创建 `.env`，先仅起基础设施，避免 worker 在未授权数据库上启动：
 
 ```bash
-docker compose up -d --wait postgres redis minio mailpit
+docker compose up -d --wait postgres redis rustfs mailpit
 ```
 
-- **Mailpit**：只收不发（`http://localhost:8025`）；`identity-mail-v2` 用 `mailpit:1025`，宿主机 SMTP 测试用 `localhost:1025`。`monitoring` 与 `gpu*` profile 默认关闭。
-- **共享 MinIO / 历史数据**：共用 MinIO 时为开发 API/Celery 配仅限开发桶的 `S3_ACCESS_KEY`/`S3_SECRET_KEY`，勿用应用凭据重建共享服务；有历史数据时核对宿主 `S3_ENDPOINT`、容器 `S3_ENDPOINT_DOCKER` 与 Vite `S3_PROXY_TARGET`（浏览器 `/minio` 代理需与签名 Host 匹配），且为导出桶授予 `s3:GetBucketVersioning`（即使未开版本控制）。
+- **Mailpit**：只收不发（`http://localhost:8025`）；`identity-mail-v2` 用 `mailpit:1025`，宿主机 SMTP 测试用 `localhost:1025`。`monitoring` profile 默认关闭。
+- **共享 S3（RustFS / MinIO）与历史数据**：共用 S3 实例时为开发 API/Celery 配仅限开发桶的 `S3_ACCESS_KEY`/`S3_SECRET_KEY`，勿用应用凭据重建共享服务，也勿将旧 `miniodata` 卷直接挂载给 RustFS；有历史数据时核对宿主 `S3_ENDPOINT`、容器 `S3_ENDPOINT_DOCKER`（默认 `rustfs:9000`）与 Vite `S3_PROXY_TARGET`（浏览器 `/minio` 代理需与签名 Host 匹配），且为导出桶授予 `s3:GetBucketVersioning`（即使未开版本控制）。
 
 ### 2.2 迁移、授权与启动 worker
 
@@ -96,7 +96,7 @@ pnpm dev:web
 
 ### 2.5 首个 super_admin
 
-首个用户不会自动成为管理员，首次部署后手动初始化：
+无 Docker 直连模式运行 `pnpm setup` 时会自动幂等创建默认本地超管（`admin` / `123456`，仅限本机开发）。Compose 模式冷启动或需要自定义账号时，手动运行初始化脚本（首个普通注册用户不会自动成为管理员）：
 
 ```bash
 cd apps/api
@@ -122,7 +122,7 @@ uv run python -m scripts.bootstrap_admin
 
 ### 主开发环境存储配置保护与定时重启 {#development-restart}
 
-仅用于已完成[本地冷启动](#development-cold-start)的 Linux 用户级 systemd 主 checkout（worktree / 拆分栈 / 生产不接入）。日常维护通过受管入口保护已登记的存储位置身份（例如 `172.17.0.1:9000`），防止在网络波动或冷启动后误将 API、`yoao-development-assets-source.service`、Web `/minio` 代理或 Celery Worker 改写为 `127.0.0.1:9000`、`localhost:9000` 或 `minio:9000`：
+仅用于已完成[本地冷启动](#development-cold-start)的 Linux 用户级 systemd 主 checkout（worktree / 拆分栈 / 生产不接入）。支持通过 `deployment-manifest.json` 指定 Compose 项目名（兼容历史 `ai-annotation-platform` 与新命名 `yoao-development`）及可选 `shared_network`。日常维护通过受管入口保护已登记的存储位置身份（例如 `172.17.0.1:9000`），防止在网络波动或冷启动后误将 API、`yoao-development-assets-source.service`、Web `/minio` 代理或 Celery Worker 改写为 `127.0.0.1:9000`、`localhost:9000`、`rustfs:9000` 或 `minio:9000`：
 
 1. 安装或升级宿主保护包装器、部署清单、带 `FreeBind=yes` 的网桥 socket 模板与基础容器自启覆盖层（`infra.yml` / `workers-restart.override.yml` 的 `restart: unless-stopped`，不触碰 GPU 推理插件容器）：
 
@@ -143,7 +143,7 @@ loginctl enable-linger "$USER"
 
 3. **日常更新与显式配置修复的边界**：
    - **普通更新 / 定时重启**（`~/.local/bin/ai-annotation-platform-dev-restart`）：对存储配置严格只读。遇到 `scope_mismatch`、`identity_drift` 或 `dependency_unavailable` 时直接报错退出并保留健康运行中的服务，绝不自动改址或写入环境文件。
-   - **显式存储配置修复**（`--repair-storage-config`）：仅在确认数据库权威位置后手动触发。在 `~/.local/state/ai-annotation-platform/development-runtime/storage-guard/generations/` 下备份并原子发布非密钥配置代次，通过 `zz-storage-guard.conf`（含 `ExecStartPre` 完整性校验）固化 API、`assets-source`、Web 与 Worker 的存储身份变量，清理受管 drop-in 与本地环境文件中的重复存储赋值（保留凭据文件，不改仓库 `.env` / `.env.local`），按 `assets-source -> api -> web` 顺序重启宿主机服务并仅按登记的 Compose 分组重建受影响 Worker（禁止重建共享 `minio`/`postgres`/`redis`）。如需回退且目标代次仍匹配当前数据库身份，可执行 `--rollback-storage-config <generation_id>`（绝不自动回滚数据库）。
+   - **显式存储配置修复**（`--repair-storage-config`）：仅在确认数据库权威位置后手动触发。在 `~/.local/state/ai-annotation-platform/development-runtime/storage-guard/generations/` 下备份并原子发布非密钥配置代次，通过 `zz-storage-guard.conf`（含 `ExecStartPre` 完整性校验）固化 API、`assets-source`、Web 与 Worker 的存储身份变量，清理受管 drop-in 与本地环境文件中的重复存储赋值（保留凭据文件，不改仓库 `.env` / `.env.local`），按 `assets-source -> api -> web` 顺序重启宿主机服务并仅按登记的 Compose 分组重建受影响 Worker（禁止重建共享 `rustfs`/`minio`/`postgres`/`redis`）。如需回退且目标代次仍匹配当前数据库身份，可执行 `--rollback-storage-config <generation_id>`（绝不自动回滚数据库）。
    - **正式存储迁移**：本保护工具仅固化既有已登记位置与冷启动恢复；跨存储迁出、新环境首次登记与生产变更仍走正式存储迁移流程。
 
 4. **存量数据读回验收**：在 `~/.local/state/ai-annotation-platform/development-runtime/deployment-manifest.json` 登记人工核验过的非敏感存量任务样本（`verification_samples`）及权限为 `0600` 的受限 `tasks:read` 只读 API Key 路径（`read_only_api_key_file`），执行端到端读回校验并落盘无密钥维护回执：
@@ -181,7 +181,7 @@ export YOAO_API_KEY=ak_...
 ```bash
 pnpm dev:down           # 本机直连模式：停止宿主机 API / Celery / Beat
 docker compose down     # Compose 模式：停容器，保留数据卷
-docker compose down -v  # Compose 模式：同时删除数据卷（清空 PG / MinIO，慎用）
+docker compose down -v  # Compose 模式：同时删除数据卷（清空 PG / RustFS，慎用）
 ```
 
 单跑的宿主 `pnpm dev:api` / `pnpm dev:web` 直接 `Ctrl-C`。

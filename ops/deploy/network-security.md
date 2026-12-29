@@ -3,7 +3,7 @@ title: 端口暴露与网络安全
 audience: [ops, dev]
 type: explanation
 status: stable
-last_reviewed: 2026-10-26
+last_reviewed: 2026-12-29
 ---
 
 # 端口暴露与网络安全
@@ -25,10 +25,10 @@ last_reviewed: 2026-10-26
 | 6379               | redis                               |    ❌ **不发布**    | 同上 `redis:6379`                                                        |
 | 9000 / 9001        | RustFS (S3) API / 控制台            |    ❌ **不发布**    | 同上 `rustfs:9000`；对外访问靠 `S3_PUBLIC_URL`（见 §3.3）             |
 | 8025 / 1025        | mailpit（仅 dev）                   |    ❌ **无服务**    | 生产移除该服务；发信须配真实中继                                         |
-| 8001–8005          | 可选 ML Backend profile             |  ⚠️ 当前发布到宿主  | 叠加文件不自动收紧绑定；须用绑定覆盖、安全组或 `DOCKER-USER` 限可信内网  |
+| 8001–8005 / 18100–18120 | 推理插件服务（外部或部署器托管） | ⚠️ 仅可信内网 | 推理插件经插件市场托管或直连（默认部署器端口段 `18100-18120`）；须限制仅内网/部署器网络可达，或用 `DOCKER-USER` 拦截外网 |
 | 9090 / 3001 / 9093 | Prometheus / Grafana / Alertmanager |    ⚠️ 仅内网/VPN    | 监控 profile，默认不启动                                                 |
 
-> Compose 的 `ports` 合并行为是 **append**，不能直接覆盖基础文件的 `0.0.0.0` 映射；`docker-compose.prod.yml` 使用 `ports: !reset []`（Compose v2.24+）彻底移除 PG/Redis/MinIO 的宿主发布。
+> Compose 的 `ports` 合并行为是 **append**，不能直接覆盖基础文件的 `0.0.0.0` 映射；`docker-compose.prod.yml` 使用 `ports: !reset []`（Compose v2.24+）彻底移除 PG/Redis/RustFS 的宿主发布。
 
 ## 2. 网络层威胁与端口绑定（防 Docker 绕过 ufw）
 
@@ -55,7 +55,7 @@ services:
       - "${PROXY_BIND_HOST:-127.0.0.1}:8088:80"
   postgres: { ports: !reset [] }
   redis: { ports: !reset [] }
-  minio: { ports: !reset [] }
+  rustfs: { ports: !reset [] }
 ```
 
 - **反代同机（默认）**：无需修改，外层反代 `proxy_pass http://127.0.0.1:8088;`。
@@ -115,8 +115,8 @@ export YOAO_API_KEY=ak_...
 ## 4. 上线前纵深防御检查清单
 
 - [ ] `8080` / `8088` 绑定 `127.0.0.1` 或内网 IP，非 `0.0.0.0`（`ss -tlnp` 复核）
-- [ ] PG `5432` / Redis `6379` / MinIO `9000` 未发布到宿主（`docker compose ... config` 无 `ports`）
-- [ ] 启用的 ML profile（`8001–8005`）仅对 worker 可信网络放行
+- [ ] PG `5432` / Redis `6379` / RustFS（或 MinIO）`9000` 未发布到宿主（`docker compose ... config` 无 `ports`）
+- [ ] 推理插件与部署器端口（如 `8001–8005` / `18100–18120`）仅对 API 与 Worker 可信网络放行
 - [ ] 防火墙未被 Docker 绕过（绑定收紧或配置 `DOCKER-USER`）
 - [ ] 公网仅放行 `443`，反代终结 TLS 且启用有效证书与 HSTS
 - [ ] `ENVIRONMENT=production`、强随机 `SECRET_KEY`、显式 `CORS_ALLOW_ORIGINS`（见[安全模型](/ops/security/)）
