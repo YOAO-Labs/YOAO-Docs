@@ -4,12 +4,12 @@ description: yoao-sam3-plugin 的 PCS 检测分割、PVS 视频跟踪、门控�
 audience: [super_admin, project_admin, dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-24
+last_reviewed: 2026-12-29
 ---
 
 # SAM3 推理插件
 
-`yoao-sam3-plugin`（源码位于 `YOAO-Plugins/plugins/inference/sam3/`，当前版本 `0.10.0`）基于 SAM 3 与 SAM 3.1（`facebookresearch/sam3`）实现 GPU 推理。插件遵循 [Inference Protocol v2](../../protocols/inference-v2)（v2.2），覆盖文本提示检测/分割（PCS）、交互式分割、PVS 交互视频跟踪与 SAM 3.1 多路文本视频跟踪。
+`yoao-sam3-plugin`（源码位于 `YOAO-Plugins/plugins/inference/sam3/`，当前版本 `1.0.0`）基于 SAM 3 与 SAM 3.1（`facebookresearch/sam3`）实现 GPU 推理。插件遵循 [Inference Protocol v2](../../protocols/inference-v2)（v2.2），覆盖文本提示检测/分割（PCS）、交互式分割、PVS 交互视频跟踪与 SAM 3.1 多路文本视频跟踪，支持容器与 `uv_venv` 源码快照两种交付方式。
 
 ## 能力与模型目录
 
@@ -29,7 +29,7 @@ last_reviewed: 2026-12-24
 
 仓库与构建镜像均不包含模型权重，服务启动时不自动联网下载。`sam3_plugin/pretrained-assets.json` 记录 `checkpoints/sam3.pt`（`facebook/sam3`）与 `checkpoints/sam3.1_multiplex.pt`（`facebook/sam3.1`）的路径、大小与 SHA-256 摘要。
 
-- 插件模式下，权重挂载至 `YOAO_PLUGIN_DATA_DIR/checkpoints`；独立模式下默认读取 `CHECKPOINT_DIR`（`/app/checkpoints`）。
+- 受管容器模式将获批权重挂载至 `YOAO_PLUGIN_DATA_DIR/checkpoints`（摘要对应 `pretrained-assets.json`）；受管 `uv_venv` 模式将获批权重放入 `YOAO_PLUGIN_DATA_DIR/models`（摘要对应 `manifest.json` 权重计划 `weight_plan`，5 组规格 / 2 个文件）；独立模式下默认读取 `CHECKPOINT_DIR`（`/app/checkpoints`）。
 - 两个 Hugging Face 仓库均为门控（gated）仓库；管理员须单独申请访问权限，在离线或隔离准备环境中运行 `scripts/download_checkpoints.py`，切勿将访问凭据写入容器镜像。
 
 ## 关键配置
@@ -50,13 +50,14 @@ last_reviewed: 2026-12-24
 | `SAM3_VIDEO_USE_FA3` | `0` | 设为 `1` 时在视频推理中启用 FlashAttention-3 |
 | `LOG_LEVEL` | `INFO` | Python 日志级别 |
 
-受管插件模式同时读取 `YOAO_PLUGIN_TOKEN_FILE`、`YOAO_PLUGIN_DATA_DIR`、`YOAO_PLUGIN_DEVICE`、`YOAO_PLUGIN_ASSET_MANIFEST_SHA256`、`YOAO_PLUGIN_REGISTRY_ID`、`ROUTE_REGISTRY_ID`、`YOAO_PLUGIN_GPU_RESOURCE_ID`、`YOAO_PLUGIN_GPU_UUID`、`YOAO_PLUGIN_GPU_KEYRING_FILE` 及经审批的验收报告（`YOAO_PLUGIN_QUALIFICATION_FILE` / `YOAO_PLUGIN_QUALIFICATION_SHA256`）。
+受管插件模式同时读取 `YOAO_PLUGIN_TOKEN_FILE`、`YOAO_PLUGIN_DATA_DIR`、`YOAO_PLUGIN_DEVICE`、`YOAO_PLUGIN_ASSET_MANIFEST_SHA256`、`YOAO_PLUGIN_REGISTRY_ID`、`ROUTE_REGISTRY_ID`、`YOAO_PLUGIN_GPU_RESOURCE_ID`、`YOAO_PLUGIN_GPU_UUID` 与 `YOAO_PLUGIN_GPU_KEYRING_FILE`。容器模式使用经审批的验收报告（`YOAO_PLUGIN_QUALIFICATION_FILE` / `YOAO_PLUGIN_QUALIFICATION_SHA256`）；`uv_venv` 进程在启动时实测显存释放并将结果与 `YOAO_PLUGIN_LOCKFILE` 及权重计划绑定。
 
 ## 运行环境与依赖
 
 - **Python**：`>=3.12,<3.13`
-- **推理栈**：`torch==2.7.1`、`torchvision==0.22.1`、CUDA `12.8`
-- **子模块**：构建镜像前需初始化 Git 子模块 `vendor/sam3`。
+- **运行目标（`runtime_targets`）**：支持 `container`（`linux/amd64/cuda`，显存预算 `8192 MiB`）与 `uv_venv` 源码快照（`linux/amd64/cuda`，系统依赖 `cuda-driver>=12.8`、`ninja-build`、`g++`、`libgl1`、`libglib2.0-0`）
+- **推理栈**：`torch==2.7.1`、`torchvision==0.22.1`、CUDA `12.8`、`yoao-plugin-sdk[inference-runtime]==0.2.0`、`yoao-sdk[protocol]==0.21.0`
+- **子模块**：构建镜像或执行 `uv sync --locked` 前需初始化 Git 子模块 `vendor/sam3`。
 - **设备策略**：强制要求 CUDA；设备不可用或构建失败时直接报错，不回退 CPU。
 
 ## 许可证与合规

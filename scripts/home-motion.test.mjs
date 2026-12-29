@@ -56,6 +56,7 @@ test("home-stats.generated.json provides positive counts consumed by home-data",
   assert.ok(stats.apiRoutes > 0);
   assert.ok(stats.apiModules > 0);
   assert.ok(stats.docPages > 0);
-  assert.equal(stats.extensionPoints, 5);
+  assert.equal(stats.extensionPoints, stats.extensionPointIds.length);
+  assert.equal(stats.extensionPoints, 4);
   assert.ok(stats.officialPlugins.total > 0);
 });

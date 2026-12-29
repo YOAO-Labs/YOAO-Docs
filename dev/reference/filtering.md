@@ -3,7 +3,7 @@ title: 筛选状态与结果范围
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-07
+last_reviewed: 2026-12-29
 ---
 
 # 筛选状态与结果范围
@@ -37,7 +37,7 @@ last_reviewed: 2026-12-07
 
 ## 数量与操作范围
 
-全站分页列表已统一迁至虚拟无限滚动与纯 Keyset 游标协议（彻底移除 `ListPagination`、`useOffsetListPagination` 与 `useListPageState`）：前端统一复用 `VirtualListViewport` / `VirtualTableViewport` / `VirtualGridViewport` + `useVirtualInfiniteList` + `VirtualListFooter`（距离底部 1–2 屏自动静默预加载，短首屏由 `IntersectionObserver` 哨兵兜底，失败保留已加载行并提供行内重试）；后端统一经 `apps/api/app/core/cursor.py` 提供 `cursor` / `limit` / `include_total` 参数并返回 `{items, next_cursor, has_more, total}`（默认仅首页计算 `total`，深页跳过 `COUNT(*)` 返 `null`），并由 `apps/api/tests/test_openapi_cursor_pagination_contract.py` 静态守护。
+全站分页列表已统一迁至虚拟无限滚动与纯 Keyset 游标协议（彻底移除 `ListPagination`、`useOffsetListPagination` 与 `useListPageState`）：前端统一复用 `VirtualListViewport` / `VirtualTableViewport` / `VirtualGridViewport` + `useVirtualInfiniteList` + `VirtualListFooter`（距离底部 1–2 屏自动静默预加载，短首屏由 `IntersectionObserver` 哨兵兜底，失败保留已加载行并提供行内重试）；后端统一经 `apps/api/app/core/cursor.py` 提供 `cursor` / `limit` / `include_total` 参数并返回 `{items, next_cursor, has_more, total}`（默认仅首页计算 `total`，深页跳过 `COUNT(*)` 返 `null`），并由 `apps/api/tests/test_cursor_codec.py` 与 `apps/api/tests/test_project_pagination.py` 守护。
 
 | 数量       | 含义                                     |
 | ---------- | ---------------------------------------- |

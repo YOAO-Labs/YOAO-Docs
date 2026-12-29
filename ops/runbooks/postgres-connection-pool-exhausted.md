@@ -3,7 +3,7 @@ title: Runbook：PG 连接池耗尽
 audience: [ops]
 type: how-to
 status: stable
-last_reviewed: 2026-07-11
+last_reviewed: 2026-12-29
 ---
 
 # Runbook：PG 连接池耗尽
@@ -12,7 +12,7 @@ last_reviewed: 2026-07-11
 
 - API 返回 `500` 错误，日志包含 `QueuePool limit of size X overflow Y reached`
 - Grafana 连接池指标（`pg_pool_checked_out`）持续满载
-- `/api/v1/health` 响应延迟突增
+- `/health` 或 `/health/db` 响应延迟突增
 
 ## 快速诊断
 
@@ -28,8 +28,8 @@ docker exec ai-annotation-platform-postgres-1 psql -U user -d annotation -c \
    WHERE state != 'idle' AND query_start < now() - interval '5 minutes'
    ORDER BY duration DESC;"
 
-# 3. 查看 API 连接池配置
-grep -E 'POOL_SIZE|MAX_OVERFLOW|POOL_TIMEOUT' .env
+# 3. 核对应用代码连接池参数（定义于 apps/api/app/db/base.py，默认 pool_size=10、max_overflow=20、pool_recycle=3600）
+grep -nE 'pool_size|max_overflow|pool_recycle' apps/api/app/db/base.py
 ```
 
 ## 处理步骤
@@ -62,16 +62,10 @@ docker compose --env-file .env.production \
 
 ### 根因：池大小配置不足
 
-在 `.env` 中调整：
+当前 API 的 SQLAlchemy `AsyncEngine` 连接池参数定义在 `apps/api/app/db/base.py`（默认值 `pool_size=10`、`max_overflow=20`、`pool_recycle=3600`，不由 `.env` 环境变量覆盖）。若单实例高并发下频繁触顶：
 
-```dotenv
-# 默认值（SQLAlchemy AsyncEngine）
-DB_POOL_SIZE=10        # 池基本大小
-DB_MAX_OVERFLOW=20     # 允许超出池大小的最大连接数
-DB_POOL_TIMEOUT=30     # 等待连接的超时秒数
-```
-
-调整后重启开发态 API 进程，或按上面的生产 compose 命令重启 API 容器使配置生效。
+- 优先在数据库侧引入 **PgBouncer**（transaction pooling 模式）或按实例数合理控制 Uvicorn `--workers` 并发，避免每个 worker 叠加过多直连。
+- 确需调大单进程池上限时，在 `apps/api/app/db/base.py` 调整 `pool_size` / `max_overflow` 后重建并重启 API 容器或宿主机 API 进程。
 
 ### 根因：PG 自身连接数限制（`max_connections`）
 

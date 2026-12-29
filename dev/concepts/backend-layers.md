@@ -3,7 +3,7 @@ title: 后端分层
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-29
 ---
 
 # 后端分层
@@ -26,7 +26,8 @@ flowchart LR
 完整模块边界与按需部署清单见[核心模块边界与按需部署](./module-deployment)与 [ADR-0211](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/archive/0211-core-cross-language-modules-and-monolith-simplification.md)。
 
 - **普通业务域保留 Python 单体**：Identity、Workspace、Labeling、Notifications、Jobs、Audit、Assets Catalog、Learning 与 Insights 直接留在 `apps/api` 中演进，不追求按业务模块全量拆出或跨语言替换。
-- **核心独立模块保留跨语言潜力**：`apps/media-probe`、`apps/media`、`apps/mask-store`、`apps/storage-gateway`、`apps/inference`、`apps/training-executor` 与 `apps/storage-agent` 因计算密集、GPU 隔离、外部 I/O 安全隔离或跨站网络边界保留独立契约。
+- **核心独立模块保留跨语言潜力**：`apps/media-probe`、`apps/media`、`apps/mask-store`、`apps/storage-gateway`、`apps/inference`、`apps/training-executor`、`apps/storage-agent` 与 `native/crates/{yoao-os,yoao-host,yoao-native-py}` 因计算密集、GPU 隔离、外部 I/O 安全隔离、跨平台 OS 隔离或跨站网络边界保留独立契约。
+- **声明式装配层（`apps/api/app/assembly/`）**：内建业务模块通过 `BuiltinModuleManifest`（`assembly/contracts.py`、`assembly/modules/*.py`、`assembly/builders.py`）声明式装配 HTTP 路由、Celery includes/Beat 定时项、迁移面与 Compose 叠加，并按 `is_team_edition(settings)` 在 `YOAO_EDITION=personal` 下自动裁剪团队专属入口与定时任务。
 
 ## 路由（`api/v1`）
 
@@ -67,7 +68,7 @@ flowchart LR
 | **`mask_formats/`** | 光栅掩码（COCO RLE / PNG 等）格式注册表、预检与流式校验 | `registry` 仅定义原语，内置适配器由 `catalog.registry` 显式装配，package root 不 eager-load |
 | **`mask_qc/`** | 光栅掩码几何连通性、空洞与边界质检 | `service`（`decide_issue`）+ `execution` 状态机 |
 | **`point_cloud_quality/`** | 3D 点云场景与立体框质量度量与晋升 | `service` + `execution` 状态机 |
-| **`sources/`** | 外部 S3/MinIO 与 SFTP 适配器（复制导入与持续引用） | SSRF 防护、DNS 重绑定校验、主机公钥校验与条件读取 |
+| **`sources/`** | 外部 S3 兼容存储（RustFS/MinIO/OSS）与 SFTP 适配器（复制导入与持续引用） | SSRF 防护、DNS 重绑定校验、主机公钥校验与条件读取 |
 
 此外，**数据集与受控存储服务群**围绕共享包 `packages/site-storage` 及 `apps/storage-agent` 构建（见[存储位置、连接器与用途绑定](./storage-connections)）；**在线学习与训练服务群**围绕 `packages/python-sdk`（`yoao_task_contract`、`yoao_training_contract`）及独立拉取式执行器 `apps/training-executor` 构建；**共享原生媒体原语**由 `media_process.py` 与 `media_probe.py` 提供。
 
@@ -113,7 +114,7 @@ flowchart LR
 
 ## 权威数据与写入所有权
 
-下表按逻辑业务聚合覆盖 `Base.metadata` 全部 **137 张映射表**（不含 `alembic_version`、索引、序列、动态分区子表与 SQL view）。入口台账见[仓库地图](./repository-map#公开契约与入口台账)，对象前缀见[存储台账](../reference/storage-buckets#对象前缀所有者与删除边界)。
+下表按逻辑业务聚合归类 `Base.metadata` 权威表边界（随功能演进当前已包含 **219 张 ORM 映射表**，新增涵盖插件安装/部署/图标、内置格式状态、数据集来源/扫描/登记/同步/质量、存储位置/用途绑定/原件保留/迁移、只读站点 Agent 与个人版授权等表；精确清单以 `apps/api/app/db/models/` 与 `alembic/versions/0001_baseline.py`–`0004` 为准，不含 `alembic_version`、索引、序列、动态分区子表与 SQL view）。入口台账见[仓库地图](./repository-map#公开契约与入口台账)，对象前缀见[存储台账](../reference/storage-buckets#对象前缀所有者与删除边界)。
 
 | 逻辑所有者 / 聚合 | 表数 | 权威表 | 当前写入所有者 |
 | :--- | ---: | :--- | :--- |
@@ -136,9 +137,9 @@ flowchart LR
 | supporting：缺陷反馈 | 2 | `bug_reports`, `bug_comments` | bug-report 所有者 |
 | supporting：设置 | 1 | `system_settings` | `system_settings_service` |
 | supporting：导出索引 | 1 | `export_artifacts` | exporting/cache 与到期清理 |
-| **合计** | **137** | **全部 ORM 映射表** | 不按物理表名推断全部字段归属 |
+| **典型核心表汇总** | **137+** | **核心域代表映射表（当前全库共 219 张，含插件、数据集来源与存储治理扩展表）** | 不按物理表名推断全部字段归属，以 `Base.metadata.tables` 为准 |
 
-- **Native 未映射表（由 `app/db/native_schema.py` 保护，不计入 137 张）**：
+- **Native 未映射表（由 `app/db/native_schema.py` 保护，不计入 ORM 映射表）**：
   - **已接受媒体与证据（14 张）**：Assets 持有图片输入/尝试、共享垃圾账本、图片清单/成员、视频清单/成员、视频输入/尝试、所选帧时间、派生帧/尝试（12 张）；Labeling 持有图片与视频 Annotation 证据表（2 张）。
   - **协调视频恢复（8 张，[ADR-0160](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0160-coordinated-video-restore.md)）**：Jobs 持有 `video_restore_fence`；Inference 持有 `video_restore_records`、`video_restore_contexts`、`video_restore_scopes`、`video_restore_attempts`、`video_restore_scope_retirements`、`video_restore_no_scope_receipts`、`video_restore_function_restore`（存在恢复状态时拒绝降级）。
 - **其他说明**：`organizations`/`organization_members` 为历史预留表；`video_segments` 归 labeling 聚合；`project_task_views` 是普通 SQL 表；主动学习报告存于 Attempt JSON。

@@ -3,7 +3,7 @@ title: 平台概念与术语
 audience: [annotator, reviewer, project_admin, super_admin]
 type: reference
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-29
 ---
 
 # 平台概念与术语
@@ -16,7 +16,7 @@ last_reviewed: 2026-12-01
 | **数据集** | Dataset / DatasetItem / Scene | 原始多媒体资产容器与样本索引；连续时序帧按 `Scene` 聚合，同一数据集可关联多个项目。见[数据集与存储](datasets/)。 |
 | **存储位置与来源** | Storage Location / DatasetSource | 承载托管原件、预览或训练产物的受控存储位置，以及持续提供原地引用或托管同步的外部目录来源。 |
 | **批次** | Batch | 项目内的任务切片包；标注员与质检员按批次分工。 |
-| **任务** | Task | 单条待标数据（1 张图 / 1 段视频 / 1 帧点云）。状态：`pending → in_progress → review → completed / rejected`。 |
+| **任务** | Task | 单条待标数据（1 张图 / 1 段视频 / 1 帧点云）。团队版状态：`pending → in_progress → review → completed / rejected`；个人版无审核环节，直接流转至 `completed`。 |
 | **标注 / 预测** | Annotation / Prediction | Annotation 是人工确认的正式结果；Prediction 是模型候选，不计入最终导出，须采纳后才变为 Annotation。 |
 | **标注对象** | Label / Result | 单个几何形状 + 类别/属性组合；一条 Annotation 可含多个 Label。 |
 | **在线学习** | Online Learning | 从已审核标注冻结不可变数据版本，在独立 GPU 执行器训练权重并回流预标的闭环。见[在线学习](online-learning/)。 |
@@ -35,9 +35,14 @@ last_reviewed: 2026-12-01
 | **消失** | Outside | 闭区间表示目标不存在；插值与导出均不跨过 `outside` 段。 |
 | **遮挡** | Occluded | 目标存在但不可见或部分遮挡，仍参与插值。 |
 
-## 角色与权限边界
+## 版本模式与角色权限边界
 
-平台将**账号平台角色**与**项目角色**解耦：同一账号可在 A 项目做标注员、B 项目做质检员、C 项目只读观察，无需切换账号。
+平台支持两种运行版本（`YOAO_EDITION`）：
+
+- **团队版（`team`，默认）**：多账号协作，包含成员管理、质检审核、绩效看板、审计日志与离线分析。
+- **个人版（`personal`，含个人桌面版）**：本地单人会话，隐藏成员、质检审核、审计与团队绩效入口；任务标注完成后直接进入 `completed`（不写入审核元数据），已获准的兼容推理服务按需对新旧项目自动可用。
+
+团队版将**账号平台角色**与**项目角色**解耦：同一账号可在 A 项目做标注员、B 项目做质检员、C 项目只读观察，无需切换账号。
 
 ### 平台角色（账号级）
 
@@ -76,7 +81,7 @@ last_reviewed: 2026-12-01
 - **后台作业（Job）**：异步批处理单位，状态流转 `pending → running → completed / failed / cancelled`。
 
 <details>
-<summary>后台作业 kind 完整对照表（31 种）</summary>
+<summary>后台作业 kind 完整对照表（34 种）</summary>
 
 | kind | 中文含义 | kind | 中文含义 |
 | --- | --- | --- | --- |
@@ -89,13 +94,14 @@ last_reviewed: 2026-12-01
 | `dataset_scan` | 目录来源扫描 | `video_asset_retry` | 视频探测与派生资产重试 |
 | `dataset_registration` | 样本登记与增量同步 | `video_correction` | 视频轨迹智能纠错 |
 | `dataset_quality` | 图片质量检测 | `video_track_quality` | 视频轨迹质量检测 |
-| `dataset_quality_review` | 质量批量人工复核 | `point_cross_frame` | 点云跨帧传播与跟踪 |
-| `create_tasks` | 建任务（大数据集关联） | `audit_archive` | 审计日志月分区归档 |
-| `training_dataset` | 训练数据版本构建 | `mask_qc` | Mask 质检 |
-| `training_run` | 在线学习训练执行 | `mask_repair` | Mask 批量修复 |
-| `training_preview` | 训练数据增强预览 | `mask_repair_rollback` | Mask 修复回滚 |
-| `sample_evaluation` | 模型逐样本评估 | `mask_format_import` | Mask 格式导入 |
-| `active_learning_round` | 主动学习选样轮次 | | |
+| `dataset_quality_review` | 质量批量人工复核 | `point_cloud_cross_frame` | 点云跨帧传播与跟踪 |
+| `create_tasks` | 建任务（大数据集关联） | `scene_cross_frame` | 图像序列跨帧传播 |
+| `training_dataset` | 训练数据版本构建 | `point_cloud_quality` | 3D 点云质量检测 |
+| `training_run` | 在线学习训练执行 | `media_backfill` | 媒体元数据补生成 |
+| `training_preview` | 训练数据增强预览 | `audit_archive` | 审计日志月分区归档 |
+| `sample_evaluation` | 模型逐样本评估 | `mask_qc` | Mask 质检 |
+| `active_learning_round` | 主动学习选样轮次 | `mask_repair` | Mask 批量修复 |
+| `mask_repair_rollback` | Mask 修复回滚 | `mask_format_import` | Mask 格式导入 |
 
 </details>
 
@@ -114,7 +120,7 @@ stateDiagram-v2
     completed --> [*]
 ```
 
-> `rejected` 在队列中显示为「待重做」并附结构化原因；`uploading` 仅在直传创建任务期间短暂存在，完成后自动转为 `pending`。
+> `rejected` 在队列中显示为「待重做」并附结构化原因；`uploading` 仅在直传创建任务期间短暂存在，完成后自动转为 `pending`。个人版没有 `review` / `rejected` 状态，任务由 `pending` / `in_progress` 直接完成至 `completed`。
 
 ### Batch 状态
 

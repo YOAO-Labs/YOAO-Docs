@@ -3,7 +3,7 @@ title: 项目、批次与数据运维
 audience: [dev]
 type: how-to
 status: beta
-last_reviewed: 2026-12-17
+last_reviewed: 2026-12-29
 ---
 
 # 项目、批次与数据运维
@@ -15,7 +15,7 @@ last_reviewed: 2026-12-17
 | `datasets` | 连接器导入、扫描、媒体/尺寸/场景回填、`sniff-axis` | `project_admin`/`super_admin`；数据集目录全局可读 |
 | `project_performance` | `members`、`member`、`events`、`export_members` | 项目负责人/超管（普通成员不可查他人） |
 | `search` | `search.query` | 每类独立 `limit`；任务按分派/批次/协作视频过滤 |
-| `guide_assets` | `upload_init/bytes/complete`、`sign_url`、`delete` | 上传/删除需管理权；签名读取按项目可见性 |
+| `guide_assets` | `upload`、`content`、`delete` | 单次认证字节上传/删除需管理权；`content` 按项目可见性认证直返字节 |
 | `failed_predictions` / `predictions` / `annotations` | 失败重试/隐藏/恢复、`purge`、`annotations.import_file` | 管理权与具体 API key scope 分别校验 |
 
 ## 项目查询、清理与转移
@@ -54,6 +54,6 @@ yoao datasets sniff-axis "$DATASET_ID" --json
 
 ## 指引图片、绩效与部分导入
 
-- **指引图片三步上传**：PNG/JPEG/WebP/GIF/SVG，≤ 5 MiB；`upload_init` 得 15 分钟 PUT URL，直传隔离平台认证、`upload_complete` 登记（无幂等，不确定先查 `guide_assets`）；下载签名有效 1 小时（repr 隐藏）。删除若对象存储失败仍会清元数据。
+- **指引图片单次认证传输**：PNG/JPEG/WebP/GIF/SVG，≤ 5 MiB；`guide_assets.upload`（`yoao guide-assets upload`）单次认证直传原始字节并立即登记（无幂等键，不确定先查项目 `guide_assets`）；`guide_assets.content`（`yoao guide-assets content`）按项目可见性直接认证读取字节，不再签发外部签名 URL；`delete` 仅解除本项目引用，末引用由后台退休清理。
 - **绩效与看板**：`project_performance` 默认 `Asia/Shanghai`、最多 90 本地日，保留 `null`/`partial`/`unknown`（勿用 0 替代缺失证据）；CSV 导出忽略 `cursor`/`limit` 导出全筛选集。成本面板仅超管可见。
 - **失败预测与标注导入**：`failed-predictions` 列表另需 `predictions:read`，`retry` 最多 3 次返回 `failed_id`（非 Job ID）。`predictions.purge` 默认仅清 `external_import`（先 `--dry-run`）。`annotations.import_file` 仅接受单个 ≤ 64 MiB 原生 JSON（需 `annotations:write`），`overwrite` 只替换导入标注不改人工标注；同步返回部分回执，`errors` 非空时 CLI 退出 `1`（勿重复导入取回执）。

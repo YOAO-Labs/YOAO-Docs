@@ -3,7 +3,7 @@ title: 架构地图
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-10-26
+last_reviewed: 2026-12-29
 ---
 
 # 架构地图
@@ -98,9 +98,9 @@ last_reviewed: 2026-10-26
 - [视频 AI 追踪](./video-ai-tracking)：
   Tracker 能力路由、分窗身份保持、候选暂存与逐段审阅接受 / 丢弃边界
 - [AI 模型集成](./ai-models)：
-  5 类第一方 ML Backend、能力协商与受控自训权重安装
+  6 类官方推理插件、统一插件接入（ADR-0221）、能力协商与受控自训权重安装
 - [模型服务接入、路由与认证](./ml-backend-routing-and-auth)：
-  服务实例与模型的区别、服务池接流、训练回流和 Token 凭据
+  服务实例与模型的区别、服务池接流、集中部署器、跨重启恢复、训练回流和 Token 凭据
 
 ## 平台实现架构
 
@@ -115,9 +115,9 @@ last_reviewed: 2026-10-26
 - [API Schema 边界](./api-schema-boundary)：
   前后端契约真源、Pydantic schema 与前端自动生成类型的同步机制
 - [后端基础设施（容器）](./backend-infrastructure)：
-  PostgreSQL、Redis、MinIO、API、7 类 Celery Worker、ML Backend 与训练执行器容器职责
+  PostgreSQL、Redis、RustFS、API、8 类 Celery Worker、插件部署器与训练执行器拓扑
 - [部署拓扑](./deployment-topology)：
-  容器网络隔离、Nginx 反代、LAN 生产形态与独立训练执行器部署拓扑
+  容器网络隔离、Nginx 反代、LAN 生产形态、个人桌面版（Electron + Rust 监督器）与独立训练执行器部署拓扑
 - [运行环境形态（dev/staging/prod）](./runtime-environments)：
   同一套代码在开发、预发、生产与多工作树隔离环境下的运行差异
 - [推理性能监控](./perfhud)：

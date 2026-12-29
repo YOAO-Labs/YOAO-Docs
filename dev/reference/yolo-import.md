@@ -3,12 +3,17 @@ title: YOLO 导入适配
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-10-20
+last_reviewed: 2026-12-29
 ---
 
 # YOLO 导入适配
 
-YOLO 预测导入走 `POST /api/v1/projects/{project_id}/predictions/import?format=yolo&yolo_variant=det|obb|seg`。请求体仍是 multipart，`file` 必须是 zip 包；正式导入写入 `predictions.source='external_import'`。
+平台已将 22 个内置格式目标归并为 **11 个内置格式家族**（见 [ADR-0218](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0218-format-adapter-unified-registry-and-v2-protocol.md)）。其中 YOLO 家族在插件市场以 `yolo` 统一治理，旗下包含 `yolo-det`、`yolo-obb`、`yolo-seg`、`yolo-frames-det`、`yolo-frames-seg` 等具体变体（`yolo-det` 与 `yolo-seg` 受在线学习 `training:ultralytics-yolo` 硬依赖保护，整组禁止停用）。
+
+图像 YOLO 导入现同时覆盖**标注导入**与**预测导入**：
+
+- **标注导入与预测导入变体目标**：统一通过描述符驱动的显式格式目标 `yolo-det`、`yolo-obb`、`yolo-seg` 导入图像检测、旋转框与分割 ZIP 包（向导在显式变体可用时自动隐藏旧 `yolo` 别名）。
+- **兼容预测导入入口**：保留 `POST /api/v1/projects/{project_id}/predictions/import?format=yolo&yolo_variant=det|obb|seg`（multipart `file` 为 zip 包；预测导入写入 `predictions.source='external_import'`）。
 
 ## 包结构
 

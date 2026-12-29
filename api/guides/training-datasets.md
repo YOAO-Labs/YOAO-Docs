@@ -3,7 +3,7 @@ title: 在线学习与模型训练 API
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-29
 ---
 
 # 在线学习与模型训练 API
@@ -158,8 +158,9 @@ last_reviewed: 2026-12-22
   - 评估对比描述符：检测 r1，分割 r2（保留 `(B)`/`(M)` 后缀）；LibreYOLO 原生 precision/recall 别名不入常规摘要，负哨兵转 `null`。
   - 观测 ETA 至少需 3 个同增强阶段完整周期（排除首周期）；CUDA OOM 仅按异常类型判定。
 - **执行器内部接口**（`/api/v1/internal/training`，`X-Training-Executor-Token`）：
-  - 训练：`claim`、`attempts/{attempt_id}/{heartbeat,uploads,observations,finish,recover}`（每批 observations ≤12 采样 / ≤32 日志块 / ≤128 KiB JSON；含 `executor_protocol: 2` 与 `supported_configs` 握手；心跳 `runtime.discovered_local_plugins` 上报本地包摘要，`claim` 响应返回 `approved_local_plugins` 并在认领时复核 DB `enabled`、资格证据、节点范围与实时 `approved_artifact` 摘要）。
-  - 预览：`previews/{claim,{preview_id}/heartbeat,{preview_id}/uploads,{preview_id}/finish}`（`purpose=augmentation-preview`，资源 `augmentation-preview/cpu-0`；`previews/claim` 同样复核训练器状态、资格证据、节点范围与本地制品摘要，并同步 `approved_local_plugins`）。
+  - 训练：`claim`、`attempts/{attempt_id}/{heartbeat,uploads,checkpoints,observations,finish,recover}`（每批 observations ≤12 采样 / ≤32 日志块 / ≤128 KiB JSON；含 `executor_protocol: 2` 与 `supported_configs` 握手；心跳 `runtime.discovered_local_plugins` 上报本地包摘要，`claim` 响应返回 `approved_local_plugins` 并在认领时复核 DB `enabled`、资格证据、节点范围与实时 `approved_artifact` 摘要）。
+  - 预览：`previews/{claim,{preview_id}/heartbeat,{preview_id}/uploads,{preview_id}/finish,{preview_id}/recover}`（`purpose=augmentation-preview`，资源 `augmentation-preview/cpu-0`；强校验槽位与用途归属，跨槽或非预览凭据返 `403`；`previews/claim` 同样复核训练器状态、资格证据、节点范围与本地制品摘要，并同步 `approved_local_plugins`）。
+  - 试训与受限数据通道：`trials/{trial_id}/{heartbeat,finish,recover}`（训练器插件自动试训执行器回报）；`channel/{probe,inputs/{grant_token},uploads/{grant_token}}`（远端训练节点受限输入与上传数据通道）。
 
 ### 实验产物归属与历史核验
 

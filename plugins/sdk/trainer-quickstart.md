@@ -4,7 +4,7 @@ description: 使用 yoao-plugin-sdk 编写、校验并打包符合 yoao-extensio
 audience: [dev]
 type: how-to
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-29
 ---
 
 # 开发自定义训练器插件
@@ -15,7 +15,7 @@ last_reviewed: 2026-12-22
 
 基础包 `yoao-plugin-sdk`（与可选 extra `[trainer]`）仅依赖 Python `>=3.10` 和 `pydantic>=2.5`，不会绑定 PyTorch、TorchVision、Ultralytics、LibreYOLO、OpenCV、NumPy 或 `PyYAML`。训练框架与 CUDA 运行时应固定在插件自己的虚拟环境或容器镜像中。
 
-在本地安装 `yoao-plugin-sdk` 后，先生成可运行的纯 CPU 示例插件并完成首次离线契约校验。
+在本地从 PyPI 安装 `yoao-plugin-sdk`（`python -m pip install yoao-plugin-sdk`）后，先生成可运行的纯 CPU 示例插件并完成首次离线契约校验。
 
 ```sh
 yoao-plugin init --type trainer --example ./my-trainer-plugin

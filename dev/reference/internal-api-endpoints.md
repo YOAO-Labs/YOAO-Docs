@@ -3,12 +3,12 @@ title: 内部 API 端点
 audience: [dev, ops]
 type: reference
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-29
 ---
 
 # 内部 API 端点
 
-`/api/v1/internal/*` 面向 Prometheus 服务发现与独立训练执行器，`/api/v1/site-agents/commands/*` 面向跨网络只读站点 Agent（`apps/storage-agent`）。反向代理须隔离外部未授权访问；监控发现端点不进 OpenAPI，训练执行器与站点 Agent 保留在快照中但均需专属凭据。
+`/api/v1/internal/*` 面向 Prometheus 服务发现与独立训练执行器，`/api/v1/site-agents/commands/*` 面向跨网络只读站点 Agent（`apps/storage-agent`）。反向代理须隔离外部未授权访问；监控发现端点不进 OpenAPI，训练执行器与站点 Agent 保留在快照中但均需专属凭据。（旧 `registry_ingress` 环境变量同步端点已按 [ADR-0221](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0221-plugin-only-inference-registration.md) 移除，不再保留。）
 
 ## 1. Prometheus 服务发现：`GET /api/v1/internal/metrics-targets`
 
@@ -63,4 +63,4 @@ last_reviewed: 2026-12-22
 
 ## 关联文档
 
-- [在线学习与训练体系](/dev/concepts/training-datasets) · [MinIO 存储桶布局](/dev/reference/storage-buckets) · [可观测性总览](/ops/observability/) · [环境变量](/dev/reference/env-vars) · [Runbook · ML Backend 不可用](/ops/runbooks/ml-backend-down)
+- [在线学习与训练体系](/dev/concepts/training-datasets) · [对象存储桶布局](/dev/reference/storage-buckets) · [可观测性总览](/ops/observability/) · [环境变量](/dev/reference/env-vars) · [Runbook · ML Backend 不可用](/ops/runbooks/ml-backend-down)

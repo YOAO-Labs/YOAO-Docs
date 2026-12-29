@@ -3,7 +3,7 @@ title: 本地开发环境搭建
 audience: [dev]
 type: tutorial
 status: stable
-last_reviewed: 2026-12-25
+last_reviewed: 2026-12-29
 ---
 
 # 本地开发
@@ -18,7 +18,7 @@ last_reviewed: 2026-12-25
 
 ## 一次性初始化（Setup）
 
-使用统一引导命令完成环境校验、子模块（`TrackEval`）与 `Plugin-SDK` wheel 初始化、API / SDK 虚拟环境同步（默认对齐 Python 3.12）、前端依赖与 `codegen`、`scripts/ops/yoao-init.py` 凭据生成、数据库迁移、6 个 PostgreSQL 受限角色授权以及默认本地超级管理员注入（对象存储环境变量统一使用 `S3_*` 前缀，见[环境变量参考](../reference/env-vars)）：
+使用统一引导命令完成环境校验、子模块（`TrackEval`）、API / SDK 虚拟环境同步（默认对齐 Python 3.12，按 `uv.lock` 从 PyPI 解析锁定的 `yoao-plugin-sdk`）、前端依赖与 `codegen`、`scripts/ops/yoao-init.py` 凭据生成、数据库迁移、6 个 PostgreSQL 受限角色授权以及默认本地超级管理员注入（对象存储环境变量统一使用 `S3_*` 前缀，见[环境变量参考](../reference/env-vars)）：
 
 ```bash
 pnpm setup:check        # 仅检查宿主机前置工具与依赖
@@ -104,7 +104,7 @@ docker compose ps celery-worker celery-worker-gpu celery-worker-cpu celery-worke
 
 ### 2. 准备 COCO8 检测夹具
 
-同时准备检测与实例分割初始版本（8 已审核图、30 检测框、30 实例 RLE，官方 4/4 划分；需要 PG/MinIO/Redis，不自动建实验或启策略）：
+同时准备检测与实例分割初始版本（8 已审核图、30 检测框、30 实例 RLE，官方 4/4 划分；需要 PG/RustFS(S3)/Redis，不自动建实验或启策略）：
 
 ```bash
 (cd apps/api && PYTHONPATH=. uv run python scripts/seed.py --profile online-training)

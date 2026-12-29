@@ -3,7 +3,7 @@ title: 创建与管理实验
 audience: [project_admin, super_admin]
 type: how-to
 status: stable
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-29
 ---
 
 # 创建与管理实验
@@ -25,7 +25,7 @@ last_reviewed: 2026-12-01
 
 - 最后一步必须「检查训练配置」，核对服务端最终生效值、依赖调整与不生效项；改任意输入或目录变化须重新检查。
 - 创建响应中断时锁定原请求供「重试并确认创建」（防重复建实验，需浏览器支持 Web Locks）。
-- **GPU 调度**：每实验占指定 1 张 GPU，同卡串行；显存不足报原生 OOM 失败，**不会**自动缩小 `batch` 或 `imgsz`。
+- **GPU 调度与单卡交接**：每实验占指定 1 张 GPU，同卡串行；显存不足报原生 OOM 失败，**不会**自动缩小 `batch` 或 `imgsz`。当训练与本机推理服务共用同一物理 GPU 时，平台会在训练启动前自动抢占推理并释放显存，待训练进程干净退出并核验退出证明后按条件恢复推理服务。
 
 ## 实际训练成员回执（input_membership） {#实际训练成员回执（input_membership）}
 

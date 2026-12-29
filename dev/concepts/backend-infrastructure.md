@@ -2,12 +2,12 @@
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-12-17
+last_reviewed: 2026-12-29
 ---
 
 # 后端基础设施（容器）
 
-本页对照 `docker-compose.yml`、ML 插件叠加与 `infra/compose/docker-compose.training.yml`，说明各基础设施、后台队列与计算容器的职责与启停方式。开发态 API（`uvicorn`）与 Web（`vite`）跑宿主机，生产容器形态见[部署拓扑](./deployment-topology)与[生产部署](/ops/deploy/docker-compose)。
+本页对照 `docker-compose.yml` 与 `infra/compose/` 叠加文件，说明各基础设施、后台队列与计算容器的职责与启停方式。开发态默认支持无 Docker 本机直连（`pnpm setup` + `pnpm dev:up`），Compose 模式下 API（`uvicorn`）与 Web（`vite`）跑宿主机，生产容器形态见[部署拓扑](./deployment-topology)与[生产部署](/ops/deploy/docker-compose)。
 
 <ExcalidrawDiagram
   src="/diagrams/dev/concepts/backend-infrastructure.svg"
@@ -18,27 +18,28 @@ last_reviewed: 2026-12-17
 ## 启停速查
 
 ```bash
-docker compose up -d                                                                                              # 基础设施 + 7 类 worker + beat
-docker compose -f docker-compose.yml -f docker-compose.ml.yml -f docker-compose.ml-gsam2.yml --profile gpu up -d grounded-sam2-backend
-docker compose -f docker-compose.yml -f docker-compose.ml.yml -f docker-compose.ml-yolo.yml --profile gpu-yolo up -d yolo-backend
-docker compose --project-directory . -f infra/compose/docker-compose.training.yml --profile training up -d training-executor  # 独立训练执行器
+docker compose up -d                                                                                              # 基础设施 + 8 类 worker + beat（9 个 Celery/Beat 服务共享镜像）
+docker compose -f docker-compose.yml -f infra/compose/docker-compose.compact.yml up -d                            # 紧凑并发开发栈
+docker compose -f docker-compose.yml -f infra/compose/docker-compose.plugin-deployer.yml up -d                    # 附加宿主机非 root 插件部署器网络与 host-gateway
 docker compose --profile monitoring up -d prometheus grafana alertmanager                                         # 监控栈
 docker compose down                                                                                               # 停容器保留数据卷
 docker compose down -v                                                                                            # 清空全部数据卷（慎用）
 ```
 
+> 仓库已移除旧静态 `docker-compose.ml*.yml` 与 `docker-compose.training.yml`：推理与训练器插件统一通过插件市场（本机容器、`uv` 源码快照或 SSH 远端节点）或直连插件注册接入（见 [ADR-0221](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0221-plugin-only-inference-registration.md)），独立训练执行器通过 `apps/training-executor` 与 `infra/systemd/yoao-training-executor@.service.in` 运行。
+
 ## 核心基础设施与可选服务
 
-- **`postgres`（`postgres:16-alpine`，`:5432`，开发默认 `user / pass / annotation`，卷 `pgdata`）**：业务与在线学习真值主库。常用：`docker exec -it ai-annotation-platform-postgres-1 psql -U user -d annotation`、`pg_dump -U user annotation > dump.sql`。
+- **`postgres`（`postgres:16-alpine`，`:5432`，开发默认 `user / pass / annotation`，卷 `pgdata`）**：业务与在线学习真值主库。常用：`docker compose exec postgres psql -U user -d annotation`、`docker compose exec postgres pg_dump -U user annotation > dump.sql`。
 - **`redis`（`redis:7-alpine`，`:6379`，开发纯内存）**：
-  - Celery Broker 队列（`default`/`ml`/`ml.cpu`/`media`/`gpu`/`gpu.control`/`export`/`image-pyramid`/`maintenance`/`cleanup`/`audit`）与 Result Backend（`celery-task-meta-*`）；
+  - Celery Broker 队列（`default`/`ml`/`ml.cpu`/`media`/`gpu`/`gpu.control`/`export`/`image-pyramid`/`maintenance`/`cleanup`/`audit`/`jobs.recovery`）与 Result Backend（`celery-task-meta-*`）；
   - WS Pub/Sub（`notify:<uid>`、`predict:<pid>`、`video-tracker-job:<jid>`、`ml-backend-stats:global`）；
   - 路由/GPU/限流键（`ml-router:v1:*`、`gpu-arbiter:*`、`ratelimit:*`、`login_fail:<ip>`）。
-  - 队列长度检查：`docker exec ai-annotation-platform-redis-1 redis-cli llen <queue>`。
-- **`rustfs`（`docker.io/rustfs/rustfs` `v1.1.0`，`:9000`/`:9001`，默认 `minioadmin/minioadmin`，卷 `rustfsdata`）**：按专用桶隔离存储（见[存储桶布局](../reference/storage-buckets)）。
+  - 队列长度检查：`docker compose exec redis redis-cli llen <queue>`。
+- **`rustfs`（`docker.io/rustfs/rustfs` `v1.1.0` 固定摘要，`:9000`/`:9001`，默认 `S3_ACCESS_KEY`/`S3_SECRET_KEY` 为 `minioadmin/minioadmin`，卷 `rustfsdata`）**：按专用桶隔离存储（见[对象存储桶布局](../reference/storage-buckets)）。
 - **`mailpit`（`:1025`/`:8025`）**：本地邮件沙箱，只收不发（生产移除）。
 - **`assets-source`（`infra/compose/docker-compose.assets-source.yml`，内部 `:8767`）**：可选来源与连接管理服务（42 项 Source LOGIN 能力，独立 Fernet key；`ASSETS_SOURCE_URL` 留空走本地，设值后故障不回退）。
-- **可选 ML Backend 叠加**：`grounded-sam2-backend`（`:8001`，`gpu`）、`sam3-backend`（`:8002`，`gpu-sam3`）、`yolo-backend`（`:8003`，`gpu-yolo`）、`onnxtools-backend`（`:8004`，`gpu-onnxtools`）、`rapidocr-backend`（`:8005`，`gpu-rapidocr`）；独立训练执行器 `training-executor`（无暴露端口，OS `flock` 互斥 GPU）。
+- **插件部署器与计算节点**：宿主机非 root 插件部署器通过 `infra/compose/docker-compose.plugin-deployer.yml` 与 `yoao-plugins` 桥接网络协作（API/Worker 绝不挂载 Docker Socket）；推理插件（Grounded-SAM-2、SAM 3、Ultralytics YOLO、ONNXTools、RapidOCR、LibreYOLO）由插件市场按容器/`uv` 或外部直连接入；独立训练执行器 `apps/training-executor` 无暴露端口，OS `flock` 互斥 GPU。
 - **监控栈（`profile: monitoring`）**：`prometheus`（`:9090`，保留 14 天，动态发现 `/api/v1/internal/metrics-targets`）、`grafana`（`:3001`，默认 `admin/admin`）、`alertmanager`（`:9093`）。
 
 <span id="队列与订阅模型" aria-hidden="true"></span>
@@ -56,10 +57,11 @@ docker compose down -v                                                          
 | **`celery-worker-export`** | `export` | 异步导出打包、在线学习冻结数据集构建物化 |
 | **`celery-worker-image-pyramid`** | `image-pyramid` | 超大图金字塔 overview 与多层级 WebP tile |
 | **`celery-worker-maintenance`** | `maintenance` | 单并发所有者维护：物化视图刷新、月度分区创建与审计归档 |
+| **`celery-worker-jobs-recovery`** | `jobs.recovery` | 启动执行 `app.workers.jobs_dispatch` 预扫并单并发消费持久化作业派发与恢复队列 |
 
 ## Volume 与启动顺序
 
-- 核心持久化卷：`pgdata`、`rustfsdata`、`gsam2_{checkpoints,hf_cache}`、`sam3_{checkpoints,hf_cache}`、`yolo_checkpoints`、`{prometheus,grafana,alertmanager}_data`。`down -v` 将清空全部业务数据与缓存权重。
+- 核心持久化卷：`pgdata`、`rustfsdata`、`{prometheus,grafana,alertmanager}_data`（模型权重与插件状态存于宿主插件制品缓存/数据目录，不再由根 `docker-compose.yml` 维护静态模型卷）。`down -v` 将清空全部业务数据与监控历史。
 - 各底层组件均配 `healthcheck`，Worker 通过 `depends_on: service_healthy` 启动；宿主机刚起 `docker compose up -d` 后若 `uvicorn` 报连库拒绝，等待 `postgres` 健康检查就绪（约 5–10 秒）。
 
 ## 相关文档

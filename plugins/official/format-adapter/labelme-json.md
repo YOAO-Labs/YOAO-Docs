@@ -4,14 +4,14 @@ description: yoao.format.labelme-json 的 stdio-v1 流式双向转换规则、�
 audience: [super_admin, dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-29
 ---
 
 # LabelMe JSON 格式适配器插件
 
 `yoao.format.labelme-json`（源码位于 `YOAO-Plugins/plugins/format-adapter/labelme-json/`，插件 ID `yoao.format.labelme-json`，格式 ID `labelme-json`，版本 `3.0.0`）是零第三方 npm 依赖的 Node.js（`>=20`）原生 ESM 格式适配器，实现 `yoao-format-adapter/stdio-v1` 协议与 `yoao-extension-manifest/v1` 清单规范。
 
-插件由 YOAO 宿主按作业拉起为无网短生命周期本地 stdio 子进程，无需 Docker 镜像、常驻 HTTP 服务、端口或 Bearer 令牌，也不持有平台凭据。
+插件由 YOAO 宿主按作业拉起为无网短生命周期本地隔离 stdio 沙箱（Linux `unshare`/`bwrap`、macOS Seatbelt、Windows AppContainer 或在线 Runner 容器，隔离不可用时拒绝降级为裸进程），无需 Docker 镜像、常驻 HTTP 服务、端口或 Bearer 令牌，也不持有平台凭据。
 
 ## 清单与转换能力
 
@@ -29,7 +29,7 @@ last_reviewed: 2026-12-22
 
 ## 启用方式
 
-无需构建镜像或配置外部地址。超级管理员在**插件市场**（`/plugins`）找到官方 **LabelMe JSON** 卡片后点击**一键启用**（对应 `POST /api/v1/admin/format-adapters/official/yoao.format.labelme-json/enable`），平台自动校验官方目录摘要、固化只读不可变制品并启用 `labelme-json`。启用后，图片项目的导入向导与导出弹窗即可直接选择该格式。
+无需构建镜像或配置外部地址。超级管理员在**插件市场**（`/plugins`）找到官方 **LabelMe JSON** 卡片后点击**一键启用**（对应 `POST /api/v1/admin/format-adapters/official/yoao.format.labelme-json/enable`），若运行环境无本地同级插件仓库，平台直接从已同步官方目录拉取固定提交源码并校验摘要、固化只读不可变制品至 `FORMAT_ADAPTER_ARTIFACTS_DIR` 后启用 `labelme-json`。启用后，图片项目的导入向导与导出弹窗即可直接选择该格式。
 
 ## Stdio 协议与本地验证
 

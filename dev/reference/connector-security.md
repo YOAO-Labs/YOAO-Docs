@@ -2,7 +2,7 @@
 audience: [dev, ops]
 type: reference
 status: stable
-last_reviewed: 2026-10-19
+last_reviewed: 2026-12-29
 ---
 
 # 连接器安全与部署配置
@@ -40,7 +40,7 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 - **来源与优先级**：持久化于 `system_settings.connector_host_allowlist`；超管通过 `PUT /storage-connections/allowlist` 写入即运行时覆盖 env（显式空数组亦为覆盖，语义全拒），`DELETE` 恢复 env 默认值。本地 env 支持逗号分隔或 JSON 数组，独立 Source 仅支持 JSON 数组。最多 256 条，禁止 URL/端口/路径/`*` 通配符（返 422）。
 - **允许形态**：CIDR（`10.0.3.0/24`）、单 IP（`192.168.1.50`）、精确域名（`oss-cn-hangzhou.aliyuncs.com`）、后缀域名（`.aliyuncs.com`）。**空白名单 = 全拒**。
 - **始终拒绝（`HARD_BLOCK`）**：目标解析出 loopback（`127.0.0.1`/`::1`）、link-local（`169.254.0.0/16` 含云元数据 `169.254.169.254`）、multicast、`0.0.0.0`/`::`、reserved 一律拒绝。
-- **本地 Docker 提示**：容器访问宿主机 SFTP/MinIO 可放行 Docker 网桥地址，例如 `CONNECTOR_HOST_ALLOWLIST=172.17.0.1/32`。
+- **本地 Docker 提示**：容器访问宿主机 SFTP/RustFS/MinIO 可放行 Docker 网桥地址，例如 `CONNECTOR_HOST_ALLOWLIST=172.17.0.1/32`。
 
 ## 部署主机 SFTP 与主机指纹
 

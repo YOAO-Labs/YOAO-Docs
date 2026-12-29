@@ -3,7 +3,7 @@ title: 安全模型
 audience: [ops]
 type: reference
 status: stable
-last_reviewed: 2026-10-26
+last_reviewed: 2026-12-29
 ---
 
 # 安全模型
@@ -17,8 +17,8 @@ last_reviewed: 2026-10-26
 | 凭证泄露 / 撞库 | 密码 ≥8 位含大小写数字 + 登录限流（5/min）+ Turnstile + JWT 黑名单 / 代际号 | `core/password.py`、`auth.py`、`core/token_blacklist.py` |
 | 越权访问 | 平台角色 + 项目成员角色双层授权，集中解析固定能力集 | `services/project_access.py`、`core/permissions.py` |
 | 邀请滥用 / 刷号 | 滚动 24h 邀请配额（默认 30）+ 开放注册 3/min + `viewer` 零写权限 | `services/invitation.py`、`auth.py` |
-| 审计篡改 | PostgreSQL `BEFORE UPDATE/DELETE` 不可变触发器 | `alembic/versions/0032_audit_log_immutability.py` |
-| 数据泄露 | 导出须 `export.annotations` 能力 + 审计打点；Sentry `before_send` 屏蔽 `Authorization` | `services/audit.py`、`main.py:28-36` |
+| 审计篡改 | PostgreSQL `BEFORE UPDATE/DELETE` 不可变触发器 | `alembic/versions/0001_baseline.py`（原 `0032`） |
+| 数据泄露 | 导出须 `export.annotations` 能力 + 审计打点；Sentry `_sentry_before_send` 屏蔽 `Authorization` | `services/audit.py`、`main.py` |
 | CSRF / XSS / DoS | `Authorization: Bearer` + 生产 CORS 白名单 + React 转义 + SlowAPI 限流 / ML 超时 / Redis 连接上限 | `main.py`、`core/ratelimit.py`、`config.py` |
 
 ## 2. 平台角色与项目能力
@@ -63,7 +63,9 @@ last_reviewed: 2026-10-26
 
 ## 5. 数据泄露面与纵深防御
 
-- **导出与已签发 URL 边界**：导出在创建 / 执行 / 缓存命中 / 下载四时点校验 `export.annotations` 并记审计。MinIO 预签名 GET 默认 1h（对齐 10 分钟网格利于缓存），导出 7 天；**撤销成员不撤销已签发直链**（评论附件已改认证 API 直读，返回前重核权限）。
+- **导出与已签发 URL 边界**：导出在创建 / 执行 / 缓存命中 / 下载四时点校验 `export.annotations` 并记审计。S3（RustFS / MinIO）预签名 GET 默认 1h（对齐 10 分钟网格利于缓存），导出 7 天；**撤销成员不撤销已签发直链**（评论附件已改认证 API 直读，返回前重核权限）。
+- **数据库最小权限与任务视图边界**：普通应用账号经 `infra/docker/pg-ordinary-runtime-grants.sql`（或 LAN 的 `pg-lan-production-grants.sql`）受限授权，禁止直接读取或删除 `public.project_task_views` 与各模块私有表，并以 `pg-ordinary-runtime-verify.sql` 校验零多余权限。
+- **插件、单根密钥与远端 SSH 节点边界**：`YOAO_MASTER_KEY` 仅 API 可读，通过 HKDF 派生推理解密、通知解密与远端 SSH 私钥加密子密钥（`node_ssh_key_wrap`）；插件出网与地址校验由 `PLUGIN_SECURITY_PROFILE`（`default` / `strict`）统一管控；SSH 远端节点配对仅写入受限 Ed25519 公钥（`restrict,port-forwarding,permitlisten="127.0.0.1:*"`），主机指纹变更立即阻断操作；官方与第三方 stdio 格式适配器在容器与宿主机运行于无网 `bwrap`（Linux）或 AppContainer（Windows）沙箱中。
 - **离职与 UserBrief 边界**：离职 `preview_version` 仅作不可信 compare token（不写日志 / JSONB），`user.offboard` 审计仅记 `reason_present`，提交同事务推进代际、撤 API key 与重置链接（[ADR-0128](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0128-independent-identity-offboarding-commands.md)）。内部批量 `UserBrief` 仅向已完成业务授权的调用方返回 6 字段最小资料（[ADR-0129](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0129-identity-batched-user-brief-reads.md)）。
 - **存储、保留与站点 Agent 安全边界**：
   - 受控目录基于 Linux `openat2` 只读打开（拒 `..`、符号链接、跨子挂载）；SFTP 强制 `STORAGE_SFTP_ROOTS` 固定公钥与 root 拥有的 `ChrootDirectory` 只读 jail。

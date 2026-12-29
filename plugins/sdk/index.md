@@ -4,12 +4,12 @@ description: Plugin-SDK 统一多语言插件开发套件概览，覆盖四个�
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-29
 ---
 
 # Plugin-SDK（插件开发套件）
 
-[Plugin-SDK](https://github.com/YOAO-Labs/Plugin-SDK) 是面向自定义 YOAO 插件作者的多语言 SDK 与脚手架仓库。基于统一的 `yoao-extension-manifest/v1` 清单规范，Plugin-SDK 覆盖平台全部四个扩展点（`inference`、`trainer`、`format_adapter`、`theme`）。
+[Plugin-SDK](https://github.com/YOAO-Labs/Plugin-SDK) 是面向自定义 YOAO 插件作者的多语言 SDK 与脚手架仓库。基于统一的 `yoao-extension-manifest/v1` 清单规范，Plugin-SDK 覆盖平台全部四个扩展点（`inference`、`trainer`、`format_adapter`、`theme`），Python 包 `yoao-plugin-sdk` 已发布至 PyPI，Node.js / TypeScript 包 `@yoao/plugin-sdk` 已发布至 npm。
 
 <div class="doc-card-grid cols-3">
   <DocLinkCard title="Python SDK 参考" desc="yoao-plugin-sdk 基础包与 6 个可选 extra" href="/plugins/sdk/python" />
@@ -29,8 +29,8 @@ last_reviewed: 2026-12-22
 | 维度 | Plugin-SDK（本节） | Platform API SDK（[前往 /sdk/](/sdk/)） |
 | --- | --- | --- |
 | 目标读者 | 插件作者（在插件容器或服务端内部使用） | 自动化脚本、集成方与平台运维/管理员 |
-| 核心包 | `yoao-plugin-sdk`（Python） / `@yoao/plugin-sdk`（JS） | `yoao-sdk`（Python）与 `yoao` CLI / TUI |
-| 核心职责 | 实现 `yoao-inference/v2`、`yoao-trainer/v1` 等插件服务端与契约校验 | 调用平台 REST / WebSocket API 与 `yoao plugins` 管理部署 |
+| 核心包 | `yoao-plugin-sdk`（PyPI，Python） / `@yoao/plugin-sdk`（npm，JS/TS） | `yoao-sdk`（PyPI，Python）与 `yoao` CLI / TUI |
+| 核心职责 | 实现 `yoao-inference/v2`（`container` / `uv_venv` / `direct`）、`yoao-trainer/v1` 等插件服务端与契约校验 | 调用平台 REST / WebSocket API 与 `yoao plugins` 管理部署 |
 | 平台依赖 | 仅 `[inference]` / `[inference-runtime]` 依赖 `yoao-sdk[protocol]` | 面向已运行的 YOAO Core 平台实例 |
 
 `yoao-plugin-sdk` 不锁定 PyTorch 或 TorchVision 版本；每个插件自行维护独立的 Python/Node 版本与机器学习框架栈。

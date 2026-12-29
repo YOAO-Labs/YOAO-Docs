@@ -4,7 +4,7 @@ description: YOAO 四大扩展点协议架构：Extension Manifest v1、Inferenc
 audience: [dev, super_admin]
 type: explanation
 status: stable
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-29
 ---
 
 # 扩展协议规范
@@ -24,7 +24,7 @@ YOAO 通过严格版本的声明清单与通信契约连接 Core 平台、官方
 | `yoao-extension-manifest/v1` | 全部扩展点 | `manifest.json`（<= 64 KiB 严格 JSON） | [Extension Manifest v1](./extension-manifest) |
 | `yoao-inference/v2`（wire `2.0`/`2.1`/`2.2`） | `inference` | 受 Bearer 保护的 HTTP 服务 | [Inference Protocol v2](./inference-v2) · [从零编写兼容 HTTP 后端](./http-from-scratch) |
 | `yoao-trainer/v1` | `trainer` | 断网容器或本地进程标准 CLI + JSONL 事件 | [Trainer Protocol v1](./trainer-v1) |
-| `yoao-format-adapter/stdio-v1` | `format_adapter` | 宿主按作业拉起的无网 stdio 子进程 / 隔离沙箱（NDJSON） | [格式适配器与主题规范](./notification-format-theme#格式适配器协议) |
+| `yoao-format-adapter/stdio-v1` | `format_adapter` | 宿主按作业拉起的无网隔离 stdio 沙箱（Linux `unshare`/`bwrap`、macOS Seatbelt、Windows AppContainer 或 Runner 容器，NDJSON） | [格式适配器与主题规范](./notification-format-theme#格式适配器协议) |
 | `yoao-theme/v1` | `theme` | `--sc-*` 语义 CSS 变量 JSON 包 | [格式适配器与主题规范](./notification-format-theme#声明式主题规范) |
 
 ## 版本演进与兼容约束

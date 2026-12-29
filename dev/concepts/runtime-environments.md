@@ -2,7 +2,7 @@
 audience: [dev, ops]
 type: explanation
 status: stable
-last_reviewed: 2026-12-25
+last_reviewed: 2026-12-29
 ---
 
 # 运行环境形态：开发态 / staging / 生产态
@@ -13,11 +13,11 @@ last_reviewed: 2026-12-25
 
 ## 一句话区分
 
-`docker-compose.yml` 只定义**基础设施 + Celery**（api/web 不在内）。开发态与生产态的差异由三件事决定：
+`docker-compose.yml` 只定义**基础设施 + Celery**（api/web 不在内）。平台除开发/预发/生产三态外，还按 `YOAO_EDITION`（`team` | `personal`）与运行宿主形态（Docker Compose / 本机无 Docker 宿主 / Electron 桌面端）控制装配差异：
 
-1. **谁进容器** —— 开发态 API/Web 跑宿主机进程；生产态用叠加文件 `docker-compose.prod.yml` 把 api/web 以容器拉起
-2. **哪些 profile 启用** —— 各插件叠加文件的 `gpu*`（配合 `docker-compose.ml.yml`）、`training`（`infra/compose/docker-compose.training.yml`）与 `monitoring` 默认不启动
-3. **`ENVIRONMENT` 变量取值** —— 驱动 `config.py` / `main.py` 的启动断言和环境安全策略
+1. **谁进容器** —— 本机无 Docker 直连（`pnpm setup` + `pnpm dev:up`）与个人桌面版（`yoao-host`）全宿主运行；Compose 开发态 API/Web 跑宿主机；生产态用叠加文件 `docker-compose.prod.yml` 把 api/web 以容器拉起
+2. **哪些附加服务启用** —— `monitoring` profile 与 `infra/compose/` 下的可选模块叠加默认不启动；推理插件通过插件市场或直连接入，训练执行器独立运行
+3. **`ENVIRONMENT` 与 `YOAO_EDITION` 取值** —— 驱动 `config.py` / `main.py` 的启动断言、安全守卫与 `app/assembly/` 模块裁剪
 
 ```bash
 # 开发：只起基础设施，api/web 在宿主机跑
@@ -37,9 +37,9 @@ docker compose --env-file .env.production \
 | 维度                       | development（默认）                                                         | staging                                             | production                                                 |
 | -------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------- |
 | API / Web                  | 宿主机进程（`uvicorn --reload` + `pnpm dev:web`）；不在默认 compose 文件    | 同生产：`docker-compose.prod.yml` 容器 + nginx 反代 | `docker-compose.prod.yml` 容器 + 外层 nginx/Caddy 终结 TLS |
-| 基础设施（PG/Redis/MinIO） | compose 拉起，本地默认值                                                    | 独立实例，贴近生产                                  | 托管 RDS、Redis 挂 AOF、MinIO 换 S3/OSS                    |
-| Celery worker/beat         | 容器内 + 源码热挂载（`./apps/api:/app`），改码 `docker restart` 即可        | 镜像冻结源码                                        | 镜像冻结源码                                               |
-| GPU ML Backend & 训练节点  | 插件叠加的 `gpu*` 与 `infra/compose/docker-compose.training.yml` 的 `training` 默认不启动 | 按需启用                                            | 按需启用，调显存预算与 GPU 独占锁                          |
+| 基础设施（PG/Redis/S3）    | 本机直连或 Compose 拉起 RustFS 1.1.0，本地默认值                            | 独立实例，贴近生产                                  | 托管 RDS、Redis 挂 AOF、RustFS/S3/OSS                      |
+| Celery worker/beat         | 容器内热挂载（`./apps/api:/app`）或 `yoao-host.py` 宿主托管（改码需重启）   | 镜像冻结源码                                        | 镜像冻结源码                                               |
+| 推理插件 & 训练节点        | 插件市场（容器/`uv` 源码）或直连接入；独立 `apps/training-executor`         | 按需启用                                            | 按需启用，调显存预算与 GPU 独占锁                          |
 | 监控（Prometheus/Grafana） | `profile: monitoring` 默认不启动                                            | 按需启用                                            | 按需启用                                                   |
 | 邮件                       | Mailpit 假收件箱（`:8025`），不外发                                         | 默认不发送；可显式配置真实 SMTP                     | 默认不发送；可显式配置真实 SMTP                            |
 
@@ -72,9 +72,15 @@ environment: Literal["development", "staging", "production"] = "development"
 - `infra/docker/Dockerfile.api`：按 `uv.lock` 安装依赖到 `/opt/venv`（不在 `/app` 下），容器 `PATH` 默认使用这个环境。所以开发态把 `./apps/api` 挂到 `/app` 不会覆盖依赖；匿名卷 `/app/.venv` 屏蔽宿主机 venv。Celery 无 `--reload`，改业务码后仍需 `docker restart`。
 - `infra/docker/Dockerfile.web`：多阶段构建，`pnpm build` 产物交给 nginx 托管。前端 API base 硬编码同源相对路径 `/api/v1`（`apps/web/src/api/client.ts`），dev 由 vite proxy、生产由容器内 `nginx.conf` 反代 `/api/` `/ws/` 到 `api:8000`，**无需 build arg / API 地址变量**。
 
+## 个人桌面版与跨平台运行约束（`YOAO_EDITION=personal`）
+
+- **声明式装配裁剪**：`app/assembly/builders.py::is_team_edition(settings)` 在 `YOAO_EDITION=personal` 下关闭团队专属路由与 Beat 定时任务，并默认按需计算已获准兼容推理插件的可用性（显式项目停用优先覆盖）。
+- **本地会话与来源守卫**：仅当 `yoao_edition == "personal"` 且 `yoao_runtime` 为 `host`/`desktop` 时激活一次性本地会话交换（`POST /api/v1/auth/local-session/exchange`）；个人版或桌面运行态强制执行严格 `Origin`/`Host` 校验。
+- **Celery 跨平台池守卫（D3a）**：`worker_max_memory_per_child` 仅在非 Windows 的 `prefork`/`processes` 池下生效；Windows 上不静默以 `threads` 或 `task_always_eager` 替代 `prefork` 隔离语义，导出与金字塔等重任务在桌面端由 `yoao-host` 按需拉起与回收。
+
 ## 多工作树的本机隔离开发
 
-`pnpm dev:worktree` 在现有开发形态上增加工作树级资源归属，不复用主目录的业务数据库或后台任务消费者。PostgreSQL/MinIO 进程可以共享，但每个工作树、每种模式拥有独立的 database、**十个存储桶**（含 `training` 与启用 versioning 的 `accepted-inputs` 桶）、独立 Redis（`dev`/`test` 优先宿主机 `redis-server`，`e2e` 或回退使用独立容器）和本地数据目录；API/Web 与可选 worker 都运行当前 checkout。
+`pnpm dev:worktree` 在现有开发形态上增加工作树级资源归属，不复用主目录的业务数据库或后台任务消费者。PostgreSQL/S3（RustFS/MinIO）进程可以共享，但每个工作树、每种模式拥有独立的 database、**十个存储桶**（含 `training` 与启用 versioning 的 `accepted-inputs` 桶）、独立 Redis（`dev`/`test` 优先宿主机 `redis-server`，`e2e` 或回退使用独立容器）和本地数据目录；API/Web 与可选 worker 都运行当前 checkout。
 
 运行时身份绑定工作树路径，配置通过子进程环境覆盖，不修改共享 `.env`。启动前检查迁移图和数据库 revision；停止保留数据，重建需要精确确认和资源归属检查。不同 Redis DB 编号不能隔离 Pub/Sub，因此这里使用独立 Redis 实例（本机进程或独立容器），并把 AOF 保存在工作树目录。
 

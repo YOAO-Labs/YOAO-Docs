@@ -22,7 +22,7 @@ export const opsSidebar: DefaultTheme.SidebarItem[] = [
       { text: "一致备份与隔离恢复", link: "/ops/deploy/storage-recovery" },
       { text: "对象存储迁移与切换", link: "/ops/deploy/storage-migration-inventory" },
       { text: "对象存储候选本地验证", link: "/ops/deploy/storage-candidate-poc" },
-      { text: "本机 ML 服务维护", link: "/ops/deploy/ml-backend-maintenance" },
+      { text: "ML 维护与插件部署器", link: "/ops/deploy/ml-backend-maintenance" },
     ],
   },
   {

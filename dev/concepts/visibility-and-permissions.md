@@ -3,7 +3,7 @@ title: 可见性与权限
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-10-26
+last_reviewed: 2026-12-29
 ---
 
 # 可见性与权限
@@ -51,6 +51,12 @@ last_reviewed: 2026-10-26
   - 位置注册/修改/额度/维护 Gate/站点 Agent 仅 `super_admin`；`project_admin` 按 `global`/`use_user_ids` 使用位置（撤回位置使用权不剥夺既有任务读图，停来源或停 Gate 才阻断）。
   - `GET /storage-connections` 限 `super_admin` 与 `project_admin`（API Key 需 `datasets:read`，降级为 `employee` 立即失权）。
   - 数据集归档递增 `lifecycle_revision` 阻断新写入/扫描/训练选样，不阻断既有任务读图与个人视图。
+
+- **任务视图与受限角色边界**：普通应用登录角色禁止直接读取或删除 `project_task_views` 底层表，须经 `insights` 授权能力与项目访问校验访问。
+- **个人版会话引导与安全边界（`YOAO_EDITION=personal`）**：
+  - 仅在 `yoao_edition == "personal"` 且 `yoao_runtime` 为 `host`/`desktop` 时启用一次性本地会话交换（`POST /api/v1/auth/local-session/exchange`，严禁在 URL query 参数传递 `bootstrap_token`/`token`，违者返回 `bootstrap_token_in_url_forbidden`）。
+  - 个人版或桌面运行态强制执行严格 `Origin`/`Host` 校验，并通过 `app/assembly/builders.py::is_team_edition(settings)` 裁剪团队专属路由与定时任务。
+  - 个人版下兼容推理插件默认按需对新旧项目可用，但显式项目停用（`enabled=false`）仍优先覆盖。
 
 ## 关键注意点
 
