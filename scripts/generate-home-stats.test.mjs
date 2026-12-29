@@ -25,10 +25,7 @@ function createFixtureRoot(t) {
   mkdirSync(join(dir, "api/guides"), { recursive: true });
   mkdirSync(join(dir, "plugins/official"), { recursive: true });
 
-  cpSync(
-    resolve(DOCS_ROOT, "api/guides/_routes.generated.md"),
-    join(dir, "api/guides/_routes.generated.md"),
-  );
+  writeFileSync(join(dir, "api/guides/_routes.generated.md"), "_共 12 模块 / 48 路由_\n");
   cpSync(
     resolve(DOCS_ROOT, "plugins/official/index.md"),
     join(dir, "plugins/official/index.md"),
@@ -63,7 +60,6 @@ test("collectHomeStats extracts verified positive counts from the repository", (
 
 test("collectHomeStats computes exact counts on a deterministic fixture", (t) => {
   const fixtureRoot = createFixtureRoot(t);
-  writeFileSync(join(fixtureRoot, "api/guides/_routes.generated.md"), "_共 12 模块 / 48 路由_\n");
   const stats = collectHomeStats(fixtureRoot);
 
   assert.equal(stats.apiModules, 12);
@@ -87,18 +83,19 @@ test("CLI --check passes on synced output and exits non-zero on drift", (t) => {
   const checkSynced = runCli("--check");
   assert.equal(checkSynced.status, 0, checkSynced.stderr);
 
-  const drifted = JSON.parse(syncedContent);
-  drifted.apiRoutes = 999;
-  writeFileSync(generatedPath, `${JSON.stringify(drifted, null, 2)}\n`);
+  writeFileSync(join(fixtureRoot, "api/guides/_routes.generated.md"), "_共 12 模块 / 45 路由_\n");
 
   const checkDrifted = runCli("--check");
   assert.equal(checkDrifted.status, 1, "Expected --check to fail on drifted generated JSON");
   assert.match(checkDrifted.stderr, /与源不一致/);
-  assert.equal(readFileSync(generatedPath, "utf8"), `${JSON.stringify(drifted, null, 2)}\n`);
+  assert.equal(readFileSync(generatedPath, "utf8"), syncedContent);
 
   const resync = runCli();
   assert.equal(resync.status, 0, resync.stderr);
-  assert.equal(readFileSync(generatedPath, "utf8"), syncedContent);
+  assert.deepEqual(JSON.parse(readFileSync(generatedPath, "utf8")), {
+    ...JSON.parse(syncedContent),
+    apiRoutes: 45,
+  });
 
   const checkAgain = runCli("--check");
   assert.equal(checkAgain.status, 0, checkAgain.stderr);
