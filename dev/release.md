@@ -71,6 +71,10 @@ last_reviewed: 2026-12-29
 
 自动协调默认关闭。维护者完成[隔离配置](https://github.com/YOAO-Labs/YOAO/blob/dev/DEV.md#sdk-合并前复核)后，受保护默认分支接收唤醒，回读四仓事实并更新 `SDK integration`。无关 PR 显示不适用，不启动候选构建。任一成员推送或基线移动都会使整组旧结论失效；只有审阅或原生 CI 变化时复用同一组制品。不要删除声明、签名记录或改用 `new` 解除阻塞。
 
+主仓 PR 的签名登记保存在协调 App 自动创建的 **SDK PR registrations** 索引 issue 中；跟踪 issue 的登记仍在原处。查找登记时按原 PR 编号匹配。手动复核或关联发布的 `root` 始终填原 PR 或跟踪 issue 编号，不能填共享索引编号。
+
+主仓 `sdk-gate` 环境也需要 Notify App 的专用密钥。自动联测和正式回归由该 App 派发，完成后触发 **SDK gate** 复核。如果运行已完成但检查一直等待，先查 `dev` 上对应的 `workflow_run` 记录；必要时在 **SDK gate** 留空 `root` 和 `run` 手动对账，不要创建新登记。
+
 有合并冲突时，GitHub 不运行 `pull_request` 工作流。此时编辑或重新打开 PR 不一定立即触发复核。启用自动协调后，主仓每半小时对账一次；如需立即复核，配套仓维护者可在本仓 **Actions → SDK notification → Run workflow** 选择受保护的 `main`，无需参数或主仓写权限。通知只请求主仓重新读取当前状态，不能消除合并冲突或替代审阅。
 
 文档同步机器人推送 `main` 不会触发普通推送检查。同步产生新提交时，`Docs sync` 会通过 `docs-synced` 事件启动 `Docs validation`，按默认分支校验，不沿用手动指定的源码引用。核对最新文档基线时，只有机器人同步提交可用这份结果；PR 合入仍要核对推送检查。部署成功、手动运行或旧提交上的验证都不能代替它。
