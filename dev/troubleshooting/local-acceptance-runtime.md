@@ -28,6 +28,7 @@ last_reviewed: 2026-11-12
 | Playwright 结束时杀掉 esbuild 子进程                             | §13 |
 | 后一个 Playwright 项目删掉前一个项目的 trace                     | §14 |
 | 8K 编辑通过但 Native 高清瓦片被 CORS 拦截                        | §15 |
+| 插件探活成功，固定图片试跑失败                                  | §16 |
 
 ## 1. Python 3.12 缺少 `os.pidfd_open`
 
@@ -103,6 +104,14 @@ last_reviewed: 2026-11-12
 
 - **根因**：逐 run `fixture_native_output_proxy.py` 须对非凭据 GET/HEAD + Range/If-Range 返回 CORS 头（`scripts/fixture_native_playwright.py::_proxy_child`），且不跳过签名 capability、成员身份或物理关闭校验。
 - **验收**：首开与重载后均须观测当前路由存在可见瓦片、已解码保留字节 > 0、目标覆盖率 = 1、瓦片错误/重试 = 0 且无 console/page error。
+
+## 16. 插件探活成功，固定图片试跑失败
+
+探活成功只能说明平台能访问插件。按部署任务记录区分以下情况：
+
+- `plugin_asset_unapproved`：核对当前安装、镜像摘要和模型规格的授权。无权重的容器模型也需要显式批准对应的无资产选择。
+- `Unable to read task image`：从插件所在容器或进程检查能否访问 `ML_BACKEND_STORAGE_HOST`，并核对媒体主机白名单。宿主机的回环地址不是容器的回环地址。不要替换已签名 URL 的主机名或记录完整查询串。
+- `401 route admission rejected`：先核对路由绑定和安装身份，再同时比较签发端、容器宿主和虚拟机时钟。客机慢不到一秒也可能使请求在签发时间之前到达。同步时钟后重新试跑，不要关闭路由校验。
 
 ## 诊断 macOS 宿主机转发 {#host-forwarding-diagnostics}
 

@@ -32,6 +32,7 @@ last_reviewed: 2026-12-29
 | `resource` | 条件 | `{"memory_mb": <int 16..65536>}`；`theme`、`format_adapter` 与 `direct` 推理可选 | 进程或容器内存限制 |
 | `extension` | 否 | JSON 对象 | 扩展点专属元数据，见下文 |
 | `icon` | 否 | 规范包内相对路径（仅 `.png` / `.webp` / `.svg`，<= 128 字符，禁止绝对路径、URL、路径穿越与符号链接越界） | 随包/制品交付的品牌图标（原始字节 <= 64 KiB），由平台清洗并按内容 SHA-256 托管为 `/api/v1/plugins/icons/{sha256}.{ext}`；不按目录 `icon.*` 文件名猜测 |
+| `ui` | 否 | 仅 `extension_point == "inference"` 且非 `direct` 模式允许声明；含 `panels[]`（<= 4）与 `rpc_methods[]`（<= 16） | 工作台只读声明式面板与受控任务级 RPC 声明，安装时冻结、升级时对比授权差异 |
 | `artifact` | 否 | 含 `@sha256:[0-9a-f]{64}` 的 OCI 引用 | 仅由管理员绑定镜像摘要时使用；`direct`/`uv_venv` 推理与 `format_adapter` 禁止携带 |
 
 ## 扩展点与能力映射
@@ -57,6 +58,12 @@ last_reviewed: 2026-12-29
   - uv 目标可以声明自己的 `weight_plan`（须覆盖该目标声明的全部 `models[].id`），也可以共用 `extension.weight_plan`（不能同时声明 `weight_plan` 与 `weights`）。目标的 `asset_manifest_sha256` 应匹配实际使用的权重计划摘要。例如 RapidOCR 的顶层摘要标识容器内的资产清单，与共用权重计划的摘要不同，需在 uv 目标中填写权重计划摘要，不能照抄容器摘要。
   - 在同目录的 `pyproject.toml` 中声明依赖和兼容的 Python 版本，并提交 `uv.lock`。部署器选定目标后生成运行清单，从固定源码快照执行 `uv sync --locked`。
 - **权重声明与许可（`weights` / `weight_plan`）**：权重文件声明含 `id`、`path`、`size_bytes`、`sha256`、`license`、`redistributable`、`auth_scope`、`license_terms`、`source_url`、`acquisition_instructions`（`unverified` / `restricted` / `proprietary` 许可必须声明 `redistributable: false`），安装服务与按需授权下载权重严格分离。
+- **工作台声明式面板、只读 RPC 与受控提案（顶层 `ui`）**：仅对受管推理安装（`container` / `uv_venv`）开放，无冻结安装声明的 `direct` 服务不可暴露面板，实时 `/setup` 不能覆盖已冻结的方法或面板清单：
+  - `panels[]`（1..4 项）：每项包含唯一单段标识 `id`、不超过 32 字的 `title`、`slot: "workbench.inspector"`、`renderer: "declarative"`、`view_protocol: "yoao-ui-view/v1"`、非空 `contexts`（仅限 `annotate:image`、`annotate:video`、`review:image`、`review:video`）、只读方法列表 `methods`、可选写提案方法列表 `proposal_methods`（必须与 `methods` 严格互不相交）以及归属只读 `methods` 的 `initial_method`。
+  - `rpc_methods[]`（1..16 项）：每项包含唯一单段方法名 `name`、`0 < timeout_ms <= 15000` 与有界 `input_schema`（禁止外部 `$ref` 与任意未约束 `data`）；按显式意图区分为只读视图方法（`read_only: true`、`output_kind: "ui_view"`、`view_protocol: "yoao-ui-view/v1"`）和受控提案方法（`read_only: false`、`output_kind: "proposal_bundle"`、`proposal_protocol: "yoao-ui-proposal/v1"`）。
+  - **输入约束**：数组和嵌套对象在面板表单中按 JSON 编辑，提交时保留原类型。字符串的 `pattern` 最长 128 个字符，默认匹配子串；如需匹配整个值，使用 `^` 和 `$`。平台不支持前后查找或反向引用，包含这类表达式的清单无法通过校验。
+  - **兼容性与冻结审批**：安装预检核对渲染器、视图协议、提案协议与方法输出类型，遇到未知协议、渲染器或缺少宿主能力时列明缺项并拒绝安装，不静默删字段放行。更新检查逐项对比面板、上下文、只读与写提案方法及输入范围差异；新增面板、新增写提案方法或扩大权限时暂停自动更新并要求重新核准，候选实例在探活与固定样本推理外须通过经 Inference 执行的合成只读 UI 试运行；批准切流后旧会话未确认预览全部失效。
+  - **声明式视图协议（`yoao-ui-view/v1`）与提案协议（`yoao-ui-proposal/v1`）**：视图响应为闭合的 8 种节点（`section`、`kv_list`、`table`、`metric_row`、`form`、`action_bar`、`alert`、`markdown`），最大嵌套深度 4、总节点数不超过 200、单次请求与响应各限 256 KiB；视图动作仅允许 `focus_annotation`、`seek_frame` 与指向本面板只读方法的 `invoke_rpc`，严禁承载提交指令或触发提案。提案响应为闭合联合体 `propose_candidates`（1..500 个唯一 ID 的归一化 `[0,1]` 矩形/多边形候选，禁止混装及自报/伪造原生 Mask RLE 回执）或 `patch_selected_attributes`（仅含当前选中标注 ID、原始 `expected_version` 与允许编辑的属性差异，禁止系统与几何字段），必须原样回显宿主生成的 `request_id` 与 `source_revision`。
 
 ### 2. `trainer` / `format_adapter` / `theme`
 

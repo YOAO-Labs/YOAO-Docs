@@ -131,6 +131,29 @@ GET  /api/v1/projects/:id/ml-backends/:bid/setup
 
 `GET /api/v1/ml-capabilities/instances` 返回已激活且未断开的推理插件模型快照，**裁剪** `url`、`gpu_info`/`cache`/`pool` 与 `params` 防泄露内网拓扑；`source` 仅记录来源，不作为插件可用性判定依据。
 
+## 工作台面板发现、只读 RPC 与受控提案
+
+```http
+GET  /api/v1/projects/:project_id/plugin-ui/panels
+POST /api/v1/projects/:project_id/plugins/:installation_id/rpc/:method
+POST /api/v1/projects/:project_id/plugins/:installation_id/proposals/:method
+POST /api/v1/tasks/:task_id/plugin-proposals/commit
+```
+
+- **面板发现**：`GET /api/v1/projects/:project_id/plugin-ui/panels` 复用 `MLBackendService` 与项目可用性规则（区分团队版显式启用与个人版按需可用，排除显式停用、停派、卸载中、模态不符及 `direct` 直连服务），仅返回已冻结安装的公开面板、安装修订、适用上下文与获准的只读 `methods` / 写提案 `proposal_methods`，绝不返回服务地址、凭据或内部配置。发现结果不构成调用授权。
+- **任务级只读 RPC**：`POST /api/v1/projects/:project_id/plugins/:installation_id/rpc/:method` 请求体携带 `task_id`、可选 `video_segment_id` / `frame_index`、`panel_id`、`installation_revision` 与独立 `input`，请求与响应各限 **256 KiB**。
+  - **API 授权与脱敏上下文**：从认证会话解析身份（API Key 需同时具备 `tasks:read` 与 `annotations:read`），校验项目访问、任务归属、`task_access.assert_task_visible`、任务阶段、视频分段/帧边界及安装修订，服务端按任务实际状态派生上下文（不信任客户端自报审核模式），并从有权读取的任务标注构建脱敏上下文信封。
+  - **Inference 凭据隔离出站**：API 不解密后端令牌、不接收任意 URL，仅向独立 Inference 提交受控操作；Inference 按精确安装与修订打开已核准端点，沿用网络策略与实例 Bearer 认证固定调用插件 `POST /plugin-rpc/{method}`（禁止路径拼接与重定向，不触发模型加载、GPU 准入或生命周期命令；实例停用/排空拒绝新请求并跟踪在途调用直至实际结束）。
+  - **返回前复核与审计**：响应经闭合 `yoao-ui-view/v1` 契约校验（深度 `<= 4`、节点 `<= 200`、递归校验方法引用并拒绝写/提案动作）；返回前重新核验账号、任务可见性、安装状态与修订，在途撤权或停用直接丢弃结果返回 `409` / `403`。典型状态码：不可见任务 `404`、无权限/未授权方法 `403`、过期修订或停用 `409`、非法输入 `422`、超限载荷 `413`、非法上游响应 `502`、超时 `504`。每次调用均记录操作者、项目、任务、安装修订、方法、耗时与结果审计日志，不含凭据或敏感正文。
+- **受控提案请求与 Labeling 原子提交**：
+  - `POST /api/v1/projects/:project_id/plugins/:installation_id/proposals/:method` 仅限可编辑标注上下文（`annotate:image` / `annotate:video`），审核上下文直接返回 `403`；校验任务写权限、锁、分段/帧边界与项目交互开关，将宿主生成的不可复用 `request_id` 与 `source_revision` 透传给插件，返回经契约和项目标签 Schema 校验的 `ProposalBundleV1` 及平台 HMAC-SHA256 签名的 `proposal_token`，**本身不写标注库**。
+  - 选择标注时同时提交 `selected_annotation_id` 和 `selected_annotation_version`。服务端按项目 `tool_bindings` 校验类别、工具和可写字段；视频须传当前帧，且不能超出有效分段。只有宿主能提交原生候选凭据 `native_mask_receipt`；插件仅获得绑定到本次请求的 `selection.native_mask` 引用，不得提交像素。
+  - `POST /api/v1/tasks/:task_id/plugin-proposals/commit` 在用户确认后执行 Labeling 写事务，重新核验签名来源、账号、可见性、可编辑性、任务锁、安装激活状态与修订：
+    - `patch_selected_attributes` 必须携带发起时原始版本的 `If-Match` 头。标注、审计和回执同事务提交；提交结果未知时，保持原 `idempotency_key`、版本头和请求体重试。撤销和重做使用上一次成功返回的版本；并发冲突返回 `409`，不覆盖当前编辑。
+    - `propose_candidates` 使用一个 `idempotency_key` 原子创建全部选中候选、预测溯源和一条采纳历史。选中原生 Mask 引用时，宿主还需在 `native_mask` 中提供原生创建请求，服务端复验签名、内容、任务和帧。任一候选失败整体回滚；同键同内容重放不重复写。撤销和重做走 `/tasks/:task_id/acceptance-history/:acceptance_key/restore`，不依赖插件继续运行。
+  - 提案请求与提交分别写入 `plugin_ui.proposal_request` 与 `plugin_ui.proposal_commit` 审计日志，不记录凭据或签名正文。
+- **更新审批差异与候选合成 UI 试运行**：`updates/status` 与 `updates/check` 返回 `ui_approval_diff` 并在插件市场更新区列出新增/移除/变更的面板、上下文、只读与写提案方法及输入范围扩大项；权限扩大或无法证明兼容时暂停自动更新等待重新核准。候选实例执行固定样本试跑时同步经 Inference 运行隔离的合成只读 UI 试运行，未通过时拒绝切流并保留原因。
+
 ## 交互式示例候选与同步预测
 
 ### 交互式示例候选

@@ -53,6 +53,8 @@ const tokens = validateThemeTokens({
 ## 清单与主题 Token 校验边界
 
 - `validateManifest` 覆盖全部四类扩展点清单，与 Python 端 `yoao-plugin-sdk` 保持同源规则。推理清单要求显式声明 `execution_mode`，按系统、架构与设备（含 `mps`）校验 `extension.runtime_targets[]`、`uv_venv` 的 `weight_plan` 摘要与模型覆盖关系，并校验包内相对图标路径（`validateSafeIconPath`）；对 `format_adapter` 仅接受 `FORMAT_ADAPTER_PROTOCOL_VERSION`（`"yoao-format-adapter/stdio-v1"`），要求必填 `entrypoint`、禁止 `artifact` 与 `allowed_egress_hosts`，并校验分方向 `import`/`export` 选项 Schema、`accept` 文件类型与分组约束。
+- 对推理插件校验可选顶层 `ui`（面板上下文白名单、互斥的 `methods` 与 `proposal_methods`、只读与 `proposal_bundle` 方法签名以及有界 `input_schema`）。
+- 声明式只读视图辅助（`uiView`、`section`、`kvList`、`table`、`metricRow`、`form`、`actionBar`、`alert`、`markdown`、`focusAnnotation`、`seekFrame`、`invokeRpc`、`validateUiView`）与独立的提案构造辅助（`bboxCandidate`、`polygonCandidate`、`proposeCandidatesBundle`、`patchSelectedAttributesBundle`）均无需 React 或宿主依赖，与 Python SDK 产出字节等价的 `yoao-ui-view/v1` 和 `yoao-ui-proposal/v1` JSON，并在本地校验节点闭合表、深度/数量上限、归一化几何边界、受保护属性键及禁止视图节点承载写指令（仍以平台网关校验为准）。
 - `validateThemeTokens` 强制仅允许以 `--sc-` 开头的 CSS 变量，每个模式定义 1 至 256 项，值长度不超过 128 字符，允许颜色字面量（hex、`rgb`/`rgba`/`hsl`/`hsla`/`oklch`）或常规尺寸（`px`/`rem`/`em`/`%`/`0`），显式拒绝 `url(`、`expression(`、`javascript:`、`@import`、`;`、`{`、`}`、`<`、`>`。
 
 ## 命令行与测试

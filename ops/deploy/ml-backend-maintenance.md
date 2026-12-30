@@ -76,6 +76,7 @@ Compose 只把部署队列挂载给 API。Runner 通过 HTTP 领取作业。使�
 - **本机受管模式（生产/LAN 推荐）**：叠加 `infra/compose/docker-compose.plugin-deployer.yml`（为容器注入 `host.docker.internal` 与 `yoao-plugins` bridge 网络，**不向容器暴露 Docker Socket**），在宿主机安装非 root systemd 单元 `infra/systemd/yoao-plugin-deployer.service.in`。单元通过 `ExecStartPre` 执行 `plugin-deployer-runner.py --transport http --preflight-only` 预检，再以 `--transport http` 领取作业，凭据默认读取 `<YOAO_DATA_DIR>/capabilities/deployer/deployer-runner.cap`（`YOAO_DEPLOYER_CAP_FILE`）。
 - **本地队列模式（开发/同机直连）**：同机 API 和部署器默认共享 `<YOAO_DATA_DIR>/control/plugin-deployer/`。自定义时，把 API 的 `PLUGIN_DEPLOY_OPERATIONS_DIR` 和部署器的 `--transport local --operations-dir <目录>` 指向同一私有目录。不要与维护程序的 `control/backend-manager/` 混用。
 - **远程多节点模式（跨主机 GPU 节点）**：使用 `--transport http`（或用 `scripts/ops/bootstrap-remote-deployer.sh` 引导），无需共享目录或 `apps/api`。按 `--deployment-name` 隔离注册并显式绑定 `--allowed-image-hosts`、非 `host` 的 `--docker-network`、`--allowed-ports`（默认 `18100-18120`）、`--endpoint-host` 与 `0600` 权限凭据（优先使用集中配对下发的 `--node-credential-file`，与 `--token-file` 互斥）。构建镜像时另配置 `--allowed-build-roots`、`--allowed-git-hosts` 与 `--build-push-registries`。官方 `uv` 自动取包不要求配置根目录，手动选目录时须配置 `--allowed-build-roots`。
+- 独立安装请用 `--sdk-wheel-or-dir` 传入与部署器配套的 `yoao-sdk` wheel。插件自身需要的 `yoao-plugin-sdk` 是另一个包。若使用候选构建，请按提交和制品摘要核对，不要仅比较版本号。在没有源码目录的环境中用 `python -I` 检查契约导入，再检查部署器 `--help`，最后确认服务和心跳。
 
 ### 2. 集中管理部署主机与部署任务（`/plugins/deployers`）
 
