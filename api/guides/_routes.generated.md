@@ -771,6 +771,14 @@
 | GET | `/datasets/{dataset_id}/items/{item_id}/original-identity` |
 | GET | `/datasets/{dataset_id}/items/{item_id}/original` |
 
+## `plugin_ui_rpc.py`
+
+| Method | Path |
+|---|---|
+| GET | `/projects/{project_id}/plugin-ui/panels` |
+| POST | `/projects/{project_id}/plugins/{installation_id}/rpc/{method}` |
+| POST | `/projects/{project_id}/plugins/{installation_id}/proposals/{method}` |
+
 ## `plugins.py`
 
 | Method | Path |
@@ -1194,6 +1202,12 @@
 | GET | `/{task_id}/point-cloud/cameras/{camera_role}/calibration` |
 | PATCH | `/{task_id}/point-cloud/cameras/{camera_role}/calibration` |
 
+## `tasks/plugin_proposals.py`
+
+| Method | Path |
+|---|---|
+| POST | `/{task_id}/plugin-proposals/commit` |
+
 ## `tasks/point_cloud_lod.py`
 
 | Method | Path |
@@ -1438,4 +1452,4 @@
 
 ---
 
-_共 120 模块 / 881 路由_
+_共 122 模块 / 885 路由_
