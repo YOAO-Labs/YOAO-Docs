@@ -74,14 +74,5 @@ jobs:
           pnpm install --frozen-lockfile
           python3 -m pip install --quiet "pydantic>=2.5"
 
-      - name: Materialize OpenAPI link target
-        run: node scripts/sync-openapi.mjs
-
-      - name: Run documentation checks
-        run: |
-          pnpm check:all
-          pnpm check:plugins-codegen
-          python3 scripts/generate-training-reference.py --check
-
-      - name: Build docs site
-        run: pnpm build
+      - name: Validate source references and build docs
+        run: bash scripts/validate-sources.sh

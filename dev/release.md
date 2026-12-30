@@ -52,6 +52,19 @@ last_reviewed: 2026-12-29
 
 ## SDK 发布与下游更新 {#sdk-rollout}
 
+### 跨仓候选联测
+
+在 YOAO 的 PR 或开放跟踪 issue 正文中按[快照声明](https://github.com/YOAO-Labs/YOAO/blob/dev/DEV.md#sdk-联测快照)指定 `sdk-integration.id` 和配套 PR。进入主仓 **Actions → SDK integration**，从 `dev` 运行，`root` 填主仓编号，首次 `registration` 填 `new`，后续填上次成功上传快照的运行 ID，即使后续验证失败也不重新登记。工作流冻结四个源码提交，一次构建两个候选 wheel、平台 sdist 和插件 npm 包。各仓候选作业校验同一份制品清单，文档按冻结源码生成并检查，不部署。
+
+检查 `sdk-integration` 快照和 **Compare SDK tracks** 的两个独立结果：
+
+- **Candidate**：检查当次 `sdk-bundle` 和各项回执。输入、制品清单摘要、运行 ID、尝试次数和实际提交必须一致。
+- **Released**：独立检出并按已提交的正式锁安装，不下载候选制品。提供方测试自身构建的包时，外部 SDK 仍须来自正式源。`public-python` 和 `public-javascript` 另测全公开组合。查看 `sdk-released-<attempt>-<suite>` 中的版本、来源、摘要和安装、依赖检查、启动、契约结果；未执行不算通过。
+
+两轨必须在同一次尝试中都通过。若候选通过、正式失败，先核对正式包与实际使用的契约，不要用候选覆盖正式安装。提交漂移、配套成员消失或制品不一致时，核对关联关系并完整重跑。联测不代替各仓 CI、审阅或发布批准。
+
+### 发布入口
+
 在 `YOAO` 仓选择 **Actions → SDK rollout → Run workflow**。工作流读取 SDK 源码中的版本，不修改平台应用版本。正式发布前应已合并两个 SDK 的版本变更，且插件 SDK 声明的协议范围包含待发布的 `yoao-sdk` 版本。Python 与 npm 的插件 SDK 版本必须对应。
 
 | 模式 | 使用场景 | 写入范围 |
