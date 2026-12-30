@@ -14,7 +14,7 @@ last_reviewed: 2026-12-29
 
 ## 任务字段、端点总览与鉴权
 
-- **任务词表**（`packages/python-sdk/src/yoao_task_contract`）：规范 `task` 为 `detect / segment / classify / pose / obb / ocr / doc_layout / tracker / interactive_seg`。参考 backend 在 `/setup` 声明 `task_contract_revision=1`，预测经 `context.task` 接收任务，`context.type` 仅传提示模式（`text / point / interactive_box / exemplar / mask / scribble`）；未声明修订的旧 backend 由平台在传输层恢复旧视觉 `context.type`。`POST /reload` 用 `modality=image|video`（兼容旧 `task_type`）。
+- **任务词表**（`packages/python-sdk/contracts/task` / `yoao.contracts.task`）：规范 `task` 为 `detect / segment / classify / pose / obb / ocr / doc_layout / tracker / interactive_seg`。参考 backend 在 `/setup` 声明 `task_contract_revision=1`，预测经 `context.task` 接收任务，`context.type` 仅传提示模式（`text / point / interactive_box / exemplar / mask / scribble`）；未声明修订的旧 backend 由平台在传输层恢复旧视觉 `context.type`。`POST /reload` 用 `modality=image|video`（兼容旧 `task_type`）。
 - **鉴权**：使用 SDK 提供的认证，不自行读取令牌或实现第二套鉴权。只有受平台监督、仅监听回环地址的本机插件可省略令牌。容器和远端实例由平台单独注入 `YOAO_PLUGIN_TOKEN_FILE`，显式指定的文件无效时拒绝启动。`/health` 保持公开；启用认证后，访问 `/setup`、`/predict`、控制、路由与模型回流端点都要提供同一实例的 Bearer 令牌。
 - **直连进程校验**：连接时平台要求 `/health` 在响应头原样回显本次健康挑战，读取 `residency.boot_id`，再核对 `/setup` 中的身份和能力。发送 `POST /predict` 时，平台用 `X-YOAO-Direct-Boot-ID` 指明已核验的进程。SDK 拒绝重复、与当前进程不符或发送给受管实例的启动标识（409）。此标识不能代替访问凭据。
 
@@ -194,7 +194,7 @@ last_reviewed: 2026-12-29
 
 ## 6. 错误响应约定
 
-平台代理保留上游 4xx；`503` 保留并透传 `Retry-After`；其他 5xx / 超时映射 `502`。共享错误类位于 `yoao_protocol_v2.errors`（`VariantNotSupportedError`、`ModelUnavailableError`）：
+平台代理保留上游 4xx；`503` 保留并透传 `Retry-After`；其他 5xx / 超时映射 `502`。共享错误类位于 `yoao.contracts.protocol_v2.errors`（`VariantNotSupportedError`、`ModelUnavailableError`）：
 
 | 场景 | HTTP | 响应体 |
 | --- | ---: | --- |

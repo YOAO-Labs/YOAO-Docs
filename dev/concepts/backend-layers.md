@@ -70,7 +70,7 @@ flowchart LR
 | **`point_cloud_quality/`** | 3D 点云场景与立体框质量度量与晋升 | `service` + `execution` 状态机 |
 | **`sources/`** | 外部 S3 兼容存储（RustFS/MinIO/OSS）与 SFTP 适配器（复制导入与持续引用） | SSRF 防护、DNS 重绑定校验、主机公钥校验与条件读取 |
 
-此外，**数据集与受控存储服务群**围绕共享包 `packages/site-storage` 及 `apps/storage-agent` 构建（见[存储位置、连接器与用途绑定](./storage-connections)）；**在线学习与训练服务群**围绕 `packages/python-sdk`（`yoao_task_contract`、`yoao_training_contract`）及独立拉取式执行器 `apps/training-executor` 构建；**共享原生媒体原语**由 `media_process.py` 与 `media_probe.py` 提供。
+此外，**数据集与受控存储服务群**围绕共享包 `packages/site-storage` 及 `apps/storage-agent` 构建（见[存储位置、连接器与用途绑定](./storage-connections)）；**在线学习与训练服务群**围绕 `packages/python-sdk`（`yoao.contracts.task`、`yoao.contracts.training`）及独立拉取式执行器 `apps/training-executor` 构建；**共享原生媒体原语**由 `media_process.py` 与 `media_probe.py` 提供。
 
 **架构审查约定**
 

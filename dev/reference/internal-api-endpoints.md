@@ -31,7 +31,7 @@ last_reviewed: 2026-12-29
 
 ## 2. 训练执行器内部端点（`/api/v1/internal/training/*`）
 
-路由在 `apps/api/app/api/v1/{training_runs,training_previews,training_observability}.py`，共享契约在 `packages/python-sdk/src/yoao_training_contract/`（兼容别名 `training_contract`）。
+路由在 `apps/api/app/api/v1/{training_runs,training_previews,training_observability}.py`，共享契约在 `packages/python-sdk/contracts/training/`（`yoao.contracts.training`）。
 
 - **鉴权**：`X-Training-Executor-Token: <token>`，携带由训练节点登记签发的槽位受限凭据（区分 `training` / `preview` 用途，独立于推理插件 Token；训练与预览租约签名密钥由 API 从 `YOAO_MASTER_KEY` 经 HKDF-SHA256 派生，无需手工配置静态环境变量；未启用、已撤权或用途不符均返回 403）。
 - **围栏（Lease Fencing）**：所有上报同时校验 `executor_id`、`boot_id`、有效 `TrainingResourceLease` 与活跃 `TrainingAttempt`，防旧进程覆盖状态。

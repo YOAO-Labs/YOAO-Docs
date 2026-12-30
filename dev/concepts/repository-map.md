@@ -18,7 +18,7 @@ last_reviewed: 2026-12-29
 | 桌面端外壳与原生层 | `apps/desktop/`（Electron）、`native/crates/{yoao-os,yoao-host,yoao-native-py}`（Rust） | 个人桌面版 Electron 壳层（`yoao-asset://` 直读、目录授权、图形策略、更新卸载与远端计算桥接）与跨平台原生 OS 原语 / 本机监督器（Windows AppContainer、macOS Seatbelt、安全根、按需 worker 与回环网关） |
 | API 路由 / 装配 / 工作流 / 服务 / Worker | `apps/api/app/{api/v1,assembly,application,services,workers}/**` | 路由 → 工作流/服务；`assembly/` 按 `YOAO_EDITION`（`team`/`personal`）声明式装配路由、Celery includes/beat、迁移与 Compose 叠加；服务禁反导入口/工作流/worker；项目授权在 `project_access`，任务准入在 `task_access`，聚合在 `project_aggregates` |
 | ML 共享运行时与掩码工具 | 外部 `Plugin-SDK/packages/inference/{runtime,mask-utils}`（固定 wheel） | `ManagedLruPool` 池内核、RLE/多边形无状态工具 |
-| 共享包与外部 SDK | `packages/{python-sdk,site-storage,server-core}`（边界见 `packages/README.md`） | 仅 `packages/python-sdk` 对外发布（内置 `yoao_training_contract` 等便携契约并保留 `training_contract` 兼容别名）；`packages/site-storage`（零依赖）与 `packages/server-core` 标记私有（internal），不含 Node 包（`pnpm-workspace.yaml` 仅含 `apps/web` 与 `apps/desktop`）；`filesystem_storage.py` 安全读统一委托 `yoao-site-storage`，请求审计上下文 `RequestAuditContext` 归入 `apps/storage-gateway` |
+| 共享包与外部 SDK | `packages/{python-sdk,site-storage,server-core}`（边界见 `packages/README.md`） | 仅 `packages/python-sdk` 对外发布（内置统一 `yoao.contracts.*` 便携契约目录 `packages/python-sdk/contracts/{task,lifecycle,plugin,inference,training,protocol_v2}`）；`packages/site-storage`（零依赖）与 `packages/server-core` 标记私有（internal），不含 Node 包（`pnpm-workspace.yaml` 仅含 `apps/web` 与 `apps/desktop`）；`filesystem_storage.py` 安全读统一委托 `yoao-site-storage`，请求审计上下文 `RequestAuditContext` 归入 `apps/storage-gateway` |
 | 核心独立模块 | `apps/{inference,storage-gateway,media,mask-store,media-probe}` | 保留跨语言优化与安全/算力隔离边界的核心服务（详见[核心模块边界与按需部署](./module-deployment)） |
 | 独立执行进程 | `apps/training-executor`、`apps/storage-agent` | 拉取式训练监督器（OS flock 独占 GPU）；出站 HTTPS 只读站点 Agent（零入站监听） |
 | 官方插件仓库 | 外部 `YOAO-Plugins/plugins/{inference,trainer,format-adapter,theme}/*` | 13 个官方插件、独立容器镜像、权重声明与双语 `README`/`INSTALL`（见[官方插件目录](/plugins/official/)） |
@@ -46,7 +46,7 @@ last_reviewed: 2026-12-29
 
 ### 3.2 ML Backend 调用链
 
-`packages/python-sdk/src/yoao_protocol_v2`（协议 schema/词表）→ `Plugin-SDK` `ManagedLruPool`（池内核）→ 各插件本地 `model_pool.py`/`gpu_lifecycle.py` → 平台 `apps/inference/src/yoao_inference/backend_transport.py` + `services/ml_routing/` + `api/v1/{ml_backends,admin_ml_integrations,admin_plugin_deployments}.py`；共享预测上下文/ROI/进度收敛于 `prediction_{context,roi,progress}.py`，批量清空由 `application/bulk_clear_preannotate.py` 组合。推理服务在团队版与个人版统一通过插件市场安装或直连插件注册接入（见 [ADR-0221](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0221-plugin-only-inference-registration.md)）。
+`packages/python-sdk/contracts/protocol_v2`（`yoao.contracts.protocol_v2` 协议 schema/词表）→ `Plugin-SDK` `ManagedLruPool`（池内核）→ 各插件本地 `model_pool.py`/`gpu_lifecycle.py` → 平台 `apps/inference/src/yoao_inference/backend_transport.py` + `services/ml_routing/` + `api/v1/{ml_backends,admin_ml_integrations,admin_plugin_deployments}.py`；共享预测上下文/ROI/进度收敛于 `prediction_{context,roi,progress}.py`，批量清空由 `application/bulk_clear_preannotate.py` 组合。推理服务在团队版与个人版统一通过插件市场安装或直连插件注册接入（见 [ADR-0221](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0221-plugin-only-inference-registration.md)）。
 
 ### 3.3 在线学习与训练调用链
 
@@ -147,8 +147,10 @@ last_reviewed: 2026-12-29
 | 几何 / tool bindings / attributes / calibration | `schemas/_jsonb_types.py` |
 | 视频媒体元信息 | `schemas/task.py::VideoMetadata` |
 | 独立素材探测 wire | `apps/media-probe/src/yoao_media_probe/protocol.py` + `openapi.json` |
-| 视觉任务词表与归一化 | `packages/python-sdk/src/yoao_task_contract` |
-| ML wire / lifecycle / masks | `packages/python-sdk/src/yoao_protocol_v2` |
-| 冻结训练 / preview / observation / budget / model return | `packages/python-sdk/src/yoao_training_contract`（兼容别名 `training_contract`） |
+| 视觉任务词表与归一化 | `packages/python-sdk/contracts/task`（`yoao.contracts.task`） |
+| 平台插件清单、资源与声明式 UI | `packages/python-sdk/contracts/plugin`（`yoao.contracts.plugin`） |
+| 推理安装、路由与受控操作 | `packages/python-sdk/contracts/inference`（`yoao.contracts.inference`） |
+| ML wire / lifecycle / masks | `packages/python-sdk/contracts/protocol_v2`（`yoao.contracts.protocol_v2`） |
+| 冻结训练 / preview / observation / budget / model return | `packages/python-sdk/contracts/training`（`yoao.contracts.training`） |
 
 > 普通业务域不再追求跨语言提取，仅核心独立模块保留版本化 wire 协议，详见[核心模块边界与按需部署](./module-deployment)。

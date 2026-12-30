@@ -2,7 +2,7 @@
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-12-28
+last_reviewed: 2026-12-29
 ---
 
 # 工作台 Shell 架构
@@ -18,7 +18,7 @@ WorkbenchShell
             -> 3D shared render surface（单 GPU canvas）
             -> canvas: ViewportDisplayHeader（内联 TrackContextBar） / ToolDock / WorkbenchStageHost（3D 嵌套 MultimodalCanvasDockview + Camera2DStage） / StatusBar / stageOverlay
             -> task-queue | class-palette | inspector | discussion | history
-            -> ai-task | video-tracker | video-chapters | track-workbench | tri-view | camera-view
+            -> ai-task | video-tracker | video-chapters | track-workbench | tri-view | camera-view | plugin-panel
   -> WorkbenchOverlays
 ```
 
@@ -60,7 +60,7 @@ WorkbenchShell
 
 ## 右栏：AI 检查器 + 讨论面板
 
-`WorkbenchDockWorkspace` 是 Dockview 唯一 React 适配层，`workbenchPanelRegistry` 定义 12 个固定面板，`workbenchLayoutExecutor` 执行原位移动/停靠/浮动/隐藏/预设与一次会话级撤销（不触发全树 `fromJSON`，不保存业务状态，无 popout）：
+`WorkbenchDockWorkspace` 是 Dockview 唯一 React 适配层，`workbenchPanelRegistry` 定义 13 个固定面板，`workbenchLayoutExecutor` 执行原位移动/停靠/浮动/隐藏/预设与一次会话级撤销（不触发全树 `fromJSON`，不保存业务状态，无 popout）：
 
 | Panel ID | 内容 | 生命周期与约束 |
 | :--- | :--- | :--- |
@@ -72,15 +72,16 @@ WorkbenchShell
 | `video-chapters` | 视频章节 | `onlyWhenVisible`；限视频 context |
 | `track-workbench` | 统一非阻断「轨迹操作」面板（视频轨迹操作 / 3D & 2D 场景批量传播、插值与生命周期） | `onlyWhenVisible`；全 6 个 context 可用，默认停靠至 `inspector` 分组标签，不遮挡画布 |
 | `tri-view` / `camera-view` | 3D 三视图 / 相机停靠图库 | `always`；限 3D context（相机 `floating` / `docked` 整组互斥，图库最小图宽 `240px`、间距 `8px`） |
+| `plugin-panel` | `PluginInspectorHostPanel`、`DeclarativePluginView`、`useWorkbenchPluginBridge` | `onlyWhenVisible`，仅图片、视频标注和审核。按账号、任务、安装修订与面板隔离会话；无插件时只隐藏运行中的页签，保存布局和预设仍保留其停靠位置。视图动作只读，提案参数使用声明的 Schema；`PluginProposalOverlay` 在图片和视频中绘制静态矢量预览，不进入 SAM 的选中或细化流程。属性历史命令携带结果版本；审核模式不允许提案。 |
 
 - 隐藏面板仅移入不可见 `parking` group 并记回迁锚点（不调 `removePanel`）。`DiscussionPanel` 与独立 `history` 面板分治讨论与历史（由 `useActiveIssueStore.tabRequestTick` 跳转 issues）。
 - **紧凑模式**：工作区宽 `≤1024px` 时锁存桌面快照、外围面板移入 `parking` 每次仅单面板打开 `compact-overlay`（不向服务端写回）；宽 `<768px` 显示阻断页；返回桌面宽时原位恢复。
 
 ### 布局偏好与命名预设
 
-存放于 `user.preferences.workbench.layout.workspace`（`engine: "dockview@8"`，`contexts` 覆盖 `annotate|review × image|video|3d` 六项闭集，当前读写 `schemaVersion: 8`，兼容读 1–8 并自动无损升迁新增外围面板，更高版本进只读标准布局）：
+存放于 `user.preferences.workbench.layout.workspace`（`engine: "dockview@8"`，`contexts` 覆盖 `annotate|review × image|video|3d` 六项闭集，当前读写 `schemaVersion: 9`，兼容读 1–9 并自动无损升迁新增外围面板，更高版本进只读标准布局）：
 
-- **清洗边界（`workbenchLayoutSnapshot`）**：UTF-8 JSON `≤64 KiB`、树深 `≤12`、节点 `≤52`、12 panel + 最多 12 用户 group + 1 parking group。
+- **清洗边界（`workbenchLayoutSnapshot`）**：UTF-8 JSON `≤64 KiB`、树深 `≤12`、节点 `≤56`、13 panel + 最多 13 用户 group + 1 parking group（`returns` 上限 `12`）。
 - **单一写入者（`useWorkbenchWorkspaceLayout`）**：初始 GET 结算前禁用写入；变更防抖 `300ms` 单飞定向 PATCH 当前 context（后端锁行防 `409 layout_schema_downgrade`）。
 - **命名预设（`workspace.namedPresets` / `useWorkbenchNamedPresets`）**：每账号最多 `5` 条、名称 `≤40` 字，以独立 `namedPresetsRevision` 做 CAS（冲突返 `409 named_presets_conflict`），与 `contexts` 写入键互不相交；旧 `floatingSelection`、`cameraPanels`、`pointcloudCamera` 仍归 `useWorkbenchConfig`。
 
