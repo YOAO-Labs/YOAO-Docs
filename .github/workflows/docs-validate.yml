@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  repository_dispatch:
+    types: [docs-synced]
   workflow_dispatch:
     inputs:
       yoao_ref:
@@ -25,6 +27,7 @@ permissions:
 jobs:
   validate:
     name: Docs site validation
+    if: github.event_name != 'repository_dispatch' || github.actor == 'github-actions[bot]'
     runs-on: ubuntu-latest
     env:
       YOAO_REPO_PATH: ${{ github.workspace }}/_sources/YOAO
