@@ -25,7 +25,11 @@ pr=$(gh api "$api/pulls" -f title="$title" -f base=main -f head="$branch" \
 echo "[Generated docs PR #$pr]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/pull/$pr)" >> "$GITHUB_STEP_SUMMARY"
 
 # A PR created with GITHUB_TOKEN cannot be relied on to start pull_request CI.
+yoao=$(git -C "$YOAO_REPO_PATH" rev-parse HEAD)
+plugins=$(git -C "$YOAO_PLUGINS_REPO_PATH" rev-parse HEAD)
+sdk=$(git -C "$YOAO_PLUGIN_SDK_REPO_PATH" rev-parse HEAD)
 run=$(gh api "$api/actions/workflows/docs-validate.yml/dispatches" -f ref="$branch" \
+  -f "inputs[yoao_ref]=$yoao" -f "inputs[plugins_ref]=$plugins" -f "inputs[sdk_ref]=$sdk" \
   -F return_run_details=true --jq .workflow_run_id)
 echo "[Docs validation]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run)" >> "$GITHUB_STEP_SUMMARY"
 gh run watch "$run" --exit-status --compact --interval 15
