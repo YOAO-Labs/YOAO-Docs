@@ -20,6 +20,7 @@ on:
 
 permissions:
   actions: write
+  checks: read
   contents: write
   pull-requests: write
 
@@ -30,7 +31,9 @@ concurrency:
 jobs:
   sync:
     name: Docs source sync
-    if: github.event_name != 'repository_dispatch' || github.event.action != 'yoao-docs-sync' || github.event.client_payload.ref != 'main'
+    if: >-
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      (github.event_name != 'repository_dispatch' || github.event.action != 'yoao-docs-sync' || github.event.client_payload.ref != 'main')
     runs-on: ubuntu-latest
     env:
       YOAO_REPO_PATH: ${{ github.workspace }}/_sources/YOAO
@@ -98,17 +101,14 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Commit synced generated docs to main
+      - name: Open and validate generated docs PR
         if: steps.diff.outputs.changed == 'true'
+        timeout-minutes: 30
         env:
+          GH_TOKEN: ${{ github.token }}
           SOURCE_REPO: ${{ github.event.action || 'manual' }}
           SOURCE_REF: ${{ (github.event.action == 'yoao-docs-sync' && 'dev') || github.event.client_payload.ref || inputs.ref || 'dev' }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "chore(docs): sync generated docs (${SOURCE_REPO} @ ${SOURCE_REF})"
-          git push origin main
+        run: bash scripts/sync-generated-docs.sh
 
       - name: Validate synced main
         if: steps.diff.outputs.changed == 'true'

@@ -40,3 +40,5 @@ bash -c '
 ## 跨仓库同步
 
 三个上游仓库更新后，通过 `repository_dispatch`（`yoao-docs-sync`、`yoao-plugins-docs-sync`、`plugin-sdk-docs-sync`）触发 `.github/workflows/docs-sync.yml` 自动刷新受跟踪生成文件并部署 GitHub Pages。
+
+生成文件有变化时，`Docs sync` 创建临时 PR，等待 `Docs validation` 和 `yoao-sdk-gate` 提供的 `SDK integration` 通过，再把同一提交快进到 `main`。验证失败、超时或 PR 的提交和基线变化时不会自动合入。检查运行摘要中的 PR 和验证链接，处理阻断后从 `main` 重新同步；确认旧 PR 已被替代后关闭它。没有变化时不创建 PR。
