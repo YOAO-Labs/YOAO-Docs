@@ -119,4 +119,4 @@ it("有数据：渲染条目", async () => {
   pnpm --filter web test
   ```
 
-详见[设计系统参考](../reference/design-system)。
+详见[主仓 DESIGN.md](https://github.com/YOAO-Labs/YOAO/blob/dev/DESIGN.md)。
