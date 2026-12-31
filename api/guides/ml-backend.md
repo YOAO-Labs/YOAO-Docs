@@ -125,6 +125,8 @@ GET  /api/v1/projects/:id/ml-backends/:bid/setup
 
 复探 `/setup`（30s 缓存）并复用同一规范化路径派生 `models[]`、`ui_modes[]`、`infra`、`modalities` 及顶层兼容扁平并集（老 v1 合成 `id="default"` 单模型；非阻断 `warnings[]` 报告词表漂移与被排除的 `ui_modes[]` 诊断；不可达返 `502`）。`/setup`、`/capabilities`、`POST /capabilities/refresh` 与健康快照返回一致的受控 `ui_modes[]` 与 `warnings[]`，其中 `/setup` 继续保留上游原始 `params` Schema 及其他合法字段；对于声明 `icon.kind="plugin_svg"` 的已安装插件模式，由平台核对制品所有权与单色 SVG 约束后补充同源 `icon_url`。
 
+`tracker_options[]` 是平台根据单个服务的模型和已注册执行能力生成的视频追踪选项。`/setup`、`/capabilities`、刷新、健康快照和实例目录使用同一结构。每项包含 `model_key`、`model_id`、名称与说明、`seed_modes`、`text_required`、`discovery_only`、`outputs`、有效 `max_window_frames`、变体和修正方式（`correction` 为 `mask`、`bbox` 或 `null`）。列表为空表示没有可用的工作台追踪入口，不能按多个服务的 `supported_trackers` 并集自行补全。插件可提供[追踪展示声明](/plugins/protocols/inference-v2#tracker-ui)，不能指定执行器。
+
 ### 协议能力目录端点
 
 `GET /api/v1/ml-capabilities/protocol`（任意登录用户，`Cache-Control: private, max-age=300` + ETag）返回静态受控词表（`version:"v2"`、9 tasks、6 infras、3 modalities、8 geometries、9 prompts），不依赖实例注册。维护见[Capability Registry Codegen](/dev/concepts/api-schema-boundary#capability-registry-codegen)。
