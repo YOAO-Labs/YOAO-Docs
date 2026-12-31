@@ -73,7 +73,7 @@ YOAO 由主仓本体、官方插件仓库、插件 SDK 仓库和独立文档站�
 
 ## 关键参考文件
 
-- 协作与开发准则：`/AGENTS.md`（`/CLAUDE.md` 为指向同一规范的软链接）
+- 协作与开发准则：`/AGENTS.md`
 - 本地开发与环境速查：`/DEV.md`
 - 版本历史：`/CHANGELOG.md`
 - 架构决策：`/docs/adr/` · [ADR 列表](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/README.md)（侧边栏）
