@@ -15,15 +15,15 @@ last_reviewed: 2026-12-29
 
 ## 包信息与可选依赖（extras）
 
-- **包名**：`yoao-plugin-sdk`（当前版本 `0.3.0`，Python `>=3.10`，License：MIT）
+- **包名**：`yoao-plugin-sdk`（当前版本 `0.3.1`，Python `>=3.10`，License：MIT）
 - **基础依赖**：仅 `pydantic>=2.5`，不锁定 PyTorch、TorchVision 或 OpenCV 版本
 - **CLI 入口**：`yoao-plugin = "yoao_plugin_sdk.cli:main"`（基础命令：`version`、`validate`、`init`、`format check`、`trainer check`；推理 extra 增加 `dev`、`check`、`build`）
 
 | Extra | 运行时依赖 | 适用场景与主要命名空间 |
 | --- | --- | --- |
 | 基础包（无 extra） | `pydantic>=2.5` | `yoao_plugin_sdk.{manifest,auth,cli,inference,trainer,format_adapter}` |
-| `[inference-runtime]` | `yoao-sdk[protocol]>=0.22.0,<0.23`, `httpx>=0.27`, `fastapi>=0.110`, `cryptography>=43.0.0`, `pillow>=10.0` | `yoao_plugin_sdk.inference.runtime`（LRU 池、追踪会话、受管 GPU 生命周期、`plugin_service`） |
-| `[inference]` | `yoao-sdk[protocol]>=0.22.0,<0.23`, `httpx>=0.27`, `fastapi>=0.115`, `cryptography>=43.0.0`, `pillow>=10.0`, `uvicorn>=0.30` | `DetectionProvider` / `create_detection_app` 作者接口与 `dev` / `check` / `build` 命令 |
+| `[inference-runtime]` | `yoao-sdk[protocol]>=0.22.0,<0.24`, `httpx>=0.27`, `fastapi>=0.110`, `cryptography>=43.0.0`, `pillow>=10.0` | `yoao_plugin_sdk.inference.runtime`（LRU 池、追踪会话、受管 GPU 生命周期、`plugin_service`） |
+| `[inference]` | `yoao-sdk[protocol]>=0.22.0,<0.24`, `httpx>=0.27`, `fastapi>=0.115`, `cryptography>=43.0.0`, `pillow>=10.0`, `uvicorn>=0.30` | `DetectionProvider` / `create_detection_app` 作者接口与 `dev` / `check` / `build` 命令 |
 | `[mask]` | `numpy>=1.24`, `opencv-python-headless>=4.8`, `shapely>=2.0` | `yoao_plugin_sdk.inference.mask_utils`（掩码转多边形、COCO RLE、交互提示适配） |
 | `[qualification]` | `PyJWT>=2.8,<3`, `uvicorn>=0.29` | `yoao_plugin_sdk.inference.runtime.qualification_http`（环回准入验证辅助） |
 | `[format]` | 无额外运行时依赖 | 声明格式适配器扩展点依赖边界 |
