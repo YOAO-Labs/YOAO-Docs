@@ -25,7 +25,7 @@ last_reviewed: 2026-11-27
 | Concepts  | 边界关系、模块职责与决策 | `dev/concepts/`                                               |
 | Runbook   | 症状、定位、恢复与验证 | `ops/runbooks/`                                               |
 
-主仓 `YOAO/DEV.md` 只保留本地命令与专题入口，长篇指南/排障/架构放 `YOAO-Docs`，历史验收留 Git 历史。
+主仓 `YOAO/DEV.md` 只保留本地命令与专题入口（由 `scripts/checks/check-dev-guide.mjs` 限制行数与体积），长篇指南/排障/架构放 `YOAO-Docs`，仓内子应用与 CI 细则放所属 `README.md` 或 `docs/ci/`，历史验收留 Git 历史。
 
 <span id="open-with-the-readers-next-action" aria-hidden="true"></span>
 

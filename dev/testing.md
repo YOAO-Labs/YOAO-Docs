@@ -26,7 +26,7 @@ last_reviewed: 2026-12-29
 | ML 协议、SDK 工件或训练与存储      | [ML CPU runner](/plugins/protocols/inference-v2#协议验证) 或[模块与领域专项](./how-to/run-specialized-tests)                     |
 
 - [测试归属清单](https://github.com/YOAO-Labs/YOAO/blob/dev/scripts/ci/test-suites.json)维护 Python 测试根与 CI 套件：`node scripts/ci/test-suite-inventory.mjs` 查未登记测试根，`bash scripts/ci/run-ml-cpu-tests.sh list` 列 ML CPU 套件。
-- **分层 CI 与周度全量（[ADR-0216](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0216-tiered-ci-weekly-full-and-rc-verification.md)）**：目标为 `dev` 或 `ci/**` 的 PR、`dev` 推送及手动 `tier=pr` 均由 `CI / Plan`（`scripts/ci/plan-ci.mjs`）按变更域选测（纯文档改动仅跑 `CI / Docs` 与文档子集 `CI / Lint`；未知路径或改动 CI 规则回退至全部 PR 级作业）；`CI / Verdict`（`scripts/ci/verify-ci-verdict.py` 与 `audit-e2e-requirements.mjs`）严格 fail-closed 核验回执与零用例/全跳过。每周日 UTC 20:17（北京时间周一 04:17）及手动 `tier=full` 执行全量（后端 4 片 + 32 套 E2E），失败由 `CI / Report`（`scripts/ci/nightly-report.py`）自动维护 `ci-nightly` issue；两周耗时与漏检度量见 `scripts/ci/ci-metrics.py`。详见[主仓库 PR 检查](https://github.com/YOAO-Labs/YOAO/blob/dev/DEV.md#pr-检查)。
+- **分层 CI 与周度全量（[ADR-0216](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0216-tiered-ci-weekly-full-and-rc-verification.md)）**：目标为 `dev` 或 `ci/**` 的 PR、`dev` 推送及手动 `tier=pr` 均由 `CI / Plan`（`scripts/ci/plan-ci.mjs`）按变更域选测（纯文档改动仅跑 `CI / Docs` 与文档子集 `CI / Lint`；未知路径或改动 CI 规则回退至全部 PR 级作业）；`CI / Verdict`（`scripts/ci/verify-ci-verdict.py` 与 `audit-e2e-requirements.mjs`）严格 fail-closed 核验回执与零用例/全跳过。每周日 UTC 20:17（北京时间周一 04:17）及手动 `tier=full` 执行全量（后端 4 片 + 32 套 E2E），失败由 `CI / Report`（`scripts/ci/nightly-report.py`）自动维护 `ci-nightly` issue；两周耗时与漏检度量见 `scripts/ci/ci-metrics.py`。详见[主仓库 PR 检查](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/ci/pr-checks.md)。
 
 ## 2. 隔离并运行
 
@@ -96,4 +96,4 @@ API fixture 见 `apps/api/tests/conftest.py`；受控 E2E 夹具按运行登记�
 - **结果判读**：对照实际 collection、逐用例报告与退出码，分别记录未收集/跳过/失败/资源未清理；核心失败后重试转绿不代表核心通过；PR 浏览器选集按 `scripts/ci/audit-e2e-requirements.mjs` 核对 `e2e-selection-report`。
 - **静态门禁**：`pnpm lint` 检查重复参数/标题、空 `expect`、E2E 导入 `/src/` 及不严谨的写入等待；`pnpm --filter web lint:pagination`（`apps/web/scripts/check-no-legacy-pagination.mjs`）阻断重新引入传统页码分页组件/Hook 及 Lucide 漏斗图标；`pnpm lint:comments` 检查源码注释门禁（`--base <提交>` 查分支，`--test` 自测）；`python3 scripts/checks/check_api_test_hygiene.py`（已接入 pre-commit `api-test-hygiene` 与 CI `Lint`）阻断开发批次测试命名及分片/忽略/文档影响映射中的失效测试路径，并对疑似孤立辅助模块、fixture 与 `.prettierignore` 过期 API 快照规则输出非阻断提示。
 - **OpenAPI 契约**：公开路由或 Schema 变更后跑 `pnpm openapi:export` → `pnpm openapi:check` → `pnpm codegen`（`packages/python-sdk/tests/test_openapi_contract.py` 校验零漂移，`apps/api/tests/test_project_pagination.py` 覆盖项目列表的游标推进、末页和非法游标，见[OpenAPI Codegen](./concepts/api-schema-boundary#openapi-codegen)）。
-- **Pre-commit**：安装见 [DEV.md](https://github.com/YOAO-Labs/YOAO/blob/dev/DEV.md)，失败时修复根因勿跳过。
+- **Pre-commit**：随 `pnpm install`（`scripts/ops/install-git-hooks.sh`）自动安装，也可手工运行 `pre-commit install && pre-commit install --hook-type pre-push`；失败时修复根因勿跳过。

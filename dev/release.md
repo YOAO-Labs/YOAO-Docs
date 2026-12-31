@@ -54,7 +54,7 @@ last_reviewed: 2026-12-29
 
 ### 跨仓候选联测
 
-在 YOAO 的 PR 或开放跟踪 issue 正文中按[快照声明](https://github.com/YOAO-Labs/YOAO/blob/dev/DEV.md#sdk-联测快照)指定 `sdk-integration.id` 和配套 PR。进入主仓 **Actions → SDK integration**，从 `dev` 运行，`root` 填主仓编号，首次 `registration` 填 `new`，后续填上次成功上传快照的运行 ID，即使后续验证失败也不重新登记。工作流冻结四个源码提交，一次构建两个候选 wheel、平台 sdist 和插件 npm 包。各仓候选作业校验同一份制品清单，文档按冻结源码生成并检查，不部署。
+在 YOAO 的 PR 或开放跟踪 issue 正文中按[快照声明](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/ci/sdk-integration.md#sdk-联测快照)指定 `sdk-integration.id` 和配套 PR。进入主仓 **Actions → SDK integration**，从 `dev` 运行，`root` 填主仓编号，首次 `registration` 填 `new`，后续填上次成功上传快照的运行 ID，即使后续验证失败也不重新登记。工作流冻结四个源码提交，一次构建两个候选 wheel、平台 sdist 和插件 npm 包。各仓候选作业校验同一份制品清单，文档按冻结源码生成并检查，不部署。
 
 检查 `sdk-integration` 快照和 **Compare SDK tracks** 的两个独立结果：
 
@@ -69,7 +69,7 @@ last_reviewed: 2026-12-29
 
 在主仓 **SDK gate** 同时填写 `root` 与 `run`，只读复核 `dev` 上指定的联测、四仓原生检查和当前审阅。也可在主仓运行 `uv run --script scripts/ci/sdk_gate.py --root <主仓编号> --run <联测运行编号>`。只接受同一次完整尝试，不能用重跑部分作业或另一组合的绿灯补齐。已合并的仓要核对此次实际合入的推送检查，未参与的仓只冻结基线。
 
-自动协调默认关闭。维护者完成[隔离配置](https://github.com/YOAO-Labs/YOAO/blob/dev/DEV.md#sdk-合并前复核)后，受保护默认分支接收唤醒，回读四仓事实并更新 `SDK integration`。无关 PR 显示不适用，不启动候选构建。任一成员推送或基线移动都会使整组旧结论失效；只有审阅或原生 CI 变化时复用同一组制品。不要删除声明、签名记录或改用 `new` 解除阻塞。
+自动协调默认关闭。维护者完成[隔离配置](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/ci/sdk-integration.md#sdk-合并前复核)后，受保护默认分支接收唤醒，回读四仓事实并更新 `SDK integration`。无关 PR 显示不适用，不启动候选构建。任一成员推送或基线移动都会使整组旧结论失效；只有审阅或原生 CI 变化时复用同一组制品。不要删除声明、签名记录或改用 `new` 解除阻塞。
 
 主仓 PR 的签名登记保存在协调 App 自动创建的 **SDK PR registrations** 索引 issue 中；跟踪 issue 的登记仍在原处。查找登记时按原 PR 编号匹配。手动复核或关联发布的 `root` 始终填原 PR 或跟踪 issue 编号，不能填共享索引编号。
 
