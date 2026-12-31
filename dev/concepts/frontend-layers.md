@@ -59,7 +59,7 @@ pages (路由页面与领域工作流)
 - `components/shadcn/ui/`：本地拥有的 shadcn/Radix 无障碍原语组件。
 - `components/ui/`：应用层通用 UI 适配组件（`Button`、`Badge`、`Modal`、`Sparkline` 等），仅接收 props 渲染，不直接发起 API 请求。
 - `components/shell/`：应用级导航框架（`TopBar`、`Sidebar`、`BugReportDrawer`）。
-- **设计系统与令牌约束**（详见[设计系统](../reference/design-system)）：
+- **设计系统与令牌约束**（详见[主仓 DESIGN.md](https://github.com/YOAO-Labs/YOAO/blob/dev/DESIGN.md)）：
   - 主题变量唯一真源为 `src/styles/shadcn.css`，CSS Modules 仅读取 `--sc-*` 变量（严禁使用旧 `--color-*` 或硬编码裸色值）。
   - 暗色模式通过 `[data-theme="dark"]` 与 Tailwind `dark:` 驱动；修改样式后运行 `pnpm --filter web lint:css-tokens` 校验。
 
