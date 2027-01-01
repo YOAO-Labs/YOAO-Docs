@@ -34,7 +34,7 @@ last_reviewed: 2027-01-01
 | 平台总交付 | [YOAO GitHub Releases](https://github.com/YOAO-Labs/YOAO/releases)（`YOAO v<version>`） | 随附 `openapi.snapshot.json`、`rc-verification-receipt.json` 与 `SHA256SUMS`，并列出同版本 GHCR 镜像摘要。GitHub 自动生成的源码归档不是安装程序。 |
 | 桌面预览版（Pre-release） | [YOAO GitHub Releases](https://github.com/YOAO-Labs/YOAO/releases)（`YOAO Desktop v<version>-YYYYMMDD`，Pre-release 置顶，不抢占 `Latest`） | 由 `desktop-package.yml` 产出 `yoao-desktop-<version>-YYYYMMDD-<macos\|linux\|windows>-<amd64\|arm64>.*` 与统一 `SHA256SUMS`；桌面端正式 GA 后可在 `release-publish.yml` 启用合并发布。 |
 | 平台 Python SDK、CLI、TUI | [PyPI `yoao-sdk`](https://pypi.org/project/yoao-sdk/)（由 `YOAO` 仓 `sdk-publish.yml` 通过 OIDC 发布，`sdk-v*` 标签） | 源码维护在 [YOAO/packages/python-sdk](https://github.com/YOAO-Labs/YOAO/tree/dev/packages/python-sdk)。`yoao-sdk` 与 `yoao-plugin-sdk` 是不同包；`yoao --version` 中的平台目标不是 SDK 版本。 |
-| 插件开发工具 | **当前生效**：[PyPI `yoao-plugin-sdk`](https://pypi.org/project/yoao-plugin-sdk/) 与 [npm `@yoao/plugin-sdk`](https://www.npmjs.com/package/@yoao/plugin-sdk) 暂仍由 `Plugin-SDK` 仓 `sdk-publish.yml` 通过 OIDC 发布并归档至 [Plugin-SDK Releases](https://github.com/YOAO-Labs/Plugin-SDK/releases)。**主仓新路径（切流前仅预演）**：源码已迁入 `YOAO/packages/plugin-sdk-{python,js}`，切流后改由主仓 `plugin-publish.yml`（`plugin-sdk-v<X.Y.Z>` 标签）发布并归档至 [YOAO GitHub Releases](https://github.com/YOAO-Labs/YOAO/releases)（`--latest=false`）。 | 仅发布 SDK 包（wheel、sdist、`.tgz` 与 `SHA256SUMS`），不发布容器镜像。预发布使用 PEP 440（`X.Y.ZrcN`）与 npm `next` 标签，两个 SDK 发布序列彼此独立，不跟随平台应用版本。 |
+| 插件开发工具 | [PyPI `yoao-plugin-sdk`](https://pypi.org/project/yoao-plugin-sdk/) 与 [npm `@yoao/plugin-sdk`](https://www.npmjs.com/package/@yoao/plugin-sdk)（由主仓 `YOAO` 的 `plugin-publish.yml` 通过 OIDC 发布，`plugin-sdk-v<X.Y.Z>` 标签）并归档至 [YOAO GitHub Releases](https://github.com/YOAO-Labs/YOAO/releases)（`--latest=false`）。 | 源码维护在 `YOAO/packages/plugin-sdk-{python,js}`。仅发布 SDK 包（wheel、sdist、`.tgz` 与 `SHA256SUMS`），不发布容器镜像。预发布使用 PEP 440（`X.Y.ZrcN`）与 npm `next` 标签，两个 SDK 发布序列彼此独立，不跟随平台应用版本。历史旧版（`v0.1.0` 至 `v0.4.0`）只读保留于旧仓 Releases。 |
 | 官方插件 | [YOAO-Plugins 顶层目录](https://github.com/YOAO-Labs/YOAO-Plugins/blob/main/catalog-index.json) + 增量批次 [Releases](https://github.com/YOAO-Labs/YOAO-Plugins/releases)（`catalog-YYYY.MM.DD`） | `main` 分支维护唯一顶层目录；每次变更仅打包并上传发生变化的插件与 `SHA256SUMS`，未变更插件保持原有 Release URL 不变。权重按各自来源及许可按需下载并校验 SHA-256。 |
 | 文档、OpenAPI 与媒体 | [YOAO-Docs 源码](https://github.com/YOAO-Labs/YOAO-Docs) 发布到 [GitHub Pages](https://yoao-labs.github.io/YOAO-Docs/) | [在线 OpenAPI](https://yoao-labs.github.io/YOAO-Docs/openapi.json) 随站点同步。核对某次平台发布时使用对应标签的 `apps/api/openapi.snapshot.json`。 |
 
@@ -52,84 +52,80 @@ last_reviewed: 2027-01-01
 
 ## SDK 发布与下游更新 {#sdk-rollout}
 
-::: info 当前生效流程与主仓切流边界
-- **当前生效（四仓发布与联测轨道）**：下方 `SDK integration`、`SDK gate` 与 `SDK rollout` 的操作步骤仍按 `YOAO`、`Plugin-SDK`、`YOAO-Plugins`、`YOAO-Docs` 四仓快照运行；正式插件 SDK 包与正式锁在切流前继续以 `Plugin-SDK` 仓为发布来源。
-- **文档站已切换为双源读取**：`Docs validation`、`Docs sync` 与 `Docs pages` 已改为从 `YOAO`（含迁入的 `packages/plugin-sdk-{python,js}`）与 `YOAO-Plugins` 读取源码，不再检出 `Plugin-SDK`。`resolve-sdk-sources.py` 在当前四仓快照下只提取这两仓的冻结 SHA，切流为三仓快照后无需再改。
-- **即将启用的主仓三仓流程（切流后生效）**：待旧四仓登记收口并冻结旧仓发布后，主仓切流 PR 将一次把联测、门禁与发布切为 `YOAO`、`YOAO-Plugins`、`YOAO-Docs` 三仓；插件双包改由主仓 `plugin-publish.yml`（`plugin-sdk-v*`）发布，正式依赖更新 PR 仅面向 `YOAO-Plugins`。切流前不要提前使用主仓插件发布器执行正式发布。
-:::
+纯主仓（含 `yoao-sdk`、`yoao-plugin-sdk`、`@yoao/plugin-sdk` 与平台宿主）改动直接由主仓原生 CI（`CI / Python SDK`、`CI / Plugin SDK 3.10|3.11|3.12`、`CI / Lint`、`CI / Web`）验证，无需声明跨仓联测。只有下游 `YOAO-Plugins` 或 `YOAO-Docs` 需要同步适配未发布契约时才声明三仓联测。
 
-### 跨仓候选联测（当前四仓生效）
+### 跨仓候选联测
 
-在 YOAO 的 PR 或开放跟踪 issue 正文中按[快照声明](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/ci/sdk-integration.md#sdk-联测快照)指定 `sdk-integration.id` 和配套 PR。进入主仓 **Actions → SDK integration**，从 `dev` 运行，`root` 填主仓编号，首次 `registration` 填 `new`，后续填上次成功上传快照的运行 ID，即使后续验证失败也不重新登记。工作流冻结四个源码提交，一次构建两个候选 wheel、平台 sdist 和插件 npm 包。各仓候选作业校验同一份制品清单，文档按冻结源码生成并检查，不部署。
+在 YOAO 的 PR 或开放跟踪 issue 正文中按[快照声明](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/ci/sdk-integration.md#sdk-联测快照)指定 `sdk-integration.id` 和可选的下游配套 PR（仅 `YOAO-Plugins`、`YOAO-Docs`）。进入主仓 **Actions → SDK integration**，从 `dev` 运行，`root` 填主仓编号，首次 `registration` 填 `new`，后续填上次成功上传快照的运行 ID，即使后续验证失败也不重新登记。工作流冻结 `YOAO`、`YOAO-Plugins`、`YOAO-Docs` 三个源码提交，从 `YOAO` 同一提交一次构建两个候选 wheel、平台 sdist 和插件 npm 包。各候选作业校验同一份制品清单，文档按 `YOAO` 与 `YOAO-Plugins` 两仓冻结源码生成并检查，不部署。
 
 检查 `sdk-integration` 快照和 **Compare SDK tracks** 的两个独立结果：
 
 - **Candidate**：检查当次 `sdk-bundle` 和各项回执。输入、制品清单摘要、运行 ID、尝试次数和实际提交必须一致。
-- **Released**：独立检出并按已提交的正式锁安装，不下载候选制品。提供方测试自身构建的包时，外部 SDK 仍须来自正式源。`public-python` 和 `public-javascript` 另测全公开组合。查看 `sdk-released-<attempt>-<suite>` 中的版本、来源、摘要和安装、依赖检查、启动、契约结果；未执行不算通过。
+- **Released**：独立检出并按 `YOAO-Plugins` 已提交的正式锁安装，不下载候选制品。`public-python` 和 `public-javascript` 另测公开 PyPI 与 npm 组合。查看 `sdk-released-<attempt>-<suite>` 中的版本、来源、摘要和安装、依赖检查、启动、契约结果；未执行不算通过。
 
 两轨必须在同一次尝试中都通过。若候选通过、正式失败，先核对正式包与实际使用的契约，不要用候选覆盖正式安装。提交漂移、配套成员消失或制品不一致时，核对关联关系并完整重跑。联测不代替各仓 CI、审阅或发布批准。
 
-普通 PR 和默认分支的原生 CI 按已提交的正式外部依赖验证，不再检出配套仓的固定提交。单独的 **SDK rollout → preview** 不代表正式依赖可用。
+普通 PR 和默认分支的主仓原生 CI 直接同仓构建并验证三套 SDK 分发包，不再依赖旧外部测试锁。单独的 **SDK rollout → preview** 不代表正式依赖可用。
 
-同仓文档 PR 在正文中声明相同的 `sdk-integration.id`，并附上主仓 PR 的完整 GitHub 链接。**Docs validation** 优先从开放的主仓 PR 或跟踪 issue 解析配套源码。主仓 PR 已合入时，沿链接核对联测组，继续使用尚未合入的插件提交。`resolve-sdk-sources.py` 核对文档 PR 编号和提交，从当前四仓快照或切流后的三仓快照中仅提取 `YOAO` 与 `YOAO-Plugins` 的确切提交来检查生成内容。未声明或没有匹配的根记录时对照默认分支。出现多个根记录、配对不符或解析中途提交变化时，先核对声明和最新提交再重新验证。此检查不改变正式依赖锁，也不替代跨仓联测。
+同仓文档 PR 在正文中声明相同的 `sdk-integration.id`，并附上主仓 PR 的完整 GitHub 链接。**Docs validation** 优先从开放的主仓 PR 或跟踪 issue 解析配套源码。主仓 PR 已合入时，沿链接核对联测组，继续使用尚未合入的插件提交。`resolve-sdk-sources.py` 核对文档 PR 编号和提交，从三仓快照中提取 `YOAO` 与 `YOAO-Plugins` 的确切提交来检查生成内容。未声明或没有匹配的根记录时对照默认分支。出现多个根记录、配对不符或解析中途提交变化时，先核对声明和最新提交再重新验证。此检查不改变正式依赖锁，也不替代跨仓联测。
 
 ### 合并前复核
 
-在主仓 **SDK gate** 同时填写 `root` 与 `run`，只读复核 `dev` 上指定的联测、四仓原生检查和当前审阅。也可在主仓运行 `uv run --script scripts/ci/sdk_gate.py --root <主仓编号> --run <联测运行编号>`。只接受同一次完整尝试，不能用重跑部分作业或另一组合的绿灯补齐。已合并的仓要核对此次实际合入的推送检查，未参与的仓只冻结基线。
+在主仓 **SDK gate** 同时填写 `root` 与 `run`，只读复核 `dev` 上指定的联测、三仓原生检查和当前审阅。也可在主仓运行 `uv run --script scripts/ci/sdk_gate.py --root <主仓编号> --run <联测运行编号>`。只接受同一次完整尝试，不能用重跑部分作业或另一组合的绿灯补齐。已合并的仓要核对此次实际合入的推送检查，未参与的仓只冻结基线。
 
-自动协调默认关闭。维护者完成[隔离配置](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/ci/sdk-integration.md#sdk-合并前复核)后，受保护默认分支接收唤醒，回读四仓事实并更新 `SDK integration`。无关 PR 显示不适用，不启动候选构建。任一成员推送或基线移动都会使整组旧结论失效；只有审阅或原生 CI 变化时复用同一组制品。不要删除声明、签名记录或改用 `new` 解除阻塞。
+自动协调默认关闭。维护者完成[隔离配置](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/ci/sdk-integration.md#sdk-合并前复核)后，受保护默认分支接收唤醒，回读三仓事实并更新 `SDK integration`。无关 PR 显示不适用，不启动候选构建。控制器识别历史四仓签名终态（`completed` 或 `retired`），对未知或仍活跃的旧记录直接阻断报错。任一成员推送或基线移动都会使整组旧结论失效；只有审阅或原生 CI 变化时复用同一组制品。不要删除声明、签名记录或改用 `new` 解除阻塞。
 
 主仓 PR 的签名登记保存在协调 App 自动创建的 **SDK PR registrations** 索引 issue 中；跟踪 issue 的登记仍在原处。查找登记时按原 PR 编号匹配。手动复核或关联发布的 `root` 始终填原 PR 或跟踪 issue 编号，不能填共享索引编号。
 
 主仓 `sdk-gate` 环境也需要 Notify App 的专用密钥。自动联测和正式回归由该 App 派发，完成后触发 **SDK gate** 复核。如果运行已完成但检查一直等待，先查 `dev` 上对应的 `workflow_run` 记录；必要时在 **SDK gate** 留空 `root` 和 `run` 手动对账，不要创建新登记。
 
-有合并冲突时，GitHub 不运行 `pull_request` 工作流。此时编辑或重新打开 PR 不一定立即触发复核。启用自动协调后，主仓每半小时对账一次；如需立即复核，配套仓维护者可在本仓 **Actions → SDK notification → Run workflow** 选择受保护的 `main`，无需参数或主仓写权限。通知只请求主仓重新读取当前状态，不能消除合并冲突或替代审阅。
+有合并冲突时，GitHub 不运行 `pull_request` 工作流。此时编辑或重新打开 PR 不一定立即触发复核。启用自动协调后，主仓每半小时对账一次；如需立即复核，下游仓维护者可在本仓 **Actions → SDK notification → Run workflow** 选择受保护的 `main`，无需参数或主仓写权限。通知只请求主仓重新读取当前状态，不能消除合并冲突或替代审阅。
 
 文档同步保持单一并发组 `docs-sync`（`cancel-in-progress: false`）：自动同步读取 `YOAO/dev` 与 `YOAO-Plugins/main` 最新提交，手动触发则固定到解析出的提交 SHA。`scripts/sync-generated-docs.sh` 在生成前先刷新 `origin/main`，无差异时不创建 PR；同一基线与生成内容复用已有机器人 PR。快进前复核 `main`、PR head、两源 SHA、`Docs validation` 回执和 `yoao-sdk-gate` 的 `SDK integration`。若验证期间 `main` 推进或快进被拒，脚本会在最新 `origin/main` 上重新生成并重新验证新提交，不复用旧绿灯也不强推，仅关闭已确认被替代的机器人 PR；超出重试上限或检查失败时保留失败证据并停止，不要绕过门禁直推。
 
 同步机器人快进 `main` 不会触发普通推送检查，因此脚本快进后会触发 `docs-synced` 事件并等待校验其 `Docs validation` 回执（按默认分支校验，不沿用手动指定的源码引用）。核对最新文档基线时，只有机器人同步提交可用这份结果；普通 PR 合入仍要核对推送检查。部署成功、合入前的验证或旧提交上的结果都不能代替它。
 
-先确认所有仓原生检查和当前 head 的审阅都通过。新版本提供方可以先验证现有正式依赖，消费者须等正式锁及对应回归就绪。发布前仍需核实提供方已按审批合入。检查不执行合并、发布或改锁，也不能代替受保护分支规则。
+先确认所有仓原生检查和当前 head 的审阅都通过。`YOAO` 作为唯一提供方满足审阅、原生检查和双轨后即可合入，消费者须等正式锁及对应回归就绪。检查不执行合并、发布或改锁，也不能代替受保护分支规则。
 
 ### 发布入口
 
-在 `YOAO` 仓选择 **Actions → SDK rollout → Run workflow**。工作流读取 SDK 源码中的版本，不修改平台应用版本。正式发布前应已合并两个 SDK 的版本变更，且插件 SDK 声明的协议范围包含待发布的 `yoao-sdk` 版本。Python 与 npm 的插件 SDK 版本必须对应。
+在 `YOAO` 仓选择 **Actions → SDK rollout → Run workflow**。工作流读取主仓三个 SDK 源码中的版本，不修改平台应用版本。正式发布前应已合并主仓 SDK 的版本变更，且插件 SDK 两个 inference extra 声明的 `yoao-sdk[protocol]` 完整范围包含目标 `yoao-sdk` 版本。Python 与 npm 的插件 SDK 版本必须对应。
 
 | 模式 | 使用场景 | 写入范围 |
 | --- | --- | --- |
-| `preview`（默认） | 联调尚未发布的版本。平台选择要验证的分支，`plugin_sha` 和 `plugins_sha` 可分别指定 Plugin-SDK 和 YOAO-Plugins 的完整提交 SHA，留空使用各自的 `main`。 | 仅上传联测制品，不发布，不提交临时锁。 |
-| `publish` | 从 `dev` 依次发布 `yoao-sdk`，再发布 `yoao-plugin-sdk` 和 `@yoao/plugin-sdk`。只接受正式版。 | 通过原仓库的 OIDC 流程发布，并创建依赖升级 PR。 |
-| `refresh` | 正式制品已存在，只补做校验或生成下游 PR。 | 不发包，只为有变化的仓库开 PR。 |
+| `preview`（默认） | 联调尚未发布的版本。主仓选择要验证的分支，`plugins_sha` 可选指定 `YOAO-Plugins` 的完整提交 SHA，留空使用其 `main`。 | 仅上传联测制品，不发布，不提交临时锁。 |
+| `publish` | 从受保护 `dev` 依次在 `YOAO` 内调度 `sdk-publish.yml`（`yoao-sdk`）并等待 PyPI 索引可见，再调度 `plugin-publish.yml`（`yoao-plugin-sdk` 与 `@yoao/plugin-sdk`）。只接受正式版。 | 通过 `YOAO` 的 OIDC 流程发布 SDK 包，并仅面向 `YOAO-Plugins` 创建依赖升级 PR。 |
+| `refresh` | 正式制品已存在，只补做校验或生成 `YOAO-Plugins` 依赖 PR。 | 不发包，仅在 `YOAO-Plugins` 有变化时开 PR。 |
 
 ### 关联已登记的联测组
 
-启用自动协调后，在 `dev` 运行 `publish` 或 `refresh` 时填 `root`（主仓 PR 或跟踪 issue 编号）。不要再填任何 SHA。独立发版才留空 `root`；独立运行不会让联测组结束。
+启用自动协调后，在受保护 `dev` 运行 `publish` 或 `refresh` 时填 `root`（主仓 PR 或跟踪 issue 编号）。不要再填任何 SHA 覆盖。独立发版才留空 `root`；独立运行不会让联测组结束。
 
-1. 等两个提供方按审批合入并通过推送检查。查看 **Freeze SDK handoff**：四仓生产基线、版本、候选摘要和运行编号须与当前登记一致。仍开放的插件、文档 PR 单独列出，不进入发布源码。
+1. 等主仓 `YOAO` 按审批合入并通过推送检查，完成新基线双轨联测。查看 **Freeze SDK handoff**：三仓生产基线、版本、按制品名绑定的三份源码树摘要、候选摘要和运行编号须与当前登记一致。仍开放的插件、文档 PR 单独列出，不进入发布源码。
 2. 分别审批 **Verify SDK releases** 和 **Propose updates**。每个发布器运行前及生成 PR 前都会复核登记和审阅。遇到漂移，等新联测通过后再审批。候选包与正式包各记摘要，不要求两次构建的字节相同。
-3. 检查 `sdk-delivery-<attempt>`。每仓列出基线、锁文件摘要和关联 PR，或标为 `already_current`。更新 PR 属于原组，不要再声明一组。先审阅并合并依赖 PR，再让仍开放的消费者在正式锁上通过回归。不要合并未审批的变更，关闭 PR 不能代替合并。
+3. 检查 `sdk-delivery-<attempt>`。核对 `YOAO-Plugins` 的基线、锁文件摘要和关联 PR，或 `already_current`。更新 PR 属于原组，不要再声明一组。先审阅并合并依赖 PR，再让仍开放的消费者在正式锁上通过回归。不要合并未审批的变更，关闭 PR 不能代替合并。
 
 推理插件同时升版时，先原样合入正式依赖，再将该基线同步到登记的插件 PR。项目和 `uv.lock` 中本地包的版本必须同步升高，重新生成目录和锁摘要。除自身版本外，项目和锁必须与获批文件逐字节一致；不能顺带修改外部依赖或子模块引用。
 
-**SDK regression** 按阶段复核依赖 PR、消费者提交和最后四仓默认分支，用 PyPI 和 npm 正式制品运行契约、插件启动、目录和文档检查。没有文件变化也要核对目标分支并回归。只有所有关联 PR 已合入、正式制品摘要一致、最新推送检查和回归均通过，根记录才显示 `completed` 并停止候选调度。查证时从根记录进入对应运行和尝试，不要用最新一次成功替代。
+**SDK regression** 按阶段复核依赖 PR、消费者提交和最后三仓默认分支，用 PyPI 和 npm 正式制品运行契约、插件启动、目录和文档检查。没有文件变化也要核对目标分支并回归。只有所有关联 PR 已合入、正式制品摘要一致、最新推送检查和回归均通过，根记录才显示 `completed` 并停止候选调度。查证时从根记录进入对应运行和尝试，不要用最新一次成功替代。
 
 ### 首次配置
 
-1. 在 PyPI 为两份 Python 包配置各自仓库的 `sdk-publish.yml` Trusted Publisher 和 `pypi` 环境。在 npm 为 `@yoao/plugin-sdk` 配置 `Plugin-SDK` 的同名工作流和 `npm` 环境。保留发布审批。
-2. 将专用 GitHub App 仅安装到 `YOAO`、`Plugin-SDK`、`YOAO-Plugins`。需要 Actions 读写、Checks 只读、Contents 读写和 Pull requests 读写。工作流分开签发调度和提交令牌，不向构建或依赖解析步骤提供写令牌。
+1. 在 PyPI 为 `yoao-sdk` 配置 `YOAO-Labs/YOAO` 的 `sdk-publish.yml` Trusted Publisher 与 `pypi` 环境，为 `yoao-plugin-sdk` 配置 `YOAO-Labs/YOAO` 的 `plugin-publish.yml` 与 `pypi` 环境；在 npm 为 `@yoao/plugin-sdk` 配置 `YOAO-Labs/YOAO` 的 `plugin-publish.yml` 与 `npm` 环境。保留发布审批与受保护 `plugin-sdk-v*` 标签策略。
+2. 将专用 GitHub App 安装到 `YOAO` 与 `YOAO-Plugins`。工作流分开签发最小范围令牌：发包调度仅授予 `YOAO` 的 Actions 写权限，依赖提 PR 仅授予 `YOAO-Plugins` 的 Contents 与 Pull requests 写权限，不向构建或依赖解析步骤提供写令牌。
 3. 在 `YOAO` 创建 `sdk-rollout` 环境，限制为 `dev` 并设置审批人。把 App ID 存为环境变量 `SDK_AUTOMATION_APP_ID`，私钥存为环境密钥 `SDK_AUTOMATION_PRIVATE_KEY`。不要复用文档同步令牌。`preview` 无需这些凭据。
-4. 关联发布还需配置门禁。为审批后的复核配置独立只读 App，安装在四仓，只读 Contents、Actions、Checks、Issues、Pull requests 和 Administration。在 `sdk-rollout` 环境设置 `SDK_ROLLOUT_READER_APP_ID` 与密钥 `SDK_ROLLOUT_READER_PRIVATE_KEY`。不要把协调器签名密钥放进生产环境。
+4. 关联发布还需配置门禁。为审批后的复核配置独立只读 App，安装在 `YOAO`、`YOAO-Plugins`、`YOAO-Docs` 三仓，只读 Contents、Actions、Checks、Issues、Pull requests 和 Administration。在 `sdk-rollout` 环境设置 `SDK_ROLLOUT_READER_APP_ID` 与密钥 `SDK_ROLLOUT_READER_PRIVATE_KEY`。不要把协调器签名密钥放进生产环境。
 
 ### 验收和重跑
 
-先运行 `preview`。工作流构建两个 Python wheel 和 npm 包，下载 Python 运行依赖，用空缓存、禁用索引的离线安装核对两个 SDK 的兼容性，再用临时依赖源检查平台和插件锁。这一步不替代完整插件的 GPU 或权重验收。开发时可在独立虚拟环境中用 `uv pip install -e ./YOAO/packages/python-sdk -e './Plugin-SDK/packages/python[inference-runtime]'`，不要把本地路径写入正式锁。
+先运行 `preview`。工作流从 `YOAO` 构建两个 Python wheel、平台 sdist 和 npm 包，下载 Python 运行依赖，用空缓存、禁用索引的离线安装核对两个 SDK 的兼容性，再用临时依赖源检查 `YOAO-Plugins` 锁和插件目录。这一步不替代完整插件的 GPU 或权重验收。开发时可在主仓同一检出中用 `uv pip install --no-deps -e ./packages/plugin-sdk-python`，不要把本地路径写入正式锁。
 
-确认发布时选 `dev` 和 `publish`，不要再单独推送同版本标签。工作流核对正式标签、GitHub Release 校验和、PyPI wheel 和 npm 制品后，使用正式源重新生成依赖。分别审查 `YOAO` 的插件测试依赖及关联锁、`Plugin-SDK` 的协议测试依赖、`YOAO-Plugins` 的插件锁、容器构建用哈希清单和目录摘要。PR 仍须各自通过 CI 并由维护者合并。应用发布候选不接受临时 SDK 源。
+确认发布时选受保护 `dev` 和 `publish`，不要绕过关联审批直接推标签。工作流核对正式标签、GitHub Release 校验和、PyPI wheel 和 npm 制品后，使用正式源重新生成依赖。审查 `YOAO-Plugins` 的插件锁、哈希清单、目录摘要以及训练器清单和 Dockerfile 标签（仅作为用户自构建输入，不发布容器镜像）。PR 仍须通过 CI 并由维护者合并。
 
 - 若只有下游刷新失败，选择 `refresh`。同一组版本和相同内容复用已有分支和 PR，不覆盖维护者的修改。
 - 关联运行失败时，按原编号完整重跑对应验证。依赖刷新失败但制品已齐全时，用同一个 `root` 执行 `refresh`；尚未合并的 PR 必须保留并重新核验。正式回归失败只重跑回归，不重新发布。
-- 复用版本必须证明正式标签是当前基线或其祖先，包内容没有变化。平台的插件测试依赖和相应锁更新不视为 SDK 源码变动。仅独立运行可填写 `released_sdk_sha` 或 `released_plugin_sha` 指定原标签提交，不能借此绕过源码校验。
-- 若包只发布了一部分、标签不匹配或校验失败，先核对对应仓库的发布记录和制品。不要重写标签或重复上传同版本。恢复缺失的发布作业后再执行 `refresh`。
+- 复用版本必须证明正式标签（`sdk-v*` 或 `plugin-sdk-v*`）是当前 `YOAO/dev` 基线或其祖先，且已发布源码没有变化。历史 `sdk-v*` 标签中已删除的旧 `plugin-tests` 测试组与 `uv.lock` 差异被识别为非源码变更，但任何发布源码改动均会被拒绝。仅独立运行可填写 `released_sdk_sha` 或 `released_plugin_sha` 指定原 `YOAO` 标签提交，不能借此绕过源码校验。
+- 若包只发布了一部分、标签不匹配或校验失败，先核对主仓对应发布工作流（`sdk-publish.yml` 或 `plugin-publish.yml`）的运行记录和制品。不要重写标签或重复上传同版本。恢复缺失的发布作业后再执行 `refresh`。
 
 ## 流程
 
