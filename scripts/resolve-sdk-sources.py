@@ -1,8 +1,9 @@
-"""Select documentation sources for a PR in an open SDK integration group."""
+"""Select documentation sources for a PR in an SDK integration group."""
 
 import json
 import os
 from pathlib import Path
+import re
 import sys
 
 
@@ -10,6 +11,7 @@ def main():
     coordinator = Path(os.environ["YOAO_REPO_PATH"])
     sys.path.insert(0, str(coordinator / "scripts/ci"))
     from sdk_integration import declaration, head, listed_declarations, resolve
+    from sdk_registry import github
 
     pr = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())["pull_request"]
     group = declaration(pr["body"])
@@ -17,7 +19,15 @@ def main():
         return
     roots = [n for n, marker in listed_declarations("YOAO", group) if marker.id == group.id]
     if not roots:
-        print(f"No open root for {group.id}; checking default branches")
+        linked = set(re.findall(r"https://github\.com/YOAO-Labs/YOAO/pull/([1-9][0-9]*)\b", pr["body"]))
+        for number in linked:
+            candidate = github(f"YOAO-Labs/YOAO/pulls/{number}")
+            if candidate["merged"]:
+                marker = declaration(candidate["body"])
+                if marker and marker.id == group.id:
+                    roots.append(int(number))
+    if not roots:
+        print(f"No paired root for {group.id}; checking default branches")
         return
     if len(roots) != 1:
         raise ValueError(f"Ambiguous roots for {group.id}: {roots}")
