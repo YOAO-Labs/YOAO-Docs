@@ -2,6 +2,7 @@ name: Docs validation
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
   repository_dispatch:
@@ -23,6 +24,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   validate:
@@ -37,6 +39,13 @@ jobs:
     steps:
       - name: Checkout YOAO-Docs
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
 
       - name: Checkout YOAO source
         uses: actions/checkout@v4
@@ -44,30 +53,49 @@ jobs:
           repository: YOAO-Labs/YOAO
           ref: ${{ inputs.yoao_ref || 'dev' }}
           path: _sources/YOAO
+          persist-credentials: false
+
+      - name: Resolve paired SDK sources from YOAO dev
+        id: sources
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          contains(github.event.pull_request.body, 'sdk-integration')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -m pip install --quiet "PyYAML==6.0.3"
+          python3 -I scripts/resolve-sdk-sources.py
+
+      - name: Checkout paired YOAO source
+        if: steps.sources.outputs.YOAO != ''
+        uses: actions/checkout@v4
+        with:
+          repository: YOAO-Labs/YOAO
+          ref: ${{ steps.sources.outputs.YOAO }}
+          path: _sources/YOAO
+          persist-credentials: false
 
       - name: Checkout YOAO-Plugins source
         uses: actions/checkout@v4
         with:
           repository: YOAO-Labs/YOAO-Plugins
-          ref: ${{ inputs.plugins_ref || 'main' }}
+          ref: ${{ steps.sources.outputs.YOAO-Plugins || inputs.plugins_ref || 'main' }}
           path: _sources/YOAO-Plugins
+          persist-credentials: false
 
       - name: Checkout Plugin-SDK source
         uses: actions/checkout@v4
         with:
           repository: YOAO-Labs/Plugin-SDK
-          ref: ${{ inputs.sdk_ref || 'main' }}
+          ref: ${{ steps.sources.outputs.Plugin-SDK || inputs.sdk_ref || 'main' }}
           path: _sources/Plugin-SDK
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
