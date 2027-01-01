@@ -3,12 +3,12 @@ title: 文档产物与真值边界
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-11-27
+last_reviewed: 2027-01-01
 ---
 
 # 文档产物与真值边界
 
-文档站包含手写正文、从三仓真值源生成的受跟踪文件、仅在构建期生成的公共产物，以及图片和示例源码。维护时先确认真值源所在仓库，再决定编辑位置与同步命令；不要手改自动生成段落。
+文档站包含手写正文、从上游仓库真值源生成的受跟踪文件、仅在构建期生成的公共产物，以及图片和示例源码。维护时先确认真值源所在仓库，再决定编辑位置与同步命令；不要手改自动生成段落。
 
 ## 产物总表
 
@@ -20,7 +20,7 @@ last_reviewed: 2026-11-27
 | 受跟踪生成页    | `user-guide/workbench/settings.generated.md`                                                                                       | `YOAO/apps/web/src/pages/Workbench/state/{workbenchSettingsFields,workbenchLocalDefaults}.ts` 与 `api/auth.ts` | `scripts/generate-settings.mjs`（`pnpm gen:settings`；`check:codegen` 只读比对）                   | 是，生成后需提交   | `YOAO` 变更经 `docs-sync.yml` 同步，或连同 `YOAO-Docs` 提交               |
 | 受跟踪生成页    | `api/guides/_routes.generated.md`                                                                                                  | `YOAO/apps/api/app/api/v1/**` 路由声明                                                                         | `scripts/generate-api-index.mjs`（`pnpm gen`；`check:codegen` 只读比对）                           | 是，生成后需提交   | `YOAO` 变更经 `docs-sync.yml` 同步，或连同 `YOAO-Docs` 提交               |
 | 受跟踪生成页    | `dev/reference/env-vars.md`                                                                                                        | `YOAO/.env.example` 变量与注释                                                                                 | `scripts/generate-env-vars.mjs`（`pnpm gen:env-vars`）                                             | 是，生成后需提交   | `YOAO` 变更经 `docs-sync.yml` 同步，或连同 `YOAO-Docs` 提交               |
-| 受跟踪生成区块  | `plugins/official/trainer/{ultralytics,libreyolo}.md` 中的参数表、`plugins/official/index.md` 与 `plugins/sdk/{python,javascript}.md` | `YOAO` 训练契约、`YOAO-Plugins` manifest、`Plugin-SDK` 包清单                                                  | `scripts/generate-training-reference.py`、`generate-plugin-catalog.mjs`、`generate-plugin-sdk-reference.mjs` | 是，生成后需提交 | 三仓推送后由 `docs-sync.yml` 刷新或本地执行生成脚本                       |
+| 受跟踪生成区块  | `plugins/official/trainer/{ultralytics,libreyolo}.md` 中的参数表、`plugins/official/index.md` 与 `plugins/sdk/{python,javascript}.md` | `YOAO` 训练契约与 `packages/plugin-sdk-{python,js}` 清单、`YOAO-Plugins` manifest                                | `scripts/generate-training-reference.py`、`generate-plugin-catalog.mjs`、`generate-plugin-sdk-reference.mjs` | 是，生成后需提交 | `YOAO` 与 `YOAO-Plugins` 推送后由 `docs-sync.yml` 刷新或本地执行生成脚本  |
 | 受跟踪生成数据  | `.vitepress/theme/generated/home-stats.generated.json`                                                                             | `api/guides/_routes.generated.md`、`plugins/official/index.md`、`plugins/index.md` 与六大文档目录 Markdown     | `scripts/generate-home-stats.mjs`（`pnpm gen`、`predev` 与 `prebuild` 自动刷新，`check:codegen` 只读比对） | 是，生成后需提交 | 文档或上游同步文件变更后重新生成并随 `YOAO-Docs` 提交                     |
 | 构建期镜像      | `changelog/**`                                                                                                                     | `YOAO/CHANGELOG.md` 与 `YOAO/docs/changelogs/**`                                                               | `scripts/mirror-changelog.mjs`（`predev` / `prebuild` 自动重建）                                   | 否，已忽略         | 构建时拉取 `YOAO` 最新提交生成                                            |
 | 构建期公共文件  | `public/openapi.json`                                                                                                              | `YOAO/apps/api/openapi.snapshot.json`                                                                          | `scripts/sync-openapi.mjs`（`predev` / `prebuild` 自动复制）                                       | 否，已忽略         | 构建时从 `YOAO` 复制                                                      |
@@ -46,7 +46,7 @@ last_reviewed: 2026-11-27
 ```bash
 YOAO_REPO_PATH=/path/to/YOAO pnpm gen
 YOAO_REPO_PATH=/path/to/YOAO pnpm gen:env-vars
-YOAO_PLUGINS_REPO_PATH=/path/to/YOAO-Plugins YOAO_PLUGIN_SDK_REPO_PATH=/path/to/Plugin-SDK pnpm gen:plugins
+YOAO_REPO_PATH=/path/to/YOAO YOAO_PLUGINS_REPO_PATH=/path/to/YOAO-Plugins pnpm gen:plugins
 pnpm check:all
 DOCS_BASE=/YOAO-Docs/ pnpm build
 ```

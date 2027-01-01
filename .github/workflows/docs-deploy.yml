@@ -13,10 +13,6 @@ on:
         description: "YOAO-Labs/YOAO-Plugins git ref to check out"
         required: false
         default: "main"
-      sdk_ref:
-        description: "YOAO-Labs/Plugin-SDK git ref to check out"
-        required: false
-        default: "main"
 
 permissions:
   contents: read
@@ -34,7 +30,6 @@ jobs:
     env:
       YOAO_REPO_PATH: ${{ github.workspace }}/_sources/YOAO
       YOAO_PLUGINS_REPO_PATH: ${{ github.workspace }}/_sources/YOAO-Plugins
-      YOAO_PLUGIN_SDK_REPO_PATH: ${{ github.workspace }}/_sources/Plugin-SDK
       DOCS_BASE: /YOAO-Docs/
     steps:
       - name: Checkout YOAO-Docs
@@ -53,13 +48,6 @@ jobs:
           repository: YOAO-Labs/YOAO-Plugins
           ref: ${{ inputs.plugins_ref || 'main' }}
           path: _sources/YOAO-Plugins
-
-      - name: Checkout Plugin-SDK source
-        uses: actions/checkout@v4
-        with:
-          repository: YOAO-Labs/Plugin-SDK
-          ref: ${{ inputs.sdk_ref || 'main' }}
-          path: _sources/Plugin-SDK
 
       - name: Setup Node.js
         uses: actions/setup-node@v4

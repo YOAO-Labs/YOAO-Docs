@@ -2,7 +2,7 @@
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-12-29
+last_reviewed: 2027-01-01
 ---
 
 # 核心模块边界与按需部署
@@ -46,7 +46,7 @@ last_reviewed: 2026-12-29
 
 ### API SDK 与插件 SDK {#api-sdk-and-plugin-sdk}
 
-`yoao-sdk` 与 `yoao` 面向平台 API 调用者和插件管理员。`yoao-plugin-sdk` 与 `yoao-plugin` 面向插件作者。官方插件源码归 [YOAO-Plugins](https://github.com/YOAO-Labs/YOAO-Plugins)，作者多语言 SDK、CLI 与运行时归 [Plugin-SDK](https://github.com/YOAO-Labs/Plugin-SDK)。
+`yoao-sdk` 与 `yoao` 面向平台 API 调用者和插件管理员，`yoao-plugin-sdk`、`yoao-plugin`、`@yoao/plugin-sdk` 与 `yoao-plugin-js` 面向插件作者。三套 SDK 源码均维护于 [YOAO](https://github.com/YOAO-Labs/YOAO) 主仓 `packages/` 目录并按独立包序列发布；官方插件源码归 [YOAO-Plugins](https://github.com/YOAO-Labs/YOAO-Plugins)。
 
 ### 公开第一方制品与独立消费 {#plugin-candidate-artifacts}
 

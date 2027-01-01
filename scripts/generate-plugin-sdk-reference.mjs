@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { emitGenerated } from "./_emit.mjs";
-import { DOCS_ROOT, resolvePluginSdkRepoRoot } from "./_repo-root.mjs";
+import { DOCS_ROOT, resolveYoaoRepoRoot } from "./_repo-root.mjs";
 
 const PY_TARGET = resolve(DOCS_ROOT, "plugins/sdk/python.md");
 const JS_TARGET = resolve(DOCS_ROOT, "plugins/sdk/javascript.md");
@@ -23,22 +23,37 @@ const EXTRA_NOTES = {
 const JS_EXPORT_GROUPS = [
   {
     category: "清单与协议常量",
-    from: "./manifest.mjs",
-    desc: "校验 `yoao-extension-manifest/v1` 四类扩展点清单（含 `yoao-format-adapter/stdio-v1` 与推理 `container`/`uv_venv`/`direct` 模式）",
+    from: ["./manifest.mjs"],
+    desc: "校验 `yoao-extension-manifest/v1` 五类扩展点清单（`inference`、`trainer`、`format_adapter`、`theme`、`workbench`）",
   },
   {
     category: "声明式主题",
-    from: "./theme.mjs",
+    from: ["./theme.mjs"],
     desc: "校验 `light`/`dark` 下 `--sc-*` 语义 CSS Token，阻止注入构造",
   },
   {
-    category: "鉴权辅助",
-    from: "./auth.mjs",
+    category: "鉴权辅助（Node）",
+    from: ["./auth.mjs"],
     desc: "只读凭据及 `*_FILE` 读取，基于 `crypto.timingSafeEqual` 的恒定时间鉴权",
   },
   {
+    category: "清单签名与验签（Node）",
+    from: ["./signing.mjs"],
+    desc: "Ed25519 清单签名负载构造、签名（`signPluginManifest`）与验签（`verifyPluginSignature`）",
+  },
+  {
+    category: "工作台沙箱桥接",
+    from: ["./sandbox-bridge.mjs"],
+    desc: "Web Worker 面板运行时（`createSandboxPanel`）、桥接版本兼容与沙箱 UI 树校验（亦经 `/sandbox` 导出）",
+  },
+  {
+    category: "声明式视图、提案与图片分析",
+    from: ["./ui-validation.mjs", "./ui-view.mjs", "./proposals.mjs", "./image-analysis.mjs"],
+    desc: "`yoao-ui-view/v1`、`yoao-ui-proposal/v1` 与 `yoao-image-analysis/v1` 构造与校验辅助",
+  },
+  {
     category: "训练器协议校验",
-    from: "./trainer.mjs",
+    from: ["./trainer.mjs"],
     desc: "对应 `yoao-trainer/v1` 的静态/运行时契约校验",
   },
 ];
@@ -173,13 +188,16 @@ export function parsePythonPyproject(pyproject, version = "unknown") {
   return { pkgName, version, requiresPython, baseDeps, cliEntry, extras };
 }
 
-function parsePythonSdk(sdkRoot) {
+export function parsePythonSdk(yoaoRoot) {
   const versionPy = readFileSync(
-    resolve(sdkRoot, "packages/python/src/yoao_plugin_sdk/_version.py"),
+    resolve(yoaoRoot, "packages/plugin-sdk-python/src/yoao_plugin_sdk/_version.py"),
     "utf8",
   );
   const version = versionPy.match(/__version__\s*=\s*"([^"]+)"/)?.[1] ?? "unknown";
-  const pyproject = readFileSync(resolve(sdkRoot, "packages/python/pyproject.toml"), "utf8");
+  const pyproject = readFileSync(
+    resolve(yoaoRoot, "packages/plugin-sdk-python/pyproject.toml"),
+    "utf8",
+  );
   return parsePythonPyproject(pyproject, version);
 }
 
@@ -195,7 +213,7 @@ export function renderPythonSection(sdkInfo) {
     "",
     "| Extra | 运行时依赖 | 适用场景与主要命名空间 |",
     "| --- | --- | --- |",
-    `| 基础包（无 extra） | ${baseDepList} | \`yoao_plugin_sdk.{manifest,auth,cli,inference,trainer,format_adapter}\` |`,
+    `| 基础包（无 extra） | ${baseDepList} | \`yoao_plugin_sdk.{manifest,auth,cli,inference,trainer,format_adapter,ui_view,proposals,image_analysis}\` |`,
   ];
 
   for (const ex of extras) {
@@ -206,9 +224,14 @@ export function renderPythonSection(sdkInfo) {
   return { content: lines.join("\n"), version, extraCount: extras.length };
 }
 
-function parseJsSdk(sdkRoot) {
-  const pkg = JSON.parse(readFileSync(resolve(sdkRoot, "packages/js/package.json"), "utf8"));
-  const indexMjs = readFileSync(resolve(sdkRoot, "packages/js/src/index.mjs"), "utf8");
+export function parseJsSdk(yoaoRoot) {
+  const pkg = JSON.parse(
+    readFileSync(resolve(yoaoRoot, "packages/plugin-sdk-js/package.json"), "utf8"),
+  );
+  const indexMjs = readFileSync(
+    resolve(yoaoRoot, "packages/plugin-sdk-js/src/index.mjs"),
+    "utf8",
+  );
   const exportsBySource = new Map();
   const exportRe = /export\s*\{([\s\S]*?)\}\s*from\s*"([^"]+)";/g;
   let m;
@@ -222,15 +245,20 @@ function parseJsSdk(sdkRoot) {
   return { pkg, exportsBySource };
 }
 
-function renderJsSection(sdkRoot) {
-  const { pkg, exportsBySource } = parseJsSdk(sdkRoot);
+export function renderJsSection(yoaoRoot) {
+  const { pkg, exportsBySource } = parseJsSdk(yoaoRoot);
   const binCmd = Object.keys(pkg.bin ?? {})[0] ?? "yoao-plugin-js";
   const binPath = pkg.bin?.[binCmd] ?? "./src/cli.mjs";
+  const exportKeys = Object.keys(pkg.exports ?? {});
+  const entryPoints = exportKeys.length
+    ? exportKeys.map((key) => (key === "." ? pkg.name : `${pkg.name}/${key.replace(/^\.\//, "")}`))
+    : [pkg.name];
   const lines = [
     "## 包信息与导出符号",
     "",
     `- **包名**：\`${pkg.name}\`（当前版本 \`${pkg.version}\`，Node.js \`${pkg.engines?.node ?? ">=20.0.0"}\`，License：${pkg.license ?? "MIT"}）`,
     "- **包类型**：零运行时依赖纯 ESM + `.d.ts`",
+    `- **导出入口**：${entryPoints.map((entry) => `\`${entry}\``).join("、")}`,
     `- **CLI 命令**：\`${binCmd}\`（\`${binPath}\`，子命令：\`validate\`、\`validate-theme\`）`,
     "",
     "| 分类 | 导出符号 | 说明 |",
@@ -239,7 +267,9 @@ function renderJsSection(sdkRoot) {
 
   let symbolCount = 0;
   for (const group of JS_EXPORT_GROUPS) {
-    const syms = exportsBySource.get(group.from) ?? [];
+    const sources = Array.isArray(group.from) ? group.from : [group.from];
+    const syms = sources.flatMap((src) => exportsBySource.get(src) ?? []);
+    if (syms.length === 0) continue;
     symbolCount += syms.length;
     lines.push(
       `| ${group.category} | ${syms.map((s) => `\`${s}\``).join(", ")} | ${group.desc} |`,
@@ -259,8 +289,8 @@ function spliceMarker(fileText, startMarker, endMarker, body, fileLabel) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const sdkRoot = resolvePluginSdkRepoRoot("generate-plugin-sdk-reference");
-  const py = renderPythonSection(parsePythonSdk(sdkRoot));
+  const yoaoRoot = resolveYoaoRepoRoot("generate-plugin-sdk-reference");
+  const py = renderPythonSection(parsePythonSdk(yoaoRoot));
   const pyUpdated = spliceMarker(
     readFileSync(PY_TARGET, "utf8"),
     "<!-- plugin-sdk-python:start -->",
@@ -275,7 +305,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     detail: `v${py.version}, ${py.extraCount} extras`,
   });
 
-  const js = renderJsSection(sdkRoot);
+  const js = renderJsSection(yoaoRoot);
   const jsUpdated = spliceMarker(
     readFileSync(JS_TARGET, "utf8"),
     "<!-- plugin-sdk-js:start -->",

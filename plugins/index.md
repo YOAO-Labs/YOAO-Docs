@@ -6,12 +6,12 @@ aside: false
 audience: [super_admin, project_admin, dev]
 type: explanation
 status: stable
-last_reviewed: 2026-12-29
+last_reviewed: 2027-01-01
 ---
 
 # 插件生态
 
-YOAO 将核心平台、官方插件实现与插件开发 SDK 拆分为三个独立维护的代码仓库，通过标准化清单（`yoao-extension-manifest/v1`）与四个扩展点协议解耦协作。
+YOAO 将核心平台与插件 SDK 源码维护在主仓中，将官方插件实现拆分至独立插件仓库，通过标准化清单（`yoao-extension-manifest/v1`）、四个扩展点协议与独立 SDK 分发包解耦协作。
 
 <div class="doc-card-grid">
   <DocLinkCard title="官方插件目录" desc="6 个推理后端、2 个训练器、LabelMe 格式适配器与 4 款双模主题" href="/plugins/official/" />
@@ -20,13 +20,15 @@ YOAO 将核心平台、官方插件实现与插件开发 SDK 拆分为三个独�
   <DocLinkCard title="扩展协议规范" desc="清单 Schema、Inference v2、Trainer v1 与格式/主题协议规范" href="/plugins/protocols/" />
 </div>
 
-## 三仓库职责边界
+<span id="三仓库职责边界" aria-hidden="true"></span>
 
-| 仓库 | 定位 | 核心产出 | 文档入口 |
+## 仓库与分发边界
+
+| 边界 | 定位 | 核心产出 | 文档入口 |
 | --- | --- | --- | --- |
-| [YOAO](https://github.com/YOAO-Labs/YOAO) | 标注平台本体 | 平台 API/Web、全角色插件市场（`/plugins`）、集中部署器与任务页（`/plugins/deployers`）、远端节点页（`/remote-nodes`）、内置组织/个人通知渠道、`yoao` CLI 与受控调度器 | [安装与管理](/plugins/manage/) · [核心开发](/dev/) |
-| [YOAO-Plugins](https://github.com/YOAO-Labs/YOAO-Plugins) | 官方插件仓库 | 13 个官方插件实现（6 个推理与 2 个训练器统一至 `1.0.0`，全量支持 `uv_venv` 源码快照与容器目标）、预训练清单、双语 `README`/`INSTALL` 文档与独立 Dockerfile | [官方插件目录](/plugins/official/) |
-| [Plugin-SDK](https://github.com/YOAO-Labs/Plugin-SDK) | 插件作者开发套件 | `yoao-plugin-sdk`（PyPI，Python）、`@yoao/plugin-sdk`（npm，JS/TS）与验证工具 | [Plugin-SDK](/plugins/sdk/) |
+| [YOAO](https://github.com/YOAO-Labs/YOAO) | 标注平台主仓（含共享契约与 SDK 源码） | 平台 API/Web、全角色插件市场（`/plugins`）、集中部署器与任务页（`/plugins/deployers`）、远端节点页（`/remote-nodes`）、内置组织/个人通知渠道、`yoao` CLI、`packages/plugin-sdk-{python,js}` 与受控调度器 | [安装与管理](/plugins/manage/) · [核心开发](/dev/) |
+| [YOAO-Plugins](https://github.com/YOAO-Labs/YOAO-Plugins) | 官方插件仓库 | 13 个官方插件实现（6 个推理与 2 个训练器全量支持 `uv_venv` 源码快照与容器目标）、预训练清单、双语 `README`/`INSTALL` 文档与独立 Dockerfile | [官方插件目录](/plugins/official/) |
+| Plugin-SDK 分发包 | 独立发布的插件作者开发套件 | `yoao-plugin-sdk`（PyPI，Python，`YOAO/packages/plugin-sdk-python`）、`@yoao/plugin-sdk`（npm，JS/TS，`YOAO/packages/plugin-sdk-js`）与 CLI 验证工具 | [Plugin-SDK](/plugins/sdk/) |
 
 ## 四大扩展点与协议
 

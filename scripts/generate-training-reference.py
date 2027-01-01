@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render complete training parameter tables from YOAO-Plugins and Plugin-SDK.
+"""Render complete training parameter tables from YOAO and YOAO-Plugins.
 
 Run with python3 (requires pydantic>=2.5 from yoao_plugin_sdk.trainer), optionally
 passing --check. Only marked blocks are replaced, so explanatory prose remains
@@ -43,14 +43,14 @@ PLUGINS_ROOT = _resolve_repo(
     ("_sources/YOAO-Plugins", "../YOAO-Plugins", "../YOAO-plugins/main"),
     "官方插件仓库 YOAO-Plugins",
 )
-PLUGIN_SDK_ROOT = _resolve_repo(
-    "YOAO_PLUGIN_SDK_REPO_PATH",
-    ("_sources/Plugin-SDK", "../Plugin-SDK", "../Plugin-SDK/main"),
-    "插件 SDK 仓库 Plugin-SDK",
+YOAO_ROOT = _resolve_repo(
+    "YOAO_REPO_PATH",
+    ("_sources/YOAO", "_yoao-source", "../YOAO", "../ai-annotation-platform/dev"),
+    "YOAO 主仓库",
 )
 
 sys.path[:0] = [
-    str(PLUGIN_SDK_ROOT / "packages/python/src"),
+    str(YOAO_ROOT / "packages/plugin-sdk-python/src"),
     str(PLUGINS_ROOT / "plugins/trainer/ultralytics-yolo"),
     str(PLUGINS_ROOT / "plugins/trainer/libreyolo"),
 ]

@@ -17,10 +17,6 @@ on:
         description: "YOAO-Labs/YOAO-Plugins git ref to check out"
         required: false
         default: "main"
-      sdk_ref:
-        description: "YOAO-Labs/Plugin-SDK git ref to check out"
-        required: false
-        default: "main"
 
 permissions:
   contents: read
@@ -34,7 +30,6 @@ jobs:
     env:
       YOAO_REPO_PATH: ${{ github.workspace }}/_sources/YOAO
       YOAO_PLUGINS_REPO_PATH: ${{ github.workspace }}/_sources/YOAO-Plugins
-      YOAO_PLUGIN_SDK_REPO_PATH: ${{ github.workspace }}/_sources/Plugin-SDK
       DOCS_BASE: /YOAO-Docs/
     steps:
       - name: Checkout YOAO-Docs
@@ -84,14 +79,6 @@ jobs:
           path: _sources/YOAO-Plugins
           persist-credentials: false
 
-      - name: Checkout Plugin-SDK source
-        uses: actions/checkout@v4
-        with:
-          repository: YOAO-Labs/Plugin-SDK
-          ref: ${{ steps.sources.outputs.Plugin-SDK || inputs.sdk_ref || 'main' }}
-          path: _sources/Plugin-SDK
-          persist-credentials: false
-
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -107,3 +94,40 @@ jobs:
 
       - name: Validate source references and build docs
         run: bash scripts/validate-sources.sh
+
+      - name: Write validation receipt
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'repository_dispatch'
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+
+          def rev(path: str) -> str:
+              return subprocess.check_output(
+                  ["git", "-C", path, "rev-parse", "HEAD"], text=True
+              ).strip()
+
+          receipt = {
+              "docs_sha": rev("."),
+              "yoao_sha": rev(os.environ["YOAO_REPO_PATH"]),
+              "plugins_sha": rev(os.environ["YOAO_PLUGINS_REPO_PATH"]),
+              "event": os.environ["GITHUB_EVENT_NAME"],
+              "ref": os.environ["GITHUB_REF"],
+              "run_id": int(os.environ["GITHUB_RUN_ID"]),
+              "run_attempt": int(os.environ["GITHUB_RUN_ATTEMPT"]),
+          }
+          Path(os.environ["RUNNER_TEMP"], "docs-validation-receipt.json").write_text(
+              json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+          )
+          PY
+
+      - name: Upload validation receipt
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'repository_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: docs-validation-receipt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/docs-validation-receipt.json
+          if-no-files-found: error
+          retention-days: 7

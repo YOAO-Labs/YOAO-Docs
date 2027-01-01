@@ -3,7 +3,7 @@ title: 仓库地图：模块归属与调用链
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-29
+last_reviewed: 2027-01-01
 ---
 
 # 仓库地图：模块归属与调用链
@@ -17,8 +17,8 @@ last_reviewed: 2026-12-29
 | 前端页面 / 状态 / 授权 | `apps/web/src/pages/**`、`Workbench/state/**`、`hooks/useProjectAccess.ts` | 页面 → hooks → API client → 生成类型；URL/几何状态保持纯函数；授权仅消费后端能力集 |
 | 桌面端外壳与原生层 | `apps/desktop/`（Electron）、`native/crates/{yoao-os,yoao-host,yoao-native-py}`（Rust） | 个人桌面版 Electron 壳层（`yoao-asset://` 直读、目录授权、图形策略、更新卸载与远端计算桥接）与跨平台原生 OS 原语 / 本机监督器（Windows AppContainer、macOS Seatbelt、安全根、按需 worker 与回环网关） |
 | API 路由 / 装配 / 工作流 / 服务 / Worker | `apps/api/app/{api/v1,assembly,application,services,workers}/**` | 路由 → 工作流/服务；`assembly/` 按 `YOAO_EDITION`（`team`/`personal`）声明式装配路由、Celery includes/beat、迁移与 Compose 叠加；服务禁反导入口/工作流/worker；项目授权在 `project_access`，任务准入在 `task_access`，聚合在 `project_aggregates` |
-| ML 共享运行时与掩码工具 | 外部 `Plugin-SDK/packages/inference/{runtime,mask-utils}`（固定 wheel） | `ManagedLruPool` 池内核、RLE/多边形无状态工具 |
-| 共享包与外部 SDK | `packages/{python-sdk,site-storage,server-core}`（边界见 `packages/README.md`） | 仅 `packages/python-sdk` 对外发布（内置统一 `yoao.contracts.*` 便携契约目录 `packages/python-sdk/contracts/{task,lifecycle,plugin,inference,training,protocol_v2}`）；`packages/site-storage`（零依赖）与 `packages/server-core` 标记私有（internal），不含 Node 包（`pnpm-workspace.yaml` 仅含 `apps/web` 与 `apps/desktop`）；`filesystem_storage.py` 安全读统一委托 `yoao-site-storage`，请求审计上下文 `RequestAuditContext` 归入 `apps/storage-gateway` |
+| ML 共享运行时与掩码工具 | `packages/plugin-sdk-python`（独立发布为 `yoao-plugin-sdk` wheel） | `ManagedLruPool` 池内核、RLE/多边形无状态工具 |
+| 共享包与外部 SDK | `packages/{python-sdk,plugin-sdk-python,plugin-sdk-js,site-storage,server-core}`（边界见 `packages/README.md`） | `packages/python-sdk` 对外发布 `yoao-sdk`（内置统一 `yoao.contracts.*` 便携契约目录 `packages/python-sdk/contracts/{task,lifecycle,plugin,inference,training,protocol_v2}`）；`packages/plugin-sdk-python` 与 `packages/plugin-sdk-js` 独立发布 `yoao-plugin-sdk` 与 `@yoao/plugin-sdk`（`pnpm-workspace.yaml` 含 `apps/web`、`apps/desktop` 与 `packages/plugin-sdk-js`）；`packages/site-storage`（零依赖）与 `packages/server-core` 标记私有（internal）；`filesystem_storage.py` 安全读统一委托 `yoao-site-storage`，请求审计上下文 `RequestAuditContext` 归入 `apps/storage-gateway` |
 | 核心独立模块 | `apps/{inference,storage-gateway,media,mask-store,media-probe}` | 保留跨语言优化与安全/算力隔离边界的核心服务（详见[核心模块边界与按需部署](./module-deployment)） |
 | 独立执行进程 | `apps/training-executor`、`apps/storage-agent` | 拉取式训练监督器（OS flock 独占 GPU）；出站 HTTPS 只读站点 Agent（零入站监听） |
 | 官方插件仓库 | 外部 `YOAO-Plugins/plugins/{inference,trainer,format-adapter,theme}/*` | 13 个官方插件、独立容器镜像、权重声明与双语 `README`/`INSTALL`（见[官方插件目录](/plugins/official/)） |
@@ -46,7 +46,7 @@ last_reviewed: 2026-12-29
 
 ### 3.2 ML Backend 调用链
 
-`packages/python-sdk/contracts/protocol_v2`（`yoao.contracts.protocol_v2` 协议 schema/词表）→ `Plugin-SDK` `ManagedLruPool`（池内核）→ 各插件本地 `model_pool.py`/`gpu_lifecycle.py` → 平台 `apps/inference/src/yoao_inference/backend_transport.py` + `services/ml_routing/` + `api/v1/{ml_backends,admin_ml_integrations,admin_plugin_deployments}.py`；共享预测上下文/ROI/进度收敛于 `prediction_{context,roi,progress}.py`，批量清空由 `application/bulk_clear_preannotate.py` 组合。推理服务在团队版与个人版统一通过插件市场安装或直连插件注册接入（见 [ADR-0221](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0221-plugin-only-inference-registration.md)）。
+`packages/python-sdk/contracts/protocol_v2`（`yoao.contracts.protocol_v2` 协议 schema/词表）→ `yoao-plugin-sdk`（`packages/plugin-sdk-python`）`ManagedLruPool`（池内核）→ 各插件本地 `model_pool.py`/`gpu_lifecycle.py` → 平台 `apps/inference/src/yoao_inference/backend_transport.py` + `services/ml_routing/` + `api/v1/{ml_backends,admin_ml_integrations,admin_plugin_deployments}.py`；共享预测上下文/ROI/进度收敛于 `prediction_{context,roi,progress}.py`，批量清空由 `application/bulk_clear_preannotate.py` 组合。推理服务在团队版与个人版统一通过插件市场安装或直连插件注册接入（见 [ADR-0221](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/adr/0221-plugin-only-inference-registration.md)）。
 
 ### 3.3 在线学习与训练调用链
 
@@ -137,7 +137,7 @@ last_reviewed: 2026-12-29
 
 ### 独立服务与契约真值
 
-- **官方插件**：6 个推理、2 个训练器、1 个格式适配器与 4 款双模主题共 13 个官方插件维护于 [YOAO-Plugins](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins)；自定义插件 SDK 见 [Plugin-SDK](https://github.com/YOAO-Labs/Plugin-SDK)。
+- **官方插件**：6 个推理、2 个训练器、1 个格式适配器与 4 款双模主题共 13 个官方插件维护于 [YOAO-Plugins](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins)；自定义插件 SDK 源码位于 [YOAO/packages](https://github.com/YOAO-Labs/YOAO/tree/dev/packages)（`plugin-sdk-python` 与 `plugin-sdk-js`，独立发布包见[插件开发套件](/plugins/sdk/)）。
 - **独立素材探测**：`apps/media-probe` 提供 3 项版本化探测操作与 health（见[素材探测](/api/guides/media-probe)）。
 
 | 合同 | Canonical Source |

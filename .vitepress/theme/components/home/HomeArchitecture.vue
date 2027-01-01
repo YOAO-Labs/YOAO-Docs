@@ -23,13 +23,13 @@ const { y, opacity } = useSectionScrub(sectionRef, {
         <div class="lg:col-span-7 flex flex-col gap-3">
           <div class="yoao-home-eyebrow">EXTENSIBLE PROTOCOL LEDGER</div>
           <h2 class="yoao-home-heading m-0 text-[32px] md:text-[42px]">
-            三仓库解耦，
+            主仓与插件解耦，
             <br />
             四个受控扩展协议。
           </h2>
         </div>
         <p class="lg:col-span-5 m-0 text-[15px] leading-[1.68] text-home-ink-2">
-          核心平台、官方插件与 Plugin-SDK 独立演进。当前官方维护
+          平台本体与插件 SDK 在主仓同提交演进，官方插件仓库与独立 SDK 分发包各守契约边界。当前官方维护
           <span class="yoao-home-mono text-home-ink-1">{{ HOME_STATS.officialPlugins.total }}</span>
           个插件，每个推理与训练插件均固定独立运行时，经镜像摘要与资格验收后向项目开放。
         </p>

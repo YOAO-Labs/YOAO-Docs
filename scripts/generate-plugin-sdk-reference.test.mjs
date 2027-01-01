@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import {
+  parseJsSdk,
   parseOptionalDependencies,
   parsePythonPyproject,
+  parsePythonSdk,
+  renderJsSection,
   renderPythonSection,
 } from "./generate-plugin-sdk-reference.mjs";
 
@@ -95,4 +101,84 @@ empty = []`;
     { name: "single", deps: ["pkg[a,b]>=1.0", "other[c]>=2.0"] },
     { name: "empty", deps: [] },
   ]);
+});
+
+test("parsePythonSdk 和 parseJsSdk 从 YOAO 主仓 packages/plugin-sdk-{python,js} 路径读取元数据", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "yoao-monorepo-sdk-ref-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+
+  mkdirSync(join(root, "packages/plugin-sdk-python/src/yoao_plugin_sdk"), { recursive: true });
+  mkdirSync(join(root, "packages/plugin-sdk-js/src"), { recursive: true });
+
+  writeFileSync(
+    join(root, "packages/plugin-sdk-python/src/yoao_plugin_sdk/_version.py"),
+    '__version__ = "0.5.0"\n',
+  );
+  writeFileSync(join(root, "packages/plugin-sdk-python/pyproject.toml"), SAMPLE_PYPROJECT);
+  writeFileSync(
+    join(root, "packages/plugin-sdk-js/package.json"),
+    JSON.stringify({
+      name: "@yoao/plugin-sdk",
+      version: "0.5.0",
+      license: "MIT",
+      engines: { node: ">=20.0.0" },
+      bin: { "yoao-plugin-js": "src/cli.mjs" },
+    }),
+  );
+  writeFileSync(
+    join(root, "packages/plugin-sdk-js/src/index.mjs"),
+    'export { validateManifest } from "./manifest.mjs";\nexport { validateThemeTokens } from "./theme.mjs";\n',
+  );
+
+  const py = parsePythonSdk(root);
+  assert.equal(py.version, "0.5.0");
+  assert.equal(py.pkgName, "yoao-plugin-sdk");
+
+  const js = parseJsSdk(root);
+  assert.equal(js.pkg.version, "0.5.0");
+  assert.deepEqual(js.exportsBySource.get("./manifest.mjs"), ["validateManifest"]);
+  assert.deepEqual(js.exportsBySource.get("./theme.mjs"), ["validateThemeTokens"]);
+});
+
+test("renderJsSection 输出多导出入口、签名与沙箱符号并忽略空分组", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "yoao-monorepo-js-render-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+
+  mkdirSync(join(root, "packages/plugin-sdk-js/src"), { recursive: true });
+  writeFileSync(
+    join(root, "packages/plugin-sdk-js/package.json"),
+    JSON.stringify({
+      name: "@yoao/plugin-sdk",
+      version: "0.5.0",
+      license: "MIT",
+      engines: { node: ">=20.0.0" },
+      bin: { "yoao-plugin-js": "src/cli.mjs" },
+      exports: {
+        ".": { types: "./src/index.d.ts", import: "./src/index.mjs" },
+        "./contracts": { types: "./src/contracts.d.ts", import: "./src/contracts.mjs" },
+        "./sandbox": { types: "./src/sandbox-bridge.d.ts", import: "./src/sandbox-bridge.mjs" },
+      },
+    }),
+  );
+  writeFileSync(
+    join(root, "packages/plugin-sdk-js/src/index.mjs"),
+    [
+      'export { validateManifest } from "./manifest.mjs";',
+      'export { signPluginManifest, verifyPluginSignature } from "./signing.mjs";',
+      'export { createSandboxPanel, validateSandboxUiTree } from "./sandbox-bridge.mjs";',
+      'export { validateUiView } from "./ui-view.mjs";',
+    ].join("\n") + "\n",
+  );
+
+  const rendered = renderJsSection(root);
+  assert.equal(rendered.version, "0.5.0");
+  assert.equal(rendered.symbolCount, 6);
+  assert.match(
+    rendered.content,
+    /`@yoao\/plugin-sdk`、`@yoao\/plugin-sdk\/contracts`、`@yoao\/plugin-sdk\/sandbox`/,
+  );
+  assert.match(rendered.content, /\| 清单签名与验签（Node） \| `signPluginManifest`, `verifyPluginSignature` \|/);
+  assert.match(rendered.content, /\| 工作台沙箱桥接 \| `createSandboxPanel`, `validateSandboxUiTree` \|/);
+  assert.match(rendered.content, /\| 声明式视图、提案与图片分析 \| `validateUiView` \|/);
+  assert.doesNotMatch(rendered.content, /\| 声明式主题 \|/);
 });

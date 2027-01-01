@@ -4,7 +4,7 @@ description: YOAO-Docs 文档页面的结构选型、锚点稳定性、媒体放
 audience: [dev]
 type: how-to
 status: stable
-last_reviewed: 2026-11-27
+last_reviewed: 2027-01-01
 ---
 
 # 编写与维护文档
@@ -81,7 +81,7 @@ last_reviewed: 2026-11-27
 | `YOAO/apps/api/openapi.snapshot.json`                          | `YOAO_REPO_PATH=... pnpm gen`（`pnpm check:codegen`）  |
 | `YOAO/.env.example`                                            | `pnpm gen:env-vars`                                    |
 | `YOAO` 工作台设置真源（`workbenchSettingsFields.ts` 等）       | `pnpm gen:settings`                                    |
-| `YOAO-Plugins` 与 `Plugin-SDK`                                 | `pnpm gen:plugins`（`pnpm check:plugins-codegen`）     |
+| `YOAO` 插件 SDK（`packages/plugin-sdk-{python,js}`）与 `YOAO-Plugins` | `YOAO_REPO_PATH=... YOAO_PLUGINS_REPO_PATH=... pnpm gen:plugins`（`pnpm check:plugins-codegen`） |
 | 训练参考与模型目录                                             | `python3 scripts/generate-training-reference.py --check` |
 | 截图/录屏与 `<ExcalidrawDiagram>`                              | 见[按需截图与录屏](./update-screenshots) · [更新 Excalidraw 图表](./update-excalidraw-diagrams) |
 

@@ -47,13 +47,3 @@ export function resolvePluginsRepoRoot(callerName = "docs-script") {
     "/path/to/YOAO-Plugins",
   );
 }
-
-export function resolvePluginSdkRepoRoot(callerName = "docs-script") {
-  return resolveRepo(
-    "YOAO_PLUGIN_SDK_REPO_PATH",
-    ["_sources/Plugin-SDK", "../Plugin-SDK", "../Plugin-SDK/main"],
-    callerName,
-    "Plugin-SDK 仓库",
-    "/path/to/Plugin-SDK",
-  );
-}
