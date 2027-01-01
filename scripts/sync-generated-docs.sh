@@ -405,6 +405,51 @@ check_sdk_gate_status() {
       end'
 }
 
+check_bot_unstable_safe() {
+  local sha="$1"
+  local pull_json="$2"
+  if ! jq -e '.mergeable == true and .mergeable_state == "unstable"' <<< "$pull_json" >/dev/null; then
+    return 1
+  fi
+  local runs_json suites_json status_json
+  if ! runs_json=$(gh api "$API/commits/$sha/check-runs?per_page=100"); then
+    return 1
+  fi
+  if ! jq -e '
+    ((.total_count // (.check_runs | length)) == (.check_runs | length)) and
+    (.check_runs | length) >= 2 and
+    ([.check_runs[] | select(.name == "SDK integration" and .app.slug == "yoao-sdk-gate" and .app.owner.login == "YOAO-Labs" and .status == "completed" and .conclusion == "success" and .external_id == "unrelated")] | length) >= 1 and
+    ([.check_runs[] | select(.name == "Docs site validation" and .app.slug == "github-actions" and .status == "completed" and .conclusion == "success")] | length) >= 1 and
+    (.check_runs | all(.status == "completed" and (.conclusion == "success" or .conclusion == "neutral" or .conclusion == "skipped")))
+  ' <<< "$runs_json" >/dev/null; then
+    return 1
+  fi
+  if ! suites_json=$(gh api "$API/commits/$sha/check-suites?per_page=100"); then
+    return 1
+  fi
+  if ! jq -e '
+    ((.total_count // (.check_suites | length)) == (.check_suites | length)) and
+    (.check_suites | length) >= 1 and
+    (.check_suites | all(
+      .status == "completed" and (
+        .conclusion == "success" or
+        .conclusion == "neutral" or
+        .conclusion == "skipped" or
+        (.app.slug == "github-actions" and .conclusion == "action_required" and (.latest_check_runs_count // 0) == 0)
+      )
+    ))
+  ' <<< "$suites_json" >/dev/null; then
+    return 1
+  fi
+  if ! status_json=$(gh api "$API/commits/$sha/status"); then
+    return 1
+  fi
+  if ! jq -e '(.statuses // []) | all(.state == "success")' <<< "$status_json" >/dev/null; then
+    return 1
+  fi
+  return 0
+}
+
 dispatch_and_verify_docs_synced() {
   local synced_sha="$1"
   local yoao_sha="$2"
@@ -706,6 +751,19 @@ EOF
     mergeable_state=$(jq -r '.mergeable_state // "unknown"' <<< "$pull")
     case "$mergeable_state" in
       clean) break ;;
+      unstable)
+        if check_bot_unstable_safe "$head" "$pull"; then
+          break
+        fi
+        current_main=$(remote_main_sha)
+        if [[ "$current_main" != "$base" ]]; then
+          LAST_REASON="PR #$pr mergeable_state=unstable after main advanced ($base -> $current_main)"
+          need_retry="true"
+          break
+        fi
+        record_attempt "$attempt" "$base" "$pr" "$branch" "$head" "$reused" "$yoao_sha" "$plugins_sha" "$run" "failed" "PR mergeable_state=unstable with unsafe checks"
+        emit_failure_and_exit "Generated docs PR #$pr is not ready to merge (mergeable_state=unstable)."
+        ;;
       behind)
         current_main=$(remote_main_sha)
         if [[ "$current_main" != "$base" ]]; then
@@ -778,7 +836,10 @@ EOF
   pull=$(gh api "$API/pulls/$pr")
   if ! jq -e --arg sha "$head" --arg base "$base" --arg branch "$branch" '
     .state == "open" and .draft == false and .head.sha == $sha and .head.ref == $branch and
-    .base.ref == "main" and .base.sha == $base and .mergeable_state == "clean"' <<< "$pull" >/dev/null; then
+    .base.ref == "main" and .base.sha == $base' <<< "$pull" >/dev/null || (
+    ! jq -e '.mergeable_state == "clean"' <<< "$pull" >/dev/null &&
+    ! check_bot_unstable_safe "$head" "$pull"
+  ); then
     current_main=$(remote_main_sha)
     if [[ "$current_main" != "$base" ]]; then
       LAST_REASON="PR #$pr became stale because origin/main moved from $base to $current_main"

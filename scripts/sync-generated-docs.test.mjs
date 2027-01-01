@@ -221,7 +221,8 @@ def main():
             "draft": False,
             "title": fields["title"],
             "body": fields.get("body", ""),
-            "mergeable_state": "clean",
+            "mergeable": True,
+            "mergeable_state": state.get("pr_mergeable_state", "clean"),
             "user": {"login": BOT_LOGIN, "id": BOT_ID},
             "head": {"ref": head_ref, "sha": head_sha, "repo": {"full_name": REPO}},
             "base": {"ref": fields["base"], "sha": base_sha},
@@ -283,7 +284,32 @@ def main():
                 "external_id": "unrelated",
                 "app": {"slug": "yoao-sdk-gate", "owner": {"login": "YOAO-Labs"}},
             }
-        emit({"check_runs": [check]}, jq_expr)
+        runs = [check]
+        if not params.get("check_name"):
+            runs.append(
+                {
+                    "id": 9002,
+                    "name": "Docs site validation",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "app": {"slug": "github-actions", "owner": {"login": "github"}},
+                }
+            )
+            runs.extend(state.get("extra_check_runs", []))
+        emit({"check_runs": runs}, jq_expr)
+        return
+
+    if path.startswith("commits/") and path.endswith("/check-suites") and method == "GET":
+        suites = state.get("check_suites") or [
+            {"id": 1, "app": {"slug": "yoao-sdk-gate"}, "status": "completed", "conclusion": "success", "latest_check_runs_count": 1},
+            {"id": 2, "app": {"slug": "github-actions"}, "status": "completed", "conclusion": "success", "latest_check_runs_count": 1},
+            {"id": 3, "app": {"slug": "github-actions"}, "status": "completed", "conclusion": "action_required", "latest_check_runs_count": 0},
+        ]
+        emit({"check_suites": suites}, jq_expr)
+        return
+
+    if path.startswith("commits/") and path.endswith("/status") and method == "GET":
+        emit({"state": "pending", "statuses": state.get("commit_statuses", [])}, jq_expr)
         return
 
     if path.startswith("commits/") and method == "GET":
@@ -515,6 +541,10 @@ function createHarness(t, opts = {}) {
     events: [],
     hooks: opts.hooks ?? {},
     gate_override: opts.gateOverride ?? null,
+    pr_mergeable_state: opts.prMergeableState ?? "clean",
+    extra_check_runs: opts.extraCheckRuns ?? [],
+    check_suites: opts.checkSuites ?? null,
+    commit_statuses: opts.commitStatuses ?? [],
     tamper_receipt_yoao_sha: opts.tamperReceiptYoaoSha ?? null,
     tamper_post_sync_docs_sha: opts.tamperPostSyncDocsSha ?? null,
   };
@@ -952,4 +982,37 @@ test("propagates post-sync docs-synced receipt verification failure and writes f
   assert.match(failure.reason, /docs-synced/);
   const outputs = h.readOutputs();
   assert.notEqual(outputs.changed, "true");
+});
+
+test("allows unstable bot PR only when caused solely by untriggered zero-run github-actions check suites", (t) => {
+  const h = createHarness(t, {
+    prMergeableState: "unstable",
+  });
+
+  const res = h.runSync();
+  assert.equal(res.status, 0, res.stderr);
+  assert.equal(h.readOutputs().changed, "true");
+  const newMain = git(h.docsBare, "rev-parse", "refs/heads/main");
+  assert.notEqual(newMain, h.docsInitialSha);
+});
+
+test("refuses unstable bot PR when any actual check run failed", (t) => {
+  const h = createHarness(t, {
+    prMergeableState: "unstable",
+    extraCheckRuns: [
+      {
+        id: 9003,
+        name: "Optional lint",
+        status: "completed",
+        conclusion: "failure",
+        app: { slug: "github-actions", owner: { login: "github" } },
+      },
+    ],
+  });
+
+  const res = h.runSync();
+  assert.notEqual(res.status, 0);
+  assert.equal(git(h.docsBare, "rev-parse", "refs/heads/main"), h.docsInitialSha);
+  const failure = JSON.parse(readFileSync(h.failurePath, "utf8"));
+  assert.match(failure.reason, /mergeable_state=unstable/);
 });
