@@ -15,7 +15,7 @@ last_reviewed: 2026-12-29
 - macOS/Linux、Node.js、pnpm 与当前 checkout 独立的 `apps/api/.venv`（先完成[Orca 工作树初始化](../tutorials/local-dev#orca-工作树初始化)）。
 - 共享 PostgreSQL 与 S3（默认 RustFS 1.1.0，兼容 MinIO）可由本机无 Docker 直连栈（`pnpm setup`）或 Docker Compose（`docker compose up -d postgres rustfs`）提供。`dev`/`test` 检测到宿主机 `redis-server` 时默认免 Docker 运行；`e2e`、Raster、`--redis-backend docker` 或 `--with-fixture-store` 仍需本机 Docker 可用。
 - PostgreSQL 为无 query 参数的本机 `postgresql+asyncpg` URL，运行与迁移连接指向同一实例；迁移账号须具备 `CREATEDB` 与 `CREATEROLE`（用于创建 `jobs-dispatch`、`jobs-publication`、`assets-video`、`assets-image` 四个 worker 账号；应用与迁移登录同名时还会自动创建受限普通运行账号）。S3（RustFS/MinIO）须为本机且具备建桶与打标权限。
-- 默认关闭外发 SMTP、Sentry、共享 ML 后端自动注册与 GPU 控制；`--with-worker` 不消费 `gpu` 队列，Beat 仅调度 `jobs.recovery`。
+- 默认关闭外发 SMTP、Sentry、共享 ML 后端自动注册与 GPU 控制；`--with-worker` 不消费 `gpu` 队列，Beat 默认仅调度 `jobs.recovery`。
 - `init/up/exec/reset` 会在 API 导入前自动初始化缺失的 TrackEval 子模块（`doctor`/`status`/`logs`/`stop`/`destroy` 不发网络请求）；构建模型镜像前另跑 `git submodule update --init --recursive`。
 
 ## 首次启动与资源隔离
@@ -28,15 +28,15 @@ pnpm dev:worktree -- up --with-worker
 pnpm -s dev:worktree -- up --with-worker --detach --json
 ```
 
-| 资源           | 隔离方式                                                                                                                                                                                                                          |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PostgreSQL     | 共享实例独立库 `yoao_wt_<id>_<mode>`（库 comment 记归属）                                                                                                                                                                         |
-| Redis          | 默认 `--redis-backend auto`（或 `YOAO_WORKTREE_REDIS_BACKEND`）：`dev`/`test` 优先宿主机 `redis-server` 子进程（记于 `0600` `.worktree/<mode>/redis-process.json`）；`e2e` 与回退使用带归属标签的 Docker `redis:7-alpine` 容器；均仅绑 `127.0.0.1`，AOF 存于 `.worktree/<mode>/redis/` |
+| 资源           | 隔离方式                                                                                                                                                                                                                                                                                                                          |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PostgreSQL     | 共享实例独立库 `yoao_wt_<id>_<mode>`（库 comment 记归属）                                                                                                                                                                                                                                                                         |
+| Redis          | 默认 `--redis-backend auto`（或 `YOAO_WORKTREE_REDIS_BACKEND`）：`dev`/`test` 优先宿主机 `redis-server` 子进程（记于 `0600` `.worktree/<mode>/redis-process.json`）；`e2e` 与回退使用带归属标签的 Docker `redis:7-alpine` 容器；均仅绑 `127.0.0.1`，AOF 存于 `.worktree/<mode>/redis/`                                            |
 | 对象存储（S3） | 共享实例十个带归属标签 bucket（`S3_INPUTS_BUCKET` 独立启用 versioning；`test`/`e2e` 另为 `S3_IMPORT_BUCKET` 启用 versioning；均不推广到 `media-cache`）。`test` 的隔离 Docker S3 `fixture-store` 改为按需创建（`--with-fixture-store` / `YOAO_WORKTREE_FIXTURE_STORE=1` 或已存在 `fixture-store-owner.json`），`e2e` 默认自动准备 |
-| API / Web      | 自动分配空闲端口（端口锁在 `~/.cache/yoao-dev-ports`），API 与 Web 并行启动及就绪探测，媒体统一走同源 Vite `/minio`                                                                                                               |
-| Celery         | `--with-worker` 并行启动普通（`default,media,cleanup,audit,export,image-pyramid,ml.cpu`）、维护（`maintenance`）与 Jobs 恢复（`jobs.recovery`）worker 并共享就绪轮询，另起精简 `jobs_recovery_beat`；代码修改后须重启             |
-| 运行数据与日志 | 在当前工作树的模式目录下，`YOAO_DATA_DIR` 指向 `data/yoao/`，`YOAO_CACHE_DIR` 指向 `cache/yoao/`，`POINT_CLOUD_LOD_DIR` 指向 `data/yoao/point-cloud-lod`，临时目录为 `tmp/`，`--detach` 与后台子进程日志写入 `0600` 私有目录 `logs/*.log` |
-| DuckDB 与队列  | 分析库在 `data/yoao/analytics/analytics.duckdb`。部署与维护队列从当前数据根的 `control/` 派生，不继承主检出的自定义队列和插件目录缓存。                                                                                          |
+| API / Web      | 自动分配空闲端口（端口锁在 `~/.cache/yoao-dev-ports`），API 与 Web 并行启动及就绪探测，媒体统一走同源 Vite `/minio`                                                                                                                                                                                                               |
+| Celery         | `--with-worker` 并行启动普通（`default,media,cleanup,audit,export,image-pyramid,ml.cpu`）、维护（`maintenance`）与 Jobs 恢复（`jobs.recovery`）worker，以及精简 `jobs_recovery_beat`。加 `--with-inference` 时也调度模型健康检查。修改 worker 代码后须重启。                                                                      |
+| 运行数据与日志 | 在当前工作树的模式目录下，`YOAO_DATA_DIR` 指向 `data/yoao/`，`YOAO_CACHE_DIR` 指向 `cache/yoao/`，`POINT_CLOUD_LOD_DIR` 指向 `data/yoao/point-cloud-lod`，临时目录为 `tmp/`，`--detach` 与后台子进程日志写入 `0600` 私有目录 `logs/*.log`                                                                                         |
+| DuckDB 与队列  | 分析库在 `data/yoao/analytics/analytics.duckdb`。部署与维护队列从当前数据根的 `control/` 派生，不继承主检出的自定义队列和插件目录缓存。                                                                                                                                                                                           |
 
 - **身份与凭据**：`.worktree/identity.json` 保存稳定 ID；受限运行账号 `yoao_wt_<id>_<mode>_app` 及四个 worker 账号凭据存于 `0600` 文件（`runtime-credentials.json`、`jobs-{dispatch,publication}-credentials.json`、`assets-{video,image}-credentials.json`），原生 Redis 进程身份存于 `redis-process.json`，`destroy` 会一并清理。**切勿复制、软链或删除 `.worktree/`**；损坏或归属不匹配时拒绝自动接管（旧 `aap` 命名环境须用匹配旧工具退役）。
 - **最小权限注入**：前端仅获公开配置；API/普通 worker 经匿名管道拿受限运行连接并清空迁移/Identity/Inference/外部服务等专用选择器（并剥离继承的 `SMTP_PORT`）。进程身份同时校验 Linux `boot_id`、`/proc/<pid>/stat` `start_ticks`、工作树范围与命令摘要（不以 `ps lstart` 判身份）。
@@ -80,6 +80,16 @@ pnpm dev:worktree -- recover-inference --finish-drain
 ```
 
 - 运行级夹具由 `seed-request.py` 独立 owner 进程准备/清理；命名空间冲突返 `409 fixture_scope_busy`，结果不明保留清理责任（`fixture_run_unsettled`）；Audit 清理使用 `(id, created_at)` 复合回执。
+
+## 在现有验收项目中运行推理插件
+
+```bash
+pnpm -s dev:worktree -- up --mode e2e --with-worker --with-inference --detach --json
+```
+
+`--with-inference` 随本工作树启动独立的推理服务，使用和 E2E 自动化相同的权限隔离。它不创建测试账号、项目或任务。精简 Beat 额外每分钟安排一次模型健康检查，避免已启用的插件因状态过期而从工作台消失。插件仍需单独安装并授予项目使用权。
+
+Web 使用 Vite 热更新，API 在应用源码变化时重载。修改 Inference、共享协议或 worker 后，等活动任务结束，执行 `pnpm dev:worktree -- stop --mode e2e` 并用上面的命令重新启动。停止不会删除验收数据。已经签名安装的插件需按插件更新流程替换，不能靠修改本地源码更新。
 
 ## 手动验收筛选功能
 

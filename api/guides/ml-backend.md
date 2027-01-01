@@ -140,6 +140,7 @@ GET  /api/v1/projects/:id/ml-backends/:bid/setup
 ```http
 GET  /api/v1/projects/:project_id/plugin-ui/panels
 POST /api/v1/projects/:project_id/plugins/:installation_id/rpc/:method
+POST /api/v1/projects/:project_id/plugins/:installation_id/image-analysis/:method
 POST /api/v1/projects/:project_id/plugins/:installation_id/proposals/:method
 POST /api/v1/tasks/:task_id/plugin-proposals/commit
 ```
@@ -149,6 +150,9 @@ POST /api/v1/tasks/:task_id/plugin-proposals/commit
   - **API 授权与脱敏上下文**：从认证会话解析身份（API Key 需同时具备 `tasks:read` 与 `annotations:read`），校验项目访问、任务归属、`task_access.assert_task_visible`、任务阶段、视频分段/帧边界及安装修订，服务端按任务实际状态派生上下文（不信任客户端自报审核模式），并从有权读取的任务标注构建脱敏上下文信封。
   - **Inference 凭据隔离出站**：API 不解密后端令牌、不接收任意 URL，仅向独立 Inference 提交受控操作；Inference 按精确安装与修订打开已核准端点，沿用网络策略与实例 Bearer 认证固定调用插件 `POST /plugin-rpc/{method}`（禁止路径拼接与重定向，不触发模型加载、GPU 准入或生命周期命令；实例停用/排空拒绝新请求并跟踪在途调用直至实际结束）。
   - **返回前复核与审计**：响应经闭合 `yoao-ui-view/v1` 契约校验（深度 `<= 4`、节点 `<= 200`、递归校验方法引用并拒绝写/提案动作）；返回前重新核验账号、任务可见性、安装状态与修订，在途撤权或停用直接丢弃结果返回 `409` / `403`。典型状态码：不可见任务 `404`、无权限/未授权方法 `403`、过期修订或停用 `409`、非法输入 `422`、超限载荷 `413`、非法上游响应 `502`、超时 `504`。每次调用均记录操作者、项目、任务、安装修订、方法、耗时与结果审计日志，不含凭据或敏感正文。
+- **只读图片分析**：图片标注或审核任务中，由用户点击宿主的「分析当前图片」按钮发起，不能用作面板初始方法。安装须显式申请图片分析和热图能力。请求需要 `tasks:read`，传入 `task_id`、`panel_id`、`session_id`、`installation_revision`、`model_id`、`target` 和 `params`。工作台用 `expected_image_version` 传入已校验的图片 SHA-256；持有上次响应的调用方也可提供包含维护修订的完整版本。请求上限 256 KiB，版本不符返回 `409`。
+  - 插件后端会接收当前原图。宿主只使用受控媒体输入，按实际后端选择直达存储或受限数据通道，发图和返回结果前核对访问权限、安装、模型与权重审批。后端实现 `POST /plugin-image-analysis/{method}`，使用标准 SDK 的 `register_plugin_rpc_handlers(..., analysis_handlers=...)` 注册，不通过普通视图 RPC 执行。
+  - 后端返回 `yoao-image-analysis/v1` 单通道 `heatmap_2d`，最大 512 × 512，完整响应不超过 1.5 MiB。较大矩阵可用 `float32_le_b64`。响应绑定面板会话、任务、图片版本、模型和目标。沙箱只获得状态、统计摘要和临时引用，不获得原图、下载地址或热图数值。省略 `heatmap_display` 保持当前图层，显式传 `null` 清除图层并取消该面板未完成的分析。
 - **受控提案请求与 Labeling 原子提交**：
   - `POST /api/v1/projects/:project_id/plugins/:installation_id/proposals/:method` 仅限可编辑标注上下文（`annotate:image` / `annotate:video`），审核上下文直接返回 `403`；校验任务写权限、锁、分段/帧边界与项目交互开关，将宿主生成的不可复用 `request_id` 与 `source_revision` 透传给插件，返回经契约和项目标签 Schema 校验的 `ProposalBundleV1` 及平台 HMAC-SHA256 签名的 `proposal_token`，**本身不写标注库**。
   - 选择标注时同时提交 `selected_annotation_id` 和 `selected_annotation_version`。服务端按项目 `tool_bindings` 校验类别、工具和可写字段；视频须传当前帧，且不能超出有效分段。只有宿主能提交原生候选凭据 `native_mask_receipt`；插件仅获得绑定到本次请求的 `selection.native_mask` 引用，不得提交像素。

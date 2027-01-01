@@ -73,6 +73,12 @@ last_reviewed: 2026-12-29
 早期独立发行的 `yoao-inference-plugin-sdk` 已合入统一包 `yoao-plugin-sdk[inference]`，共享运行时与掩码工具亦已并入 `[inference-runtime]` 与 `[mask]` extra。仅 `[inference-runtime]` 和 `[inference]` 需要平台 `yoao-sdk[protocol]` 便携契约包（`>=0.21.0,<0.22`，同样已发布至 PyPI）。
 :::
 
+### 只读图片分析
+
+受管推理插件需要配套支持 `yoao-image-analysis/v1` 的平台协议包和作者 SDK。先通过 `install_plugin_service` 或 `install_plugin_boundary` 安装生命周期边界，再从 `yoao_plugin_sdk.inference.runtime.plugin_service` 导入 `register_plugin_rpc_handlers`，调用 `register_plugin_rpc_handlers(app, {}, analysis_handlers={"analyze": analyze})`。不要把 `analyze` 放进普通视图方法表。`POST /plugin-image-analysis/analyze` 走预测工作负载准入，支持同步和异步处理函数。
+
+处理函数从请求的 `image` 读取临时 `url`、原图 `width`、`height` 和 `version`。只在本次分析中使用这个地址，不写入日志或返回给面板。用 `yoao_plugin_sdk.image_analysis` 的 `heatmap_transform` 描述预处理，`heatmap_2d_result` 返回与本次 `task_id`、`image.version`、`model_id`、`target` 一致的网格。大网格优先选 `encoding="float32_le_b64"`；尺寸合规但序列化后超限的结果同样会被拒绝。
+
 ## 安装命令示例
 
 在线环境可直接从 PyPI 安装；离线或受控环境请按[发布清单](../../dev/release#distribution)核验 `yoao-plugin-sdk` 及配套依赖（开发推理插件时包含 `yoao-sdk[protocol]`）并放入本地 wheelhouse。
