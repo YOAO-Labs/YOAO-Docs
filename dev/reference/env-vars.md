@@ -3,7 +3,7 @@ title: 环境变量参考
 audience: [dev, ops]
 type: reference
 status: stable
-last_reviewed: 2026-12-31
+last_reviewed: 2027-01-01
 ---
 
 # 环境变量参考
@@ -446,6 +446,11 @@ last_reviewed: 2026-12-31
 | `YOAO_RUNTIME` | `compose` | 运行时模式: compose | host | desktop（仅决定基础设施/会话管理，不授予个人版或超管权限） |
 | `PLUGIN_SECURITY_PROFILE` | `default` | 部署级插件安全档位（default | strict）；默认 default，仅需多租户或公网高隔离时显式设为 strict。 |
 | `TRUSTED_INTERNAL_NETWORKS` | `—` | 仅在 PLUGIN_SECURITY_PROFILE=strict 时生效：受信任内网 CIDR/主机列表（逗号分隔或 JSON 数组）。 |
+| `PLUGIN_SANDBOX_WEB_ENABLED` | `false` | 工作台插件沙箱面板（renderer: webview）按端开关；默认关闭，Web 与桌面端分别验收后启用。 |
+| `PLUGIN_SANDBOX_DESKTOP_ENABLED` | `false` | — |
+| `PLUGIN_ALLOW_UNVERIFIED_THIRD_PARTY` | `true` | 是否允许在安装确认后安装发布者身份未经核实但签名有效的第三方插件包（false 时仅允许平台可信发布者）。 |
+| `PLUGIN_TRUSTED_PUBLISHER_KEYS_JSON` | `—` | 独立可信发布者 Ed25519 公钥表（JSON 对象：{"publisher": ["&lt;base64url-pubkey&gt;", ...]}）。 |
+| `PLUGIN_REVOKED_KEY_FINGERPRINTS` | `—` | 已撤销的插件签名密钥 SHA-256 指纹列表（逗号分隔）。 |
 | `PLUGIN_OFFICIAL_CATALOG_REPO` | `YOAO-Labs/YOAO-Plugins` | 官方插件目录远端同步源（owner/repo 或 https://github.com/owner/repo）与默认引用（分支/标签/提交）。 |
 | `PLUGIN_OFFICIAL_CATALOG_REF` | `main` | — |
 | `YOAO_AUTO_PIP_MIRROR` | `1` | 在线插件依赖优先清华 PyPI、南大 PyTorch；镜像缺包、超时或摘要不符时使用原始锁定来源。部署器设为 0 可关闭。 |
