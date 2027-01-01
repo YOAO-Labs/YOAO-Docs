@@ -147,6 +147,7 @@
 | POST | `/runners/channel-state` |
 | POST | `/runners/paired-node-credentials` |
 | POST | `/runners/paired-node-fingerprint-mismatch` |
+| POST | `/panel-preflight` |
 | POST | `/jobs` |
 | GET | `/jobs` |
 | GET | `/jobs/{job_id}` |
@@ -778,6 +779,9 @@
 | GET | `/projects/{project_id}/plugin-ui/panels` |
 | POST | `/projects/{project_id}/plugins/{installation_id}/rpc/{method}` |
 | POST | `/projects/{project_id}/plugins/{installation_id}/proposals/{method}` |
+| POST | `/projects/{project_id}/plugins/{installation_id}/image-analysis/{method}` |
+| POST | `/projects/{project_id}/plugins/{installation_id}/summary` |
+| GET | `/projects/{project_id}/plugins/{installation_id}/panels/{panel_id}/script` |
 
 ## `plugins.py`
 
@@ -788,6 +792,7 @@
 | POST | `/instances/{extension_point}/{instance_id}/start` |
 | GET | `/icons/{sha256}.{ext}` |
 | POST | `/inspect-url` |
+| POST | `/workbench-bundle` |
 | GET | `/catalog` |
 | GET | `/custom-catalog` |
 | POST | `/catalog/sync` |
@@ -1450,6 +1455,22 @@
 | PATCH | `/{dataset_item_id}/chapters/{chapter_id}` |
 | DELETE | `/{dataset_item_id}/chapters/{chapter_id}` |
 
+## `workbench_plugins.py`
+
+| Method | Path |
+|---|---|
+| POST | `/preflight` |
+| POST | `/install` |
+| GET | `/installations` |
+| GET | `/installations/{installation_id}` |
+| POST | `/installations/{installation_id}/update-preflight` |
+| POST | `/installations/{installation_id}/update` |
+| POST | `/installations/{installation_id}/rollback` |
+| POST | `/installations/{installation_id}/disable` |
+| POST | `/installations/{installation_id}/enable` |
+| DELETE | `/installations/{installation_id}` |
+| PUT | `/installations/{installation_id}/projects/{project_id}` |
+
 ---
 
-_共 122 模块 / 885 路由_
+_共 123 模块 / 901 路由_
