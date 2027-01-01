@@ -9,7 +9,7 @@ last_reviewed: 2026-12-29
 
 # ONNXTools 推理插件
 
-`yoao-onnxtools-plugin`（源码位于 `YOAO-Plugins/plugins/inference/onnxtools/`，当前版本 `1.0.0`）基于 `onnxtools` 与 ONNX Runtime `1.22.0` 实现两阶段车辆属性分析，遵循 [Inference Protocol v2](../../protocols/inference-v2)（v2.2），支持容器与 `uv_venv` 源码快照两种交付方式。
+`yoao-onnxtools-plugin`（源码位于 `YOAO-Plugins/plugins/inference/onnxtools/`，当前版本 `1.1.0`）基于 `onnxtools` 与 ONNX Runtime `1.22.0` 实现两阶段车辆属性分析，遵循 [Inference Protocol v2](../../protocols/inference-v2)（v2.2），支持容器与 `uv_venv` 源码快照两种交付方式。
 
 ## 能力与模型目录
 

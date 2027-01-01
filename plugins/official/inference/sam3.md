@@ -9,7 +9,7 @@ last_reviewed: 2026-12-29
 
 # SAM3 推理插件
 
-`yoao-sam3-plugin`（源码位于 `YOAO-Plugins/plugins/inference/sam3/`，当前版本 `1.0.0`）基于 SAM 3 与 SAM 3.1（`facebookresearch/sam3`）实现 GPU 推理。插件遵循 [Inference Protocol v2](../../protocols/inference-v2)（v2.2），覆盖文本提示检测/分割（PCS）、交互式分割、PVS 交互视频跟踪与 SAM 3.1 多路文本视频跟踪，支持容器与 `uv_venv` 源码快照两种交付方式。
+`yoao-sam3-plugin`（源码位于 `YOAO-Plugins/plugins/inference/sam3/`，当前版本 `1.1.0`）基于 SAM 3 与 SAM 3.1（`facebookresearch/sam3`）实现 GPU 推理。插件遵循 [Inference Protocol v2](../../protocols/inference-v2)（v2.2），覆盖文本提示检测/分割（PCS）、交互式分割、PVS 交互视频跟踪与 SAM 3.1 多路文本视频跟踪，支持容器与 `uv_venv` 源码快照两种交付方式。
 
 ## 能力与模型目录
 

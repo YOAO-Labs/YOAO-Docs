@@ -57,6 +57,12 @@ const tokens = validateThemeTokens({
 - 声明式只读视图辅助（`uiView`、`section`、`kvList`、`table`、`metricRow`、`form`、`actionBar`、`alert`、`markdown`、`focusAnnotation`、`seekFrame`、`invokeRpc`、`validateUiView`）与独立的提案构造辅助（`bboxCandidate`、`polygonCandidate`、`proposeCandidatesBundle`、`patchSelectedAttributesBundle`）均无需 React 或宿主依赖，与 Python SDK 产出字节等价的 `yoao-ui-view/v1` 和 `yoao-ui-proposal/v1` JSON，并在本地校验节点闭合表、深度/数量上限、归一化几何边界、受保护属性键及禁止视图节点承载写指令（仍以平台网关校验为准）。
 - `validateThemeTokens` 强制仅允许以 `--sc-` 开头的 CSS 变量，每个模式定义 1 至 256 项，值长度不超过 128 字符，允许颜色字面量（hex、`rgb`/`rgba`/`hsl`/`hsla`/`oklch`）或常规尺寸（`px`/`rem`/`em`/`%`/`0`），显式拒绝 `url(`、`expression(`、`javascript:`、`@import`、`;`、`{`、`}`、`<`、`>`。
 
+## 工作台图片分析
+
+使用支持桥协议 `1.1` 的 `@yoao/plugin-sdk/sandbox`。受管推理面板声明 `image_analysis`、`image.analyze_read_only` 和 `overlay.heatmap_2d`，把分析方法声明为只读 `image_analysis_heatmap`，不要把它放入 `methods` 或设成 `initial_method`。只做分析的面板只声明图片上下文。混合面板在视频任务中仍可提供普通操作，但不能发起图片分析。
+
+通过 `createSandboxPanel` 返回 `analyze_image` 宿主按钮，指定已授权的 `model_id` 和可选 `target`。宿主显示动作与目标模型，用户点击才发图；面板只收到结果摘要。渲染时省略 `heatmap_display` 表示不改变叠加层，显式返回 `heatmap_display: null` 表示清除。换模型或分析目标时无需等下一次分析，旧结果立即失效。
+
 ## 命令行与测试
 
 可直接从 npm 安装（`npm install @yoao/plugin-sdk`），或在 [Plugin-SDK 源码](https://github.com/YOAO-Labs/Plugin-SDK/tree/main/packages/js)的 `packages/js` 目录直接通过 Node.js（`>=20`）运行 `node ./src/cli.mjs`：

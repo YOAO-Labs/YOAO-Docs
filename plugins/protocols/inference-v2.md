@@ -150,11 +150,14 @@ last_reviewed: 2026-12-29
 
 - **可执行交互预设（`ui_modes[]`）与能力约束**：
   - `/setup` 可选声明 `ui_modes[]`（单后端最多 16 条，严格类型 `InferenceUiModeV1`，禁止额外字段）。数组超限时拒绝整组模式；单条非法或 `id` 重复时仅排除对应条目，并生成结构化 `CapabilityWarning`（`warnings[]`），不阻断普通模型能力。
-  - 平台对 `/setup`、`/capabilities`、`POST /capabilities/refresh` 与健康快照复用同一份规范化结果：`/setup` 保留原始 `params` Schema、`labels` 及其他合法字段，仅将 `ui_modes` 与 `warnings` 替换为规范化后的受控结果。
+  - 平台对 `/setup`、`/capabilities`、`POST /capabilities/refresh` 与健康快照复用同一份规范化结果：`/setup` 保留原始 `params` Schema、`labels` 及其他合法字段，返回受控的 `ui_modes`、`tracker_options` 和 `warnings`。
   - **执行条件**：每条模式必须指向同一响应中明确声明的 `models[].id`，满足 `task == "interactive_seg"` 且 `is_interactive == true`，并同时具备所声明 `prompt_family`（仅支持 `point`、`interactive_box`、`scribble`、`exemplar`）、对应必需输入（`point` 需 `point_prompt`，`interactive_box` 需 `bbox_prompt`，`scribble` 需 `scribble_prompt`、`mask_prompt` 与原生 `mask` 输出，`exemplar` 遵循现有示例召回能力）与输出几何（`default_output_geometry` 仅支持 `polygon`、`mask`）。`text` 走批量路径，`ocr`、跟踪器（`tracker`）与 3D 模型不进入本次交互预设契约。
   - **默认参数（`default_params`）**：仅接受目标模型有效 `params.properties` 中可编辑且满足类型、枚举与范围约束的值；禁止覆盖模型变体（`model_variant`/`variants`/`model_variants`/`sam_variant`/`dino_variant`）、模型身份、提示类型、输入来源、输出几何、会话凭据或 `exemplar` 专属阈值（`score_threshold`）。
   - **图标与服务池指纹隔离**：`icon.kind == "host"` 仅接受平台内置 `WorkbenchToolIconId`；`icon.kind == "plugin_svg"` 仅允许已安装（非直连）插件引用平台可核对为当前安装制品所有的已清洗单色 SVG，由平台解析为同源 `icon_url`（不接受上游任意 URL）。`ui_modes[]` 属于请求构造提示，不参与服务池能力指纹计算，增删或调整展示字段不触发服务池失配。
+
   - **工作台消费语义**：工作台在 `ToolDock` 子菜单与 `InteractiveToolBar` 中按上下文筛选展示有效模式，选择时在当前项目内原子绑定 `backend_id + mode_id + model_id`、提示工具、临时参数覆盖（`default_params` 优先于用户普通偏好，退出后恢复）与有效输出几何；后端停用或不再拥有目标模型时退出预设并提示，不静默回退到首个模型或其他后端。切换预设、调整有效参数、能力失效或切项目会递增会话代次并作废在途请求与旧候选。`plugin_svg` 通过 CSS `mask-image` 与 `currentColor` 渲染并在失败时回退宿主图标；`suggested_hotkey` 仅作建议，不覆盖固定键、用户自定义绑定或冲突按键。
+
+例如，以下 `ui_modes` 条目使用插件提供的框选分割预设：
 
 ```json
 {
@@ -181,6 +184,27 @@ last_reviewed: 2026-12-29
 
 - **`supported_inputs` 兼容合成**：老 backend 缺此字段时，平台默认给 `full_image`（非交互另加 `crop`），并按 `supported_prompts` 映射 `bbox/point/mask/scribble_prompt`，但**绝不自动猜测 `video`**。
 - **可跑参考实现**：[Ultralytics YOLO 插件](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins/inference/ultralytics-yolo)、[RapidOCR 插件](https://github.com/YOAO-Labs/YOAO-Plugins/tree/main/plugins/inference/rapidocr)、[`examples/ml-backend/mock-v2-backend/`](https://github.com/YOAO-Labs/YOAO/tree/dev/examples/ml-backend/mock-v2-backend) 与 [Echo 示例](./http-from-scratch#step-1-跑通-echo-示例)。平台派生目录接口见 [ML Backend 平台 API](/api/guides/ml-backend#能力目录-capabilities)。
+
+#### 视频追踪展示 {#tracker-ui}
+
+`/setup` 顶层可按追踪键提供 `tracker_ui`。例如：
+
+```json
+{
+  "tracker_ui": {
+    "sam2_video": {
+      "label": "点框追踪",
+      "description": "在画布上选择目标。",
+      "correction_label": "像素修正",
+      "correction_priority": 10
+    }
+  }
+}
+```
+
+- `label` 必填，最多 80 字符；`description` 最多 300 字符，`correction_label` 最多 80 字符。均为无首尾空白的可打印文本。`correction_priority` 为 0–100 的整数，默认 0。同类修正中数值越大越优先，不能用外接框覆盖原生 Mask。非法项产生警告，不影响其他有效选项。
+- 追踪键、输入输出、点和框、文本要求、变体和窗口仍取自模型能力与平台执行约束。使用 `supported_variants` 中的 `sam_variant` 轴和 `default_variants` 描述可切换档位。没有展示文案时仍可使用已有能力。
+- `tracker_ui` 和分割预设都不能注册追踪执行器。组合模式只能由同一服务的文本发现和点框追踪共同提供。平台忽略上游自报的 `tracker_options`，展示文案不参与服务池或追踪执行指纹。
 
 ### 4.2 运行时观测、`/health.pool` 与 `POST /warmup`
 
