@@ -309,7 +309,12 @@ def main():
         return
 
     if path.startswith("commits/") and path.endswith("/status") and method == "GET":
-        emit({"state": "pending", "statuses": state.get("commit_statuses", [])}, jq_expr)
+        payload = state.get("commit_status_override") or {
+            "state": "pending",
+            "total_count": len(state.get("commit_statuses", [])),
+            "statuses": state.get("commit_statuses", []),
+        }
+        emit(payload, jq_expr)
         return
 
     if path.startswith("commits/") and method == "GET":
@@ -545,6 +550,7 @@ function createHarness(t, opts = {}) {
     extra_check_runs: opts.extraCheckRuns ?? [],
     check_suites: opts.checkSuites ?? null,
     commit_statuses: opts.commitStatuses ?? [],
+    commit_status_override: opts.commitStatusOverride ?? null,
     tamper_receipt_yoao_sha: opts.tamperReceiptYoaoSha ?? null,
     tamper_post_sync_docs_sha: opts.tamperPostSyncDocsSha ?? null,
   };
@@ -1008,6 +1014,23 @@ test("refuses unstable bot PR when any actual check run failed", (t) => {
         app: { slug: "github-actions", owner: { login: "github" } },
       },
     ],
+  });
+
+  const res = h.runSync();
+  assert.notEqual(res.status, 0);
+  assert.equal(git(h.docsBare, "rev-parse", "refs/heads/main"), h.docsInitialSha);
+  const failure = JSON.parse(readFileSync(h.failurePath, "utf8"));
+  assert.match(failure.reason, /mergeable_state=unstable/);
+});
+
+test("refuses unstable bot PR when aggregate commit status reports failure beyond first page", (t) => {
+  const h = createHarness(t, {
+    prMergeableState: "unstable",
+    commitStatusOverride: {
+      state: "failure",
+      total_count: 31,
+      statuses: [{ context: "ci/ok", state: "success" }],
+    },
   });
 
   const res = h.runSync();

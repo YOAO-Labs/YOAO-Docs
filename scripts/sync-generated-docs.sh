@@ -444,7 +444,10 @@ check_bot_unstable_safe() {
   if ! status_json=$(gh api "$API/commits/$sha/status"); then
     return 1
   fi
-  if ! jq -e '(.statuses // []) | all(.state == "success")' <<< "$status_json" >/dev/null; then
+  if ! jq -e '
+    (((.total_count // (.statuses | length)) == 0) and ((.statuses // []) | length == 0)) or
+    (.state == "success" and ((.total_count // (.statuses | length)) == (.statuses | length)) and ((.statuses // []) | all(.state == "success")))
+  ' <<< "$status_json" >/dev/null; then
     return 1
   fi
   return 0
