@@ -36,8 +36,8 @@ Plugin-SDK 提供两个互补的 CLI 工具：`yoao-plugin`（来自 Python 包 
 需 Node.js `>=20.0.0`，零第三方运行时依赖：
 
 ```sh
-npx --yes @yoao/plugin-sdk yoao-plugin-js validate ./manifest.json
-npx --yes @yoao/plugin-sdk yoao-plugin-js validate-theme ./tokens.json
+npx --yes --package=@yoao/plugin-sdk yoao-plugin-js validate ./manifest.json
+npx --yes --package=@yoao/plugin-sdk yoao-plugin-js validate-theme ./tokens.json
 ```
 
 在 `YOAO` 主仓中可直接通过源码执行：

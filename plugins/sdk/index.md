@@ -116,8 +116,8 @@ yoao-plugin format check ./my-format-plugin
 python -m pip install yoao-plugin-sdk
 yoao-plugin init --type theme ./my-theme-plugin
 yoao-plugin validate ./my-theme-plugin/manifest.json
-npx --yes @yoao/plugin-sdk yoao-plugin-js validate ./my-theme-plugin/manifest.json
-npx --yes @yoao/plugin-sdk yoao-plugin-js validate-theme ./my-theme-plugin/tokens.json
+npx --yes --package=@yoao/plugin-sdk yoao-plugin-js validate ./my-theme-plugin/manifest.json
+npx --yes --package=@yoao/plugin-sdk yoao-plugin-js validate-theme ./my-theme-plugin/tokens.json
 ```
 
 - **预期结果**：清单校验输出 `{"valid":true,"extension_point":"theme",...}`，`validate-theme` 输出 `{"valid":true,"modes":["light","dark"]}`，退出码均为 `0`。

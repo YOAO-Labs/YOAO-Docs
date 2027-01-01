@@ -179,6 +179,8 @@ def main():
         if run["event"] == "workflow_dispatch":
             advance_main(state, "during_watch")
             save_state(state)
+        sys.stdout.write(f"Run Docs validation ({run_id}) completed with '{run['conclusion']}'\\n")
+        sys.stdout.flush()
         if run["conclusion"] != "success":
             sys.exit(1)
         return
@@ -358,7 +360,7 @@ def main():
         run_id = state["next_run"]
         state["next_run"] += 1
         receipt_payload = {
-            "docs_sha": main_sha,
+            "docs_sha": state.get("tamper_post_sync_docs_sha") or main_sha,
             "yoao_sha": yoao_default,
             "plugins_sha": plugins_default,
             "event": "repository_dispatch",
@@ -514,6 +516,7 @@ function createHarness(t, opts = {}) {
     hooks: opts.hooks ?? {},
     gate_override: opts.gateOverride ?? null,
     tamper_receipt_yoao_sha: opts.tamperReceiptYoaoSha ?? null,
+    tamper_post_sync_docs_sha: opts.tamperPostSyncDocsSha ?? null,
   };
   writeFileSync(statePath, JSON.stringify(state, null, 2), "utf8");
 
@@ -935,4 +938,18 @@ test("fast-forward rejection converges to no-diff and closes superseded PR when 
   const byNum = Object.fromEntries(st.pulls.map((p) => [p.number, p.state]));
   assert.equal(byNum[opened[0].number], "closed");
   assert.equal(st.events.filter((e) => e.type === "docs_synced_dispatched").length, 0);
+});
+
+test("propagates post-sync docs-synced receipt verification failure and writes failure evidence", (t) => {
+  const h = createHarness(t, {
+    tamperPostSyncDocsSha: "e".repeat(40),
+  });
+
+  const res = h.runSync();
+  assert.notEqual(res.status, 0);
+  const failure = JSON.parse(readFileSync(h.failurePath, "utf8"));
+  assert.equal(failure.status, "failed");
+  assert.match(failure.reason, /docs-synced/);
+  const outputs = h.readOutputs();
+  assert.notEqual(outputs.changed, "true");
 });

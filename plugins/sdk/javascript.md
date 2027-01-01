@@ -48,8 +48,8 @@ last_reviewed: 2027-01-01
 
 ```sh
 yoao-plugin init --type theme ./my-theme-plugin
-npx --yes @yoao/plugin-sdk yoao-plugin-js validate ./my-theme-plugin/manifest.json
-npx --yes @yoao/plugin-sdk yoao-plugin-js validate-theme ./my-theme-plugin/tokens.json
+npx --yes --package=@yoao/plugin-sdk yoao-plugin-js validate ./my-theme-plugin/manifest.json
+npx --yes --package=@yoao/plugin-sdk yoao-plugin-js validate-theme ./my-theme-plugin/tokens.json
 ```
 
 在项目内安装后可直接调用本地二进制：

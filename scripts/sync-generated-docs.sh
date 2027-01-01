@@ -263,7 +263,10 @@ verify_validation_run_and_receipt() {
   local expected_plugins_sha="$6"
 
   local run_json
-  run_json=$(gh api "$API/actions/runs/$run_id")
+  if ! run_json=$(gh api "$API/actions/runs/$run_id"); then
+    echo "::error::Failed to fetch Docs validation run $run_id." >&2
+    return 1
+  fi
   if ! jq -e \
     --arg sha "$expected_docs_sha" \
     --arg branch "$expected_branch" \
@@ -290,7 +293,10 @@ verify_validation_run_and_receipt() {
   fi
 
   local jobs_json
-  jobs_json=$(gh api "$API/actions/runs/$run_id/attempts/$run_attempt/jobs?per_page=100")
+  if ! jobs_json=$(gh api "$API/actions/runs/$run_id/attempts/$run_attempt/jobs?per_page=100"); then
+    echo "::error::Failed to fetch jobs for Docs validation run $run_id attempt $run_attempt." >&2
+    return 1
+  fi
   if ! jq -e \
     --arg sha "$expected_docs_sha" '
     [.jobs[] | select(
@@ -305,7 +311,10 @@ verify_validation_run_and_receipt() {
 
   local artifact_name="docs-validation-receipt-$run_attempt"
   local artifacts_json art_id art_digest
-  artifacts_json=$(gh api "$API/actions/runs/$run_id/artifacts?name=$artifact_name")
+  if ! artifacts_json=$(gh api "$API/actions/runs/$run_id/artifacts?name=$artifact_name"); then
+    echo "::error::Failed to list artifacts for Docs validation run $run_id." >&2
+    return 1
+  fi
   art_id=$(jq -r \
     --arg name "$artifact_name" '
     [.artifacts[] | select(.name == $name and .expired == false)]
@@ -405,17 +414,23 @@ dispatch_and_verify_docs_synced() {
   before_ids=$(gh api "$API/actions/workflows/docs-validate.yml/runs?event=repository_dispatch&branch=main&head_sha=$synced_sha&per_page=20" \
     --jq '[.workflow_runs[].id] | @csv' 2>/dev/null || echo "")
 
-  gh api "$API/dispatches" \
+  if ! gh api "$API/dispatches" \
     -f event_type=docs-synced \
     -f "client_payload[synced_sha]=$synced_sha" \
     -f "client_payload[yoao_sha]=$yoao_sha" \
-    -f "client_payload[plugins_sha]=$plugins_sha" >/dev/null
+    -f "client_payload[plugins_sha]=$plugins_sha" >/dev/null; then
+    echo "::error::Failed to dispatch docs-synced event for main@$synced_sha." >&2
+    return 1
+  fi
 
   local deadline=$((SECONDS + DOCS_SYNC_DISPATCH_TIMEOUT))
   local synced_run=""
   while :; do
     local runs_json
-    runs_json=$(gh api "$API/actions/workflows/docs-validate.yml/runs?event=repository_dispatch&branch=main&head_sha=$synced_sha&per_page=20")
+    if ! runs_json=$(gh api "$API/actions/workflows/docs-validate.yml/runs?event=repository_dispatch&branch=main&head_sha=$synced_sha&per_page=20"); then
+      echo "::error::Failed to list docs-synced validation runs for main@$synced_sha." >&2
+      return 1
+    fi
     synced_run=$(jq -r \
       --arg sha "$synced_sha" \
       --arg bot_login "$BOT_LOGIN" \
@@ -441,9 +456,14 @@ dispatch_and_verify_docs_synced() {
   done
 
   write_summary "[Post-sync docs-synced validation]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$synced_run)"
-  gh run watch "$synced_run" --exit-status --compact --interval "$DOCS_SYNC_POLL_INTERVAL"
+  if ! gh run watch "$synced_run" --exit-status --compact --interval "$DOCS_SYNC_POLL_INTERVAL" >&2; then
+    echo "::error::Post-sync docs-synced Docs validation run $synced_run failed." >&2
+    return 1
+  fi
   local verified_line
-  verified_line=$(verify_validation_run_and_receipt "$synced_run" "repository_dispatch" "$synced_sha" "main" "" "")
+  if ! verified_line=$(verify_validation_run_and_receipt "$synced_run" "repository_dispatch" "$synced_sha" "main" "" ""); then
+    return 1
+  fi
   printf '%s\t%s\n' "$synced_run" "$verified_line"
 }
 
