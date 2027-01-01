@@ -1,115 +1,118 @@
 ---
 title: 快速开发推理插件
-description: 使用 yoao-plugin-sdk[inference] 创建目标检测插件，运行本地开发服务、fixtures 检查与本地 GPU 资格验证
+description: 使用 yoao-plugin-sdk[inference] 创建目标检测插件，运行本地开发服务、自动生成的 fixtures 契约检查与隔离 wheel 构建
 audience: [dev]
 type: tutorial
 status: stable
-last_reviewed: 2026-12-29
+last_reviewed: 2027-01-01
 ---
 
 # 快速开发推理插件
 
-本教程演示如何使用 `yoao-plugin-sdk[inference]` 在本机初始化一个可运行的 CPU 目标检测示例插件、运行契约与推理准确率检查，并进一步部署为直连 HTTP 服务或受管容器镜像。
+本教程演示如何使用 `yoao-plugin-sdk[inference]` 在本机初始化一个可运行的 CPU 目标检测示例插件，用临时令牌文件跑通 `yoao-plugin dev` 与 `yoao-plugin check` 契约验收，并构建可分发的 wheel。
 
-如果你已有任意语言的 HTTP 模型服务，仅需按协议接入平台，可以直接查看[从零编写兼容 HTTP 后端](../protocols/http-from-scratch#direct-registration)。
+如果你已有任意语言的 HTTP 模型服务，仅需按协议接入平台，请直接查看[从零编写兼容 HTTP 后端](../protocols/http-from-scratch#direct-registration)。
 
-## 1. 准备开发依赖
+## 1. 安装推理开发依赖
 
-`yoao-plugin-sdk[inference]` 提供 `Detection`、`DetectionModel`、`DetectionProvider`、`create_detection_app` 与 `yoao-plugin` 开发命令，不绑定 Torch 或任何模型权重。`yoao-plugin-sdk` 与其推理 extra 依赖的 `yoao-sdk[protocol]` 均已发布至 PyPI，在线环境可直接安装；离线或受控环境请从可信 wheelhouse 安装。
+`yoao-plugin-sdk[inference]` 提供 `Detection`、`DetectionModel`、`DetectionProvider`、`create_detection_app`、`yoao-plugin` 开发命令以及 `build>=1.2,<2`，不绑定 PyTorch 或任何模型权重。在线环境无需额外安装 `[dev]`、`setuptools` 或 `wheel`。
 
-> 历史包 `yoao-inference-plugin-sdk` 已整合入统一的 `yoao-plugin-sdk[inference]` 分发包，CLI 仍为 `yoao-plugin`。
-
-```bash
+```sh
 python3.11 -m venv .venv
 source .venv/bin/activate
-# 在线环境直接从 PyPI 安装：
-python -m pip install 'yoao-plugin-sdk[inference,dev]' 'setuptools>=68' wheel
-# 离线或受控环境从可信 wheelhouse 安装：
+
+# 在线环境直接从 PyPI 安装
+python -m pip install "yoao-plugin-sdk[inference]"
+
+# 离线或受控环境从已核验 wheelhouse 安装（含 yoao-sdk[protocol]）
 # PIP_NO_INDEX=1 PIP_FIND_LINKS=/path/to/wheelhouse \
-#   python -m pip install 'yoao-plugin-sdk[inference,dev]' 'setuptools>=68' wheel
+#   python -m pip install "yoao-plugin-sdk[inference]"
 ```
 
-## 2. 生成并构建示例插件
+## 2. 初始化、校验并安装示例插件
 
-```bash
-yoao-plugin init --type inference --example ./my-detector
-cd my-detector
-yoao-plugin validate ./manifest.json
-yoao-plugin build .
-python -m pip install --no-deps ./dist/*.whl
+```sh
+yoao-plugin init --type inference --example ./my-detector-plugin
+yoao-plugin validate ./my-detector-plugin/manifest.json
+python -m pip install --no-deps ./my-detector-plugin
 ```
 
-示例工程里的 `my_color_region_plugin.py` 是一个纯 CPU 颜色区域算法（按 RGB 像素阈值分别输出 `red-region`、`green-region`、`blue-region` 的边界框，并非预训练模型），脚手架会自动生成符合 `yoao-extension-manifest/v1` 的 `manifest.json` 并在 `/setup` 填充 `plugin_identity`。实现真实模型时，只需替换 `Provider.load`、`Model.predict` 与 `close` 方法，并在发布前修改包名与 `manifest.json` 中的 `plugin_id`。
+- **预期结果**：`init --example` 生成 `manifest.json`、`pyproject.toml`、`my_color_region_plugin.py` 以及配套测试样例 `fixtures/fixtures.json`、`fixtures/multi.png`、`fixtures/empty.png`。`validate` 输出 `{"valid": true, "extension_point": "inference", ...}`。
+- 示例中的 `my_color_region_plugin.py` 是纯 CPU 颜色区域算法（按 RGB 阈值输出 `red-region`、`green-region`、`blue-region` 边界框，不是预训练模型），并自动在 `/setup` 中填充 `plugin_identity`。接入真实模型时，替换 `Provider.load`、`Model.predict` 与 `close`，并在交付前更新包名与 `manifest.json` 中的 `plugin_id`。
 
 ## 3. 启动本地开发服务（`yoao-plugin dev`）
 
-生成测试 Bearer 令牌文件后启动开发服务器：
+在终端 1 进入插件目录并启动开发服务：
 
-```bash
-umask 077
-python -c 'import secrets; from pathlib import Path; Path("token").write_text(secrets.token_urlsafe(40))'
-yoao-plugin dev --entrypoint my-color-region-plugin --device cpu --token-file ./token
+```sh
+cd ./my-detector-plugin
+yoao-plugin dev --entrypoint my-color-region-plugin --device cpu --port 8000
 ```
 
-`yoao-plugin dev` 仅监听 `127.0.0.1`，会隔离宿主路由/插件环境变量，自动调用 `/warmup` 预热默认检测变体并核对响应状态。若模型服务接受自定义参数，可放在 `--` 之后（不能覆盖 `--host`、`--port`、`--token-file` 与 `--device`）。
+- **预期结果**：`yoao-plugin dev` 会隔离宿主环境变量、在权限 `0700` 的临时目录中创建权限 `0600` 的随机 Bearer 令牌文件、仅监听 `127.0.0.1` 并自动调用 `/warmup` 预热默认模型。就绪后终端打印如下三行（不打印令牌原文）：
+  ```text
+  Developer provider ready; this is not platform-managed qualification
+  Token file: /tmp/yoao-inference-dev-.../token
+  Verify with: YOAO_PLUGIN_TOKEN_FILE=/tmp/yoao-inference-dev-.../token yoao-plugin check --url http://127.0.0.1:8000 --fixtures .../fixtures/fixtures.json
+  ```
+- 按 `Ctrl+C` 或发送 `SIGTERM` 停止服务时，`yoao-plugin dev` 会自动终止子进程组并清理临时目录与令牌文件。若模型服务接受自定义 `serve` 参数，可放在 `--` 之后（不能覆盖 `--host`、`--port`、`--token-file` 或 `--device`），也可通过 `--fixtures <path>` 指定就绪提示里打印的样例路径。
 
-::: warning 注意
-`yoao-plugin dev` 仅监听环回地址。只有平台和插件位于同一网络命名空间时，平台才能通过 `127.0.0.1` 访问它。正式直连请用 `serve` 绑定可达接口，使用服务自己的令牌文件，不要填写平台注册 ID。
+::: warning 仅限本机开发
+`yoao-plugin dev` 只监听环回地址，且不构成平台托管资格证明。跨主机或正式直连请改用插件自身的 `serve` 子命令绑定可达接口，传入独立的 `YOAO_PLUGIN_TOKEN_FILE`，且不要填写平台注册 ID。
 :::
 
-## 4. 构造样本并使用 `yoao-plugin check` 验证
+## 4. 运行契约与准确率验收（`yoao-plugin check`）
 
-生成测试图片 `multi.png` 与 `empty.png`：
+另开终端 2（保持同一虚拟环境），直接复制执行终端 1 打印的 `Verify with:` 命令：
 
-```python
-from PIL import Image, ImageDraw
-
-image = Image.new("RGB", (100, 100), "black")
-draw = ImageDraw.Draw(image)
-draw.rectangle((10, 10, 29, 39), fill="red")
-draw.rectangle((50, 40, 79, 89), fill=(0, 255, 0))
-image.save("multi.png")
-Image.new("RGB", (100, 100), "black").save("empty.png")
+```sh
+YOAO_PLUGIN_TOKEN_FILE=/tmp/yoao-inference-dev-.../token \
+  yoao-plugin check --url http://127.0.0.1:8000 --fixtures ./fixtures/fixtures.json
 ```
 
-写入 `fixtures.json`（`box` 使用 `[x, y, width, height]` 百分比）：
+- **预期结果**：命令退出码为 `0`，stdout 输出 JSON 报告，确认 `/health`、未携带令牌请求拒止、`/setup` 模型声明、多目标与空图检测、类别/坐标/分数容差、越界参数 `422` 拒止与本地路径拒止全部通过：
+  ```json
+  {
+    "scope": "http-endpoint",
+    "checks": {
+      "health": true,
+      "authentication": true,
+      "setup": true,
+      "multi_detection": true,
+      "empty_detection": true,
+      "class_coordinates_score": true,
+      "invalid_parameters": true,
+      "local_path_rejected": true
+    },
+    "managed_gpu_qualified": false
+  }
+  ```
+- 替换为真实模型后，更新 `fixtures/multi.png`、`fixtures/empty.png` 与 `fixtures/fixtures.json` 中的期望框（`box` 为 `[x, y, width, height]` 百分比坐标，`multi` 至少包含 2 个预期目标，`empty` 的 `detections` 为空数组），再重新运行 `yoao-plugin check`。
 
-```json
-{
-  "multi": {
-    "image": "multi.png",
-    "box_tolerance": 0.00001,
-    "score_tolerance": 0,
-    "detections": [
-      { "native_class_index": 0, "label": "red-region", "box": [10, 10, 20, 30], "score": 1 },
-      { "native_class_index": 1, "label": "green-region", "box": [50, 40, 30, 50], "score": 1 }
-    ]
-  },
-  "empty": { "image": "empty.png", "box_tolerance": 0, "score_tolerance": 0, "detections": [] }
-}
+## 5. 构建可分发 wheel（`yoao-plugin build`）
+
+验收通过后在插件目录构建 wheel：
+
+```sh
+yoao-plugin build .
 ```
 
-另开终端使用同一令牌执行 HTTP 契约检查：
+- **预期结果**：默认调用 PEP 517 隔离构建（`python -m build --wheel`），在 `dist/` 下产出 `.whl` 并打印其 SHA-256 摘要。
+- 在断网环境中，提前安装 `setuptools>=68` 与 `wheel`，再执行 `yoao-plugin build --no-isolation .`。
 
-```bash
-YOAO_PLUGIN_TOKEN="$(cat ./token)" yoao-plugin check --url http://127.0.0.1:8000 --fixtures ./fixtures.json
-```
+## 常见失败与修复
 
-`yoao-plugin check` 会检查空图、多目标检出数量、类别标签、坐标容差、分数以及未授权请求与本地路径拒绝逻辑。
+| 失败现象 | 原因与修复方法 |
+| --- | --- |
+| `'dev' requires optional inference dependencies` | 当前环境仅安装了基础包；改用 `python -m pip install "yoao-plugin-sdk[inference]"`。 |
+| `installed console script 'my-color-region-plugin' was not found` | 尚未把插件包安装进当前虚拟环境；先执行 `python -m pip install --no-deps ./my-detector-plugin`。 |
+| `YOAO_PLUGIN_TOKEN_FILE does not exist` 或 `403` | 旧的 `yoao-plugin dev` 已退出并清理临时令牌，或复制了过期路径；改用当前运行中 `dev` 进程输出的 `Verify with:` 命令。 |
+| `multi: expected 2 detections, received ...` | 模型实际输出与 `fixtures/fixtures.json` 期望框、标签或容差不一致；先人工核对模型输出，再更新代码或样例期望。 |
+| 离线环境下 `yoao-plugin build .` 构建后端拉包失败 | 预装 `setuptools>=68` 与 `wheel` 后改用 `yoao-plugin build --no-isolation .`。 |
 
-## 5. 可选：本地独占 GPU 自检与镜像打包
+## 后续进阶路径
 
-具备 `probe` / `qualification-server` 钩子的 GPU 插件，可执行本地独占 GPU 自检，验证缺损资产拒止、设备绑定、双轮推理内存释放与签名排空/取消行为（注意该报告不代替管理员审核的平台托管资格报告）：
-
-```bash
-yoao-plugin check --qualify-local \
-  --entrypoint your-gpu-provider \
-  --fixtures ./fixtures.json \
-  --device cuda:0 \
-  --gpu-uuid GPU-实际设备UUID \
-  --asset-dir ./assets \
-  --exclusive-gpu \
-  --report ./local-gpu-evidence.json
-```
-
-向平台交付受管 OCI 容器时，使用 `yoao-plugin build --base-image image@sha256:... --wheelhouse ... --requirements-lock ... --entrypoint ... --tag ...` 完成离线锁定构建；详细参数说明见 [CLI 检查与镜像打包](./cli-and-packaging)。若要直连测试非受管 HTTP 服务，请参阅[从零编写兼容 HTTP 后端](../protocols/http-from-scratch#direct-registration)。
+- **本地独占 GPU 自检（`--qualify-local`）与受管 OCI 镜像离线构建**：见[CLI 检查与镜像打包](./cli-and-packaging)。
+- **直连服务接入与对象存储图片主机放行**：见[从零编写兼容 HTTP 后端](../protocols/http-from-scratch#direct-registration)。
+- **受管 GPU 生命周期、仲裁挑战与模型回流协议**：见[Inference Protocol v2](../protocols/inference-v2)。
+- **管理员部署、权重授权与平台资格核验**：见[安装官方与自定义推理插件](../manage/inference-install)。
