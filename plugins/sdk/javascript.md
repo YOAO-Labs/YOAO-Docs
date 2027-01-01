@@ -4,18 +4,18 @@ description: 零运行时依赖的 Node.js >=20 插件 SDK，提供清单校验�
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-29
+last_reviewed: 2027-01-01
 ---
 
 # JavaScript / TypeScript SDK（`@yoao/plugin-sdk`）
 
-`@yoao/plugin-sdk`（源码位于 `Plugin-SDK/packages/js/`）是零第三方运行时依赖的 Node.js（`>=20`）ESM 与 TypeScript 类型声明包，覆盖清单元校验、声明式 `--sc-*` 主题验证、训练器协议验证与 Bearer 鉴权辅助。
+`@yoao/plugin-sdk`（源码位于 `YOAO/packages/plugin-sdk-js/`）是零第三方运行时依赖的 Node.js（`>=20`）ESM 与 TypeScript 类型声明包，覆盖清单元校验、声明式 `--sc-*` 主题验证、训练器协议验证与 Bearer 鉴权辅助。
 
 <!-- plugin-sdk-js:start -->
 
 ## 包信息与导出符号
 
-- **包名**：`@yoao/plugin-sdk`（当前版本 `0.4.0`，Node.js `>=20.0.0`，License：MIT）
+- **包名**：`@yoao/plugin-sdk`（当前版本 `0.5.0`，Node.js `>=20.0.0`，License：MIT）
 - **包类型**：零运行时依赖纯 ESM + `.d.ts`
 - **CLI 命令**：`yoao-plugin-js`（`src/cli.mjs`，子命令：`validate`、`validate-theme`）
 
@@ -65,7 +65,7 @@ const tokens = validateThemeTokens({
 
 ## 命令行与测试
 
-可直接从 npm 安装（`npm install @yoao/plugin-sdk`），或在 [Plugin-SDK 源码](https://github.com/YOAO-Labs/Plugin-SDK/tree/main/packages/js)的 `packages/js` 目录直接通过 Node.js（`>=20`）运行 `node ./src/cli.mjs`：
+可直接从 npm 安装（`npm install @yoao/plugin-sdk`），或在 [YOAO 主仓源码](https://github.com/YOAO-Labs/YOAO/tree/dev/packages/plugin-sdk-js)的 `packages/plugin-sdk-js` 目录直接通过 Node.js（`>=20`）运行 `node ./src/cli.mjs`：
 
 ```sh
 # 从 npm 安装依赖包（本地安装到 ./node_modules/.bin）
@@ -75,8 +75,8 @@ npm install @yoao/plugin-sdk
 npx yoao-plugin-js validate ./manifest.json
 npx yoao-plugin-js validate-theme ./tokens.json
 
-# 在 Plugin-SDK/packages/js 目录运行原生测试
-node --test test/sdk.test.mjs
+# 在 YOAO/packages/plugin-sdk-js 目录运行原生测试
+node --test test/*.test.mjs
 ```
 
 ## 相关页面

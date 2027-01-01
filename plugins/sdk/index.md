@@ -4,12 +4,12 @@ description: Plugin-SDK 统一多语言插件开发套件概览，覆盖四个�
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-12-29
+last_reviewed: 2027-01-01
 ---
 
 # Plugin-SDK（插件开发套件）
 
-[Plugin-SDK](https://github.com/YOAO-Labs/Plugin-SDK) 是面向自定义 YOAO 插件作者的多语言 SDK 与脚手架仓库。基于统一的 `yoao-extension-manifest/v1` 清单规范，Plugin-SDK 覆盖平台全部四个扩展点（`inference`、`trainer`、`format_adapter`、`theme`），Python 包 `yoao-plugin-sdk` 已发布至 PyPI，Node.js / TypeScript 包 `@yoao/plugin-sdk` 已发布至 npm。
+Plugin-SDK 是面向自定义 YOAO 插件作者的多语言 SDK 与脚手架套件，源码随平台主仓维护在 [YOAO/packages/plugin-sdk-python](https://github.com/YOAO-Labs/YOAO/tree/dev/packages/plugin-sdk-python) 与 [YOAO/packages/plugin-sdk-js](https://github.com/YOAO-Labs/YOAO/tree/dev/packages/plugin-sdk-js)（历史独立仓库为 `YOAO-Labs/Plugin-SDK`）。基于统一的 `yoao-extension-manifest/v1` 清单规范，Plugin-SDK 覆盖平台全部四个扩展点（`inference`、`trainer`、`format_adapter`、`theme`），Python 包 `yoao-plugin-sdk` 独立发布至 PyPI，Node.js / TypeScript 包 `@yoao/plugin-sdk` 独立发布至 npm。
 
 <div class="doc-card-grid cols-3">
   <DocLinkCard title="Python SDK 参考" desc="yoao-plugin-sdk 基础包与 6 个可选 extra" href="/plugins/sdk/python" />

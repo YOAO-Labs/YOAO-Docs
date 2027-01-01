@@ -199,8 +199,8 @@ export interface RepoBoundary {
 export const REPO_BOUNDARIES: readonly RepoBoundary[] = [
   {
     name: "YOAO",
-    role: "平台本体",
-    detail: "FastAPI 后端、React 工作台、存储治理与受控调度器",
+    role: "平台主仓",
+    detail: "FastAPI 后端、React 工作台、共享契约与三套 SDK 源码",
     href: "/dev/",
   },
   {
@@ -210,9 +210,9 @@ export const REPO_BOUNDARIES: readonly RepoBoundary[] = [
     href: "/plugins/official/",
   },
   {
-    name: "Plugin-SDK",
-    role: "开发套件",
-    detail: "Python 与 JS/TS 双端 SDK、脚手架及清单校验工具",
+    name: "Plugin SDKs",
+    role: "独立分发",
+    detail: "主仓维护源码，独立发布 yoao-plugin-sdk 与 @yoao/plugin-sdk",
     href: "/plugins/sdk/",
   },
 ];

@@ -2,7 +2,7 @@
 audience: [dev]
 type: how-to
 status: stable
-last_reviewed: 2026-12-29
+last_reviewed: 2027-01-01
 ---
 
 # 发布流程
@@ -34,7 +34,7 @@ last_reviewed: 2026-12-29
 | 平台总交付 | [YOAO GitHub Releases](https://github.com/YOAO-Labs/YOAO/releases)（`YOAO v<version>`） | 随附 `openapi.snapshot.json`、`rc-verification-receipt.json` 与 `SHA256SUMS`，并列出同版本 GHCR 镜像摘要。GitHub 自动生成的源码归档不是安装程序。 |
 | 桌面预览版（Pre-release） | [YOAO GitHub Releases](https://github.com/YOAO-Labs/YOAO/releases)（`YOAO Desktop v<version>-YYYYMMDD`，Pre-release 置顶，不抢占 `Latest`） | 由 `desktop-package.yml` 产出 `yoao-desktop-<version>-YYYYMMDD-<macos\|linux\|windows>-<amd64\|arm64>.*` 与统一 `SHA256SUMS`；桌面端正式 GA 后可在 `release-publish.yml` 启用合并发布。 |
 | 平台 Python SDK、CLI、TUI | [PyPI `yoao-sdk`](https://pypi.org/project/yoao-sdk/)（由 `YOAO` 仓 `sdk-publish.yml` 通过 OIDC 发布，`sdk-v*` 标签） | 源码维护在 [YOAO/packages/python-sdk](https://github.com/YOAO-Labs/YOAO/tree/dev/packages/python-sdk)。`yoao-sdk` 与 `yoao-plugin-sdk` 是不同包；`yoao --version` 中的平台目标不是 SDK 版本。 |
-| 插件开发工具 | [PyPI `yoao-plugin-sdk`](https://pypi.org/project/yoao-plugin-sdk/) 与 [npm `@yoao/plugin-sdk`](https://www.npmjs.com/package/@yoao/plugin-sdk)（由 `Plugin-SDK` 仓 `sdk-publish.yml` 通过 OIDC 发布，并同步归档到 [Plugin-SDK Releases](https://github.com/YOAO-Labs/Plugin-SDK/releases)） | 预发布使用标准 PEP 440（`X.Y.ZrcN`）与 npm `next` 标签，确保同名包内容不可变。`Plugin-SDK` 不再跨仓打包 `yoao-sdk`。 |
+| 插件开发工具 | **当前生效**：[PyPI `yoao-plugin-sdk`](https://pypi.org/project/yoao-plugin-sdk/) 与 [npm `@yoao/plugin-sdk`](https://www.npmjs.com/package/@yoao/plugin-sdk) 暂仍由 `Plugin-SDK` 仓 `sdk-publish.yml` 通过 OIDC 发布并归档至 [Plugin-SDK Releases](https://github.com/YOAO-Labs/Plugin-SDK/releases)。**主仓新路径（切流前仅预演）**：源码已迁入 `YOAO/packages/plugin-sdk-{python,js}`，切流后改由主仓 `plugin-publish.yml`（`plugin-sdk-v<X.Y.Z>` 标签）发布并归档至 [YOAO GitHub Releases](https://github.com/YOAO-Labs/YOAO/releases)（`--latest=false`）。 | 仅发布 SDK 包（wheel、sdist、`.tgz` 与 `SHA256SUMS`），不发布容器镜像。预发布使用 PEP 440（`X.Y.ZrcN`）与 npm `next` 标签，两个 SDK 发布序列彼此独立，不跟随平台应用版本。 |
 | 官方插件 | [YOAO-Plugins 顶层目录](https://github.com/YOAO-Labs/YOAO-Plugins/blob/main/catalog-index.json) + 增量批次 [Releases](https://github.com/YOAO-Labs/YOAO-Plugins/releases)（`catalog-YYYY.MM.DD`） | `main` 分支维护唯一顶层目录；每次变更仅打包并上传发生变化的插件与 `SHA256SUMS`，未变更插件保持原有 Release URL 不变。权重按各自来源及许可按需下载并校验 SHA-256。 |
 | 文档、OpenAPI 与媒体 | [YOAO-Docs 源码](https://github.com/YOAO-Labs/YOAO-Docs) 发布到 [GitHub Pages](https://yoao-labs.github.io/YOAO-Docs/) | [在线 OpenAPI](https://yoao-labs.github.io/YOAO-Docs/openapi.json) 随站点同步。核对某次平台发布时使用对应标签的 `apps/api/openapi.snapshot.json`。 |
 
@@ -52,7 +52,13 @@ last_reviewed: 2026-12-29
 
 ## SDK 发布与下游更新 {#sdk-rollout}
 
-### 跨仓候选联测
+::: info 当前生效流程与主仓切流边界
+- **当前生效（四仓发布与联测轨道）**：下方 `SDK integration`、`SDK gate` 与 `SDK rollout` 的操作步骤仍按 `YOAO`、`Plugin-SDK`、`YOAO-Plugins`、`YOAO-Docs` 四仓快照运行；正式插件 SDK 包与正式锁在切流前继续以 `Plugin-SDK` 仓为发布来源。
+- **文档站已切换为双源读取**：`Docs validation`、`Docs sync` 与 `Docs pages` 已改为从 `YOAO`（含迁入的 `packages/plugin-sdk-{python,js}`）与 `YOAO-Plugins` 读取源码，不再检出 `Plugin-SDK`。`resolve-sdk-sources.py` 在当前四仓快照下只提取这两仓的冻结 SHA，切流为三仓快照后无需再改。
+- **即将启用的主仓三仓流程（切流后生效）**：待旧四仓登记收口并冻结旧仓发布后，主仓切流 PR 将一次把联测、门禁与发布切为 `YOAO`、`YOAO-Plugins`、`YOAO-Docs` 三仓；插件双包改由主仓 `plugin-publish.yml`（`plugin-sdk-v*`）发布，正式依赖更新 PR 仅面向 `YOAO-Plugins`。切流前不要提前使用主仓插件发布器执行正式发布。
+:::
+
+### 跨仓候选联测（当前四仓生效）
 
 在 YOAO 的 PR 或开放跟踪 issue 正文中按[快照声明](https://github.com/YOAO-Labs/YOAO/blob/dev/docs/ci/sdk-integration.md#sdk-联测快照)指定 `sdk-integration.id` 和配套 PR。进入主仓 **Actions → SDK integration**，从 `dev` 运行，`root` 填主仓编号，首次 `registration` 填 `new`，后续填上次成功上传快照的运行 ID，即使后续验证失败也不重新登记。工作流冻结四个源码提交，一次构建两个候选 wheel、平台 sdist 和插件 npm 包。各仓候选作业校验同一份制品清单，文档按冻结源码生成并检查，不部署。
 
@@ -65,7 +71,7 @@ last_reviewed: 2026-12-29
 
 普通 PR 和默认分支的原生 CI 按已提交的正式外部依赖验证，不再检出配套仓的固定提交。单独的 **SDK rollout → preview** 不代表正式依赖可用。
 
-同仓文档 PR 在正文中声明相同的 `sdk-integration.id`，并附上主仓 PR 的完整 GitHub 链接。**Docs validation** 优先从开放的主仓 PR 或跟踪 issue 解析配套源码。主仓 PR 已合入时，沿链接核对联测组，继续使用尚未合入的插件提交。校验会核对文档 PR 编号和提交，再按三个上游的确切提交检查生成内容。未声明或没有匹配的根记录时对照默认分支。出现多个根记录、配对不符或解析中途提交变化时，先核对声明和最新提交再重新验证。此检查不改变正式依赖锁，也不替代四仓联测。
+同仓文档 PR 在正文中声明相同的 `sdk-integration.id`，并附上主仓 PR 的完整 GitHub 链接。**Docs validation** 优先从开放的主仓 PR 或跟踪 issue 解析配套源码。主仓 PR 已合入时，沿链接核对联测组，继续使用尚未合入的插件提交。`resolve-sdk-sources.py` 核对文档 PR 编号和提交，从当前四仓快照或切流后的三仓快照中仅提取 `YOAO` 与 `YOAO-Plugins` 的确切提交来检查生成内容。未声明或没有匹配的根记录时对照默认分支。出现多个根记录、配对不符或解析中途提交变化时，先核对声明和最新提交再重新验证。此检查不改变正式依赖锁，也不替代跨仓联测。
 
 ### 合并前复核
 
@@ -79,9 +85,9 @@ last_reviewed: 2026-12-29
 
 有合并冲突时，GitHub 不运行 `pull_request` 工作流。此时编辑或重新打开 PR 不一定立即触发复核。启用自动协调后，主仓每半小时对账一次；如需立即复核，配套仓维护者可在本仓 **Actions → SDK notification → Run workflow** 选择受保护的 `main`，无需参数或主仓写权限。通知只请求主仓重新读取当前状态，不能消除合并冲突或替代审阅。
 
-文档同步产生变化时，`Docs sync` 先开 PR，针对生成提交和生成时实际检出的三个上游提交运行 `Docs validation`，并等待 `yoao-sdk-gate` 的 `SDK integration` 通过。仅当 PR 仍开放、提交和 `main` 基线均未变化时才自动快进；检查失败时先排查 PR，不要绕过门禁直推。
+文档同步保持单一并发组 `docs-sync`（`cancel-in-progress: false`）：自动同步读取 `YOAO/dev` 与 `YOAO-Plugins/main` 最新提交，手动触发则固定到解析出的提交 SHA。`scripts/sync-generated-docs.sh` 在生成前先刷新 `origin/main`，无差异时不创建 PR；同一基线与生成内容复用已有机器人 PR。快进前复核 `main`、PR head、两源 SHA、`Docs validation` 回执和 `yoao-sdk-gate` 的 `SDK integration`。若验证期间 `main` 推进或快进被拒，脚本会在最新 `origin/main` 上重新生成并重新验证新提交，不复用旧绿灯也不强推，仅关闭已确认被替代的机器人 PR；超出重试上限或检查失败时保留失败证据并停止，不要绕过门禁直推。
 
-同步机器人快进 `main` 不会触发普通推送检查，因此仍通过 `docs-synced` 事件启动 `Docs validation`，按默认分支校验，不沿用手动指定的源码引用。核对最新文档基线时，只有机器人同步提交可用这份结果；普通 PR 合入仍要核对推送检查。部署成功、合入前的验证或旧提交上的结果都不能代替它。
+同步机器人快进 `main` 不会触发普通推送检查，因此脚本快进后会触发 `docs-synced` 事件并等待校验其 `Docs validation` 回执（按默认分支校验，不沿用手动指定的源码引用）。核对最新文档基线时，只有机器人同步提交可用这份结果；普通 PR 合入仍要核对推送检查。部署成功、合入前的验证或旧提交上的结果都不能代替它。
 
 先确认所有仓原生检查和当前 head 的审阅都通过。新版本提供方可以先验证现有正式依赖，消费者须等正式锁及对应回归就绪。发布前仍需核实提供方已按审批合入。检查不执行合并、发布或改锁，也不能代替受保护分支规则。
 

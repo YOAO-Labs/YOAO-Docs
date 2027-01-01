@@ -4,18 +4,18 @@ description: yoao-plugin-sdk 的模块架构、6 个可选 extra、安装方式�
 audience: [dev]
 type: reference
 status: stable
-last_reviewed: 2026-12-29
+last_reviewed: 2027-01-01
 ---
 
 # Python SDK 参考（`yoao-plugin-sdk`）
 
-`yoao-plugin-sdk`（源码位于 `Plugin-SDK/packages/python/`，要求 Python `>=3.10`）为四个扩展点提供统一清单模型、鉴权辅助、协议校验与共享运行时组件。下方的包版本、依赖列表与 CLI 子命令由脚本从 `Plugin-SDK` 源码提取生成。
+`yoao-plugin-sdk`（源码位于 `YOAO/packages/plugin-sdk-python/`，要求 Python `>=3.10`）为四个扩展点提供统一清单模型、鉴权辅助、协议校验与共享运行时组件。下方的包版本、依赖列表与 CLI 子命令由脚本从 `YOAO` 主仓源码提取生成。
 
 <!-- plugin-sdk-python:start -->
 
 ## 包信息与可选依赖（extras）
 
-- **包名**：`yoao-plugin-sdk`（当前版本 `0.4.0`，Python `>=3.10`，License：MIT）
+- **包名**：`yoao-plugin-sdk`（当前版本 `0.5.0`，Python `>=3.10`，License：MIT）
 - **基础依赖**：仅 `pydantic>=2.5`，不锁定 PyTorch、TorchVision 或 OpenCV 版本
 - **CLI 入口**：`yoao-plugin = "yoao_plugin_sdk.cli:main"`（基础命令：`version`、`validate`、`init`、`format check`、`trainer check`；推理 extra 增加 `dev`、`check`、`build`）
 
@@ -70,7 +70,7 @@ last_reviewed: 2026-12-29
 - `yoao_plugin_sdk.inference.mask_utils`（由 `[mask]` 提供）：`mask_to_polygon`、`mask_to_multi_polygon`、`mask_to_preview_polygon`、`normalize_coords`、`encode_coco_rle`、`decode_coco_rle`、`validate_coco_rle`
 
 ::: tip 与早期包的对应关系
-早期独立发行的 `yoao-inference-plugin-sdk` 已合入统一包 `yoao-plugin-sdk[inference]`，共享运行时与掩码工具亦已并入 `[inference-runtime]` 与 `[mask]` extra。仅 `[inference-runtime]` 和 `[inference]` 需要平台 `yoao-sdk[protocol]` 便携契约包（`>=0.21.0,<0.22`，同样已发布至 PyPI）。
+早期独立发行的 `yoao-inference-plugin-sdk` 已合入统一包 `yoao-plugin-sdk[inference]`，共享运行时与掩码工具亦已并入 `[inference-runtime]` 与 `[mask]` extra。仅 `[inference-runtime]` 和 `[inference]` 需要平台 `yoao-sdk[protocol]` 便携契约包（版本范围见上方可选依赖表，同样已发布至 PyPI）。
 :::
 
 ### 只读图片分析
@@ -97,7 +97,7 @@ yoao-plugin init --type format_adapter --example ./my-format-plugin
 yoao-plugin validate ./my-format-plugin/manifest.json
 yoao-plugin format check ./my-format-plugin
 
-# 运行核心、格式适配器与训练器测试（在 Plugin-SDK/packages/python 目录）
+# 运行核心、格式适配器与训练器测试（在 YOAO/packages/plugin-sdk-python 目录）
 python -m pytest tests/test_sdk.py tests/test_format_adapter_sdk.py tests/trainer
 ```
 

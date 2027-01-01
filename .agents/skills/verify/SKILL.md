@@ -21,7 +21,7 @@ Read the feature map index at [`features/README.md`](./features/README.md) befor
 Use **preview mode (default)** against a built `.vitepress/dist` bundle — it matches GitHub Pages (`DOCS_BASE=/YOAO-Docs/` or `/`), ships the full MiniSearch index, and avoids Vite dev-server CJS interop issues (`fastdom` default export failure in `vitepress dev`):
 
 1. **Preview mode (default — build once, then launch isolated preview server):**
-   Build without `prebuild` when sibling repos (`YOAO`, `YOAO-Plugins`, `Plugin-SDK`) are absent:
+   Build without `prebuild` when sibling repos (`YOAO`, `YOAO-Plugins`) are absent:
    ```bash
    pnpm exec vitepress build
    node .agents/skills/verify/scripts/yoao-docs-verify.mjs launch --run-id "$RUN_ID" --mode preview

@@ -25,7 +25,7 @@ const { y, opacity } = useSectionScrub(sectionRef, { travelY: 18, opacityFrom: 0
           </h2>
         </div>
         <span class="yoao-home-mono text-[12px] text-home-ink-3">
-          共 {{ HOME_STATS.docPages }} 篇文档 · 与三仓库同步校验
+          共 {{ HOME_STATS.docPages }} 篇文档 · 与主仓及官方插件同步校验
         </span>
       </div>
 

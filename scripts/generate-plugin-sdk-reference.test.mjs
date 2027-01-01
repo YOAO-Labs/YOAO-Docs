@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import {
+  parseJsSdk,
   parseOptionalDependencies,
   parsePythonPyproject,
+  parsePythonSdk,
   renderPythonSection,
 } from "./generate-plugin-sdk-reference.mjs";
 
@@ -95,4 +100,41 @@ empty = []`;
     { name: "single", deps: ["pkg[a,b]>=1.0", "other[c]>=2.0"] },
     { name: "empty", deps: [] },
   ]);
+});
+
+test("parsePythonSdk 和 parseJsSdk 从 YOAO 主仓 packages/plugin-sdk-{python,js} 路径读取元数据", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "yoao-monorepo-sdk-ref-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+
+  mkdirSync(join(root, "packages/plugin-sdk-python/src/yoao_plugin_sdk"), { recursive: true });
+  mkdirSync(join(root, "packages/plugin-sdk-js/src"), { recursive: true });
+
+  writeFileSync(
+    join(root, "packages/plugin-sdk-python/src/yoao_plugin_sdk/_version.py"),
+    '__version__ = "0.5.0"\n',
+  );
+  writeFileSync(join(root, "packages/plugin-sdk-python/pyproject.toml"), SAMPLE_PYPROJECT);
+  writeFileSync(
+    join(root, "packages/plugin-sdk-js/package.json"),
+    JSON.stringify({
+      name: "@yoao/plugin-sdk",
+      version: "0.5.0",
+      license: "MIT",
+      engines: { node: ">=20.0.0" },
+      bin: { "yoao-plugin-js": "src/cli.mjs" },
+    }),
+  );
+  writeFileSync(
+    join(root, "packages/plugin-sdk-js/src/index.mjs"),
+    'export { validateManifest } from "./manifest.mjs";\nexport { validateThemeTokens } from "./theme.mjs";\n',
+  );
+
+  const py = parsePythonSdk(root);
+  assert.equal(py.version, "0.5.0");
+  assert.equal(py.pkgName, "yoao-plugin-sdk");
+
+  const js = parseJsSdk(root);
+  assert.equal(js.pkg.version, "0.5.0");
+  assert.deepEqual(js.exportsBySource.get("./manifest.mjs"), ["validateManifest"]);
+  assert.deepEqual(js.exportsBySource.get("./theme.mjs"), ["validateThemeTokens"]);
 });

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { emitGenerated } from "./_emit.mjs";
-import { DOCS_ROOT, resolvePluginSdkRepoRoot } from "./_repo-root.mjs";
+import { DOCS_ROOT, resolveYoaoRepoRoot } from "./_repo-root.mjs";
 
 const PY_TARGET = resolve(DOCS_ROOT, "plugins/sdk/python.md");
 const JS_TARGET = resolve(DOCS_ROOT, "plugins/sdk/javascript.md");
@@ -173,13 +173,16 @@ export function parsePythonPyproject(pyproject, version = "unknown") {
   return { pkgName, version, requiresPython, baseDeps, cliEntry, extras };
 }
 
-function parsePythonSdk(sdkRoot) {
+export function parsePythonSdk(yoaoRoot) {
   const versionPy = readFileSync(
-    resolve(sdkRoot, "packages/python/src/yoao_plugin_sdk/_version.py"),
+    resolve(yoaoRoot, "packages/plugin-sdk-python/src/yoao_plugin_sdk/_version.py"),
     "utf8",
   );
   const version = versionPy.match(/__version__\s*=\s*"([^"]+)"/)?.[1] ?? "unknown";
-  const pyproject = readFileSync(resolve(sdkRoot, "packages/python/pyproject.toml"), "utf8");
+  const pyproject = readFileSync(
+    resolve(yoaoRoot, "packages/plugin-sdk-python/pyproject.toml"),
+    "utf8",
+  );
   return parsePythonPyproject(pyproject, version);
 }
 
@@ -206,9 +209,14 @@ export function renderPythonSection(sdkInfo) {
   return { content: lines.join("\n"), version, extraCount: extras.length };
 }
 
-function parseJsSdk(sdkRoot) {
-  const pkg = JSON.parse(readFileSync(resolve(sdkRoot, "packages/js/package.json"), "utf8"));
-  const indexMjs = readFileSync(resolve(sdkRoot, "packages/js/src/index.mjs"), "utf8");
+export function parseJsSdk(yoaoRoot) {
+  const pkg = JSON.parse(
+    readFileSync(resolve(yoaoRoot, "packages/plugin-sdk-js/package.json"), "utf8"),
+  );
+  const indexMjs = readFileSync(
+    resolve(yoaoRoot, "packages/plugin-sdk-js/src/index.mjs"),
+    "utf8",
+  );
   const exportsBySource = new Map();
   const exportRe = /export\s*\{([\s\S]*?)\}\s*from\s*"([^"]+)";/g;
   let m;
@@ -222,8 +230,8 @@ function parseJsSdk(sdkRoot) {
   return { pkg, exportsBySource };
 }
 
-function renderJsSection(sdkRoot) {
-  const { pkg, exportsBySource } = parseJsSdk(sdkRoot);
+function renderJsSection(yoaoRoot) {
+  const { pkg, exportsBySource } = parseJsSdk(yoaoRoot);
   const binCmd = Object.keys(pkg.bin ?? {})[0] ?? "yoao-plugin-js";
   const binPath = pkg.bin?.[binCmd] ?? "./src/cli.mjs";
   const lines = [
@@ -259,8 +267,8 @@ function spliceMarker(fileText, startMarker, endMarker, body, fileLabel) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const sdkRoot = resolvePluginSdkRepoRoot("generate-plugin-sdk-reference");
-  const py = renderPythonSection(parsePythonSdk(sdkRoot));
+  const yoaoRoot = resolveYoaoRepoRoot("generate-plugin-sdk-reference");
+  const py = renderPythonSection(parsePythonSdk(yoaoRoot));
   const pyUpdated = spliceMarker(
     readFileSync(PY_TARGET, "utf8"),
     "<!-- plugin-sdk-python:start -->",
@@ -275,7 +283,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     detail: `v${py.version}, ${py.extraCount} extras`,
   });
 
-  const js = renderJsSection(sdkRoot);
+  const js = renderJsSection(yoaoRoot);
   const jsUpdated = spliceMarker(
     readFileSync(JS_TARGET, "utf8"),
     "<!-- plugin-sdk-js:start -->",

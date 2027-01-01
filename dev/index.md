@@ -5,7 +5,7 @@ aside: false
 audience: [dev]
 type: explanation
 status: stable
-last_reviewed: 2026-12-29
+last_reviewed: 2027-01-01
 ---
 
 # 开发文档
@@ -59,7 +59,7 @@ last_reviewed: 2026-12-29
 
 ## 跨仓库协作结构
 
-YOAO 由主仓本体、官方插件仓库、插件 SDK 仓库和独立文档站协同维护：
+YOAO 由主仓本体（含平台与插件 SDK 源码）、官方插件仓库和独立文档站协同维护：
 
 | 仓库 / 目录 | 语言 | 职责 | 入口 / 核心包 |
 | --- | --- | --- | --- |
@@ -67,9 +67,9 @@ YOAO 由主仓本体、官方插件仓库、插件 SDK 仓库和独立文档站�
 | `YOAO` (`apps/desktop`, `native/`) | TypeScript / Rust | Electron 个人桌面壳层（YOAO Personal）、跨平台 OS 隔离原语与本机监督器 | `apps/desktop/src/`, `native/crates/` |
 | `YOAO` (`apps/training-executor`, `apps/storage-agent`) | Python 3.11+ | 独立拉取式在线学习训练守护进程与跨网络只读站点存储 Agent | `training_executor/`, `storage_agent/` |
 | `YOAO` (`packages/python-sdk`) | Python 3.10+ / 3.11+ | 共享协议包、`yoao-sdk` 平台 API SDK、`yoao` CLI 与 TUI 监控面板 | `src/yoao/` |
+| `YOAO` (`packages/plugin-sdk-python`, `packages/plugin-sdk-js`) | Python >=3.10 / Node.js >=20 | 插件作者多语言 SDK 源码，独立分发为 `yoao-plugin-sdk`（PyPI）、`yoao-plugin` CLI、`@yoao/plugin-sdk`（npm）与 `yoao-plugin-js` | `packages/plugin-sdk-python/`, `packages/plugin-sdk-js/` |
 | [YOAO-Plugins](https://github.com/YOAO-Labs/YOAO-Plugins) | Python / Node.js 20+ | 13 个官方插件：6 个推理后端、2 个训练器、LabelMe 格式适配器与 4 款声明式主题 | `plugins/{inference,trainer,format-adapter,theme}/` |
-| [Plugin-SDK](https://github.com/YOAO-Labs/Plugin-SDK) | Python >=3.10 / Node.js >=20 | 统一插件作者 SDK：`yoao-plugin-sdk`、`yoao-plugin` CLI、`@yoao/plugin-sdk` 与 `yoao-plugin-js` | `packages/python/`, `packages/js/` |
-| [YOAO-Docs](https://github.com/YOAO-Labs/YOAO-Docs) | TypeScript / VitePress | 独立文档站与自动化校验、三仓清单/契约同步脚本 | `.vitepress/config.ts`, `scripts/` |
+| [YOAO-Docs](https://github.com/YOAO-Labs/YOAO-Docs) | TypeScript / VitePress | 独立文档站与自动化校验、主仓与官方插件清单/契约同步脚本 | `.vitepress/config.ts`, `scripts/` |
 
 ## 关键参考文件
 
