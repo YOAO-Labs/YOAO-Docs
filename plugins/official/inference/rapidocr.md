@@ -9,7 +9,7 @@ last_reviewed: 2026-12-29
 
 # RapidOCR 推理插件
 
-`yoao-rapidocr-plugin`（源码位于 `YOAO-Plugins/plugins/inference/rapidocr/`，当前版本 `1.0.0`，清单许可证 `Apache-2.0`）基于 RapidOCR `3.9.0` 与 ONNX Runtime `1.23.2` 实现，遵循 [Inference Protocol v2](../../protocols/inference-v2)（v2.2），将文本检测、方向分类与识别（`det -> cls -> rec`）拆分为可编排的原子模型与端到端复合模型，支持容器与 `uv_venv` 源码快照交付。
+`yoao-rapidocr-plugin`（源码位于 `YOAO-Plugins/plugins/inference/rapidocr/`，当前版本 `1.1.0`，清单许可证 `Apache-2.0`）基于 RapidOCR `3.9.0` 与 ONNX Runtime `1.23.2` 实现，遵循 [Inference Protocol v2](../../protocols/inference-v2)（v2.2），将文本检测、方向分类与识别（`det -> cls -> rec`）拆分为可编排的原子模型与端到端复合模型，支持容器与 `uv_venv` 源码快照交付。
 
 ## 能力与模型目录
 

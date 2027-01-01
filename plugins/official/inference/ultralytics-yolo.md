@@ -9,7 +9,7 @@ last_reviewed: 2026-12-29
 
 # Ultralytics YOLO 推理插件
 
-`yoao-ultralytics-yolo-plugin`（源码位于 `YOAO-Plugins/plugins/inference/ultralytics-yolo/`，插件 ID `ultralytics-yolo`，当前版本 `1.0.0`）是基于 Ultralytics YOLO `8.4.183` 与固定提交的 Ultralytics CLIP 分支实现的官方多任务推理插件。插件遵循 [Inference Protocol v2](../../protocols/inference-v2)（v2.2），提供模型池化的 PyTorch 推理运行时，支持容器与 `uv_venv` 源码快照两种交付方式，并同时支持官方预训练模型与平台受控自训权重回流。
+`yoao-ultralytics-yolo-plugin`（源码位于 `YOAO-Plugins/plugins/inference/ultralytics-yolo/`，插件 ID `ultralytics-yolo`，当前版本 `1.1.0`）是基于 Ultralytics YOLO `8.4.183` 与固定提交的 Ultralytics CLIP 分支实现的官方多任务推理插件。插件遵循 [Inference Protocol v2](../../protocols/inference-v2)（v2.2），提供模型池化的 PyTorch 推理运行时，支持容器与 `uv_venv` 源码快照两种交付方式，并同时支持官方预训练模型与平台受控自训权重回流。
 
 ## 能力与模型目录
 

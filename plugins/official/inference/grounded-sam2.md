@@ -9,7 +9,7 @@ last_reviewed: 2026-12-29
 
 # Grounded-SAM2 推理插件
 
-`yoao-grounded-sam2-plugin`（源码位于 `YOAO-Plugins/plugins/inference/grounded-sam2/`，当前版本 `1.0.0`）基于 GroundingDINO 与 SAM 2.1（`IDEA-Research/Grounded-SAM-2`）实现开放词汇检测、交互式图像分割与有状态视频跟踪。插件遵循 [Inference Protocol v2](../../protocols/inference-v2)（v2.2），分别维护图像模型池与视频模型池，支持容器与 `uv_venv` 源码快照两种交付方式。
+`yoao-grounded-sam2-plugin`（源码位于 `YOAO-Plugins/plugins/inference/grounded-sam2/`，当前版本 `1.1.0`）基于 GroundingDINO 与 SAM 2.1（`IDEA-Research/Grounded-SAM-2`）实现开放词汇检测、交互式图像分割与有状态视频跟踪。插件遵循 [Inference Protocol v2](../../protocols/inference-v2)（v2.2），分别维护图像模型池与视频模型池，支持容器与 `uv_venv` 源码快照两种交付方式。
 
 ## 能力与模型目录
 

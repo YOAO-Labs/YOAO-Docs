@@ -9,7 +9,7 @@ last_reviewed: 2026-12-29
 
 # LibreYOLO 推理插件
 
-`yoao-libreyolo-plugin`（源码位于 `YOAO-Plugins/plugins/inference/libreyolo/`，当前版本 `1.0.0`）基于原生 LibreYOLO `1.6.0` 加载器（`yoao-libreyolo-native`）实现，不依赖 `ultralytics`。插件提供目标检测推理及受控自训模型回流能力，支持容器与 `uv_venv` 源码快照两种交付方式。
+`yoao-libreyolo-plugin`（源码位于 `YOAO-Plugins/plugins/inference/libreyolo/`，当前版本 `1.1.0`）基于原生 LibreYOLO `1.6.0` 加载器（`yoao-libreyolo-native`）实现，不依赖 `ultralytics`。插件提供目标检测推理及受控自训模型回流能力，支持容器与 `uv_venv` 源码快照两种交付方式。
 
 ## 能力与模型目录
 
